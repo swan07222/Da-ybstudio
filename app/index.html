@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
+<title>Ybtianke Studio</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+    <h1>Ybtianke Studio</h1>
+    <button id="guide" type="button"></button>
+</header>
+<p id="notice" role="status" hidden></p>
+<section id="blender" hidden>
+    <h2 id="blender-title"></h2>
+    <p id="blender-help"></p>
+    <button id="choose" type="button" class="main"></button>
+</section>
+<main id="shots-part">
+    <div class="bar">
+        <button id="open" type="button" class="main"></button>
+        <button id="practice" type="button"></button>
+        <span class="space"></span>
+        <button id="add-folder" type="button"></button>
+        <button id="add-zip" type="button"></button>
+    </div>
+    <ul id="shots"></ul>
+    <p id="empty" hidden></p>
+</main>
+<footer>
+    <button id="jobs" type="button"></button>
+    <button id="finished" type="button"></button>
+    <span class="space"></span>
+    <span id="hand-in"></span>
+</footer>
+<script src="ui.js"></script>
+</body>
+</html>

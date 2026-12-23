@@ -1,0 +1,3730 @@
+{
+ "sofa": {
+  "name": [
+   "三人沙发",
+   "Sofa"
+  ],
+  "file": "library.blend",
+  "mesh": "sofa",
+  "thumb": "sofa.png",
+  "size": [
+   2.0,
+   0.9,
+   0.85
+  ],
+  "group": "furniture"
+ },
+ "armchair": {
+  "name": [
+   "单人沙发",
+   "Armchair"
+  ],
+  "file": "library.blend",
+  "mesh": "armchair",
+  "thumb": "armchair.png",
+  "size": [
+   0.85,
+   0.85,
+   0.9
+  ],
+  "group": "furniture"
+ },
+ "office_chair": {
+  "name": [
+   "办公椅",
+   "Office chair"
+  ],
+  "file": "library.blend",
+  "mesh": "office_chair",
+  "thumb": "office_chair.png",
+  "size": [
+   0.603,
+   0.631,
+   1.1
+  ],
+  "group": "furniture"
+ },
+ "dining_chair": {
+  "name": [
+   "餐椅",
+   "Dining chair"
+  ],
+  "file": "library.blend",
+  "mesh": "dining_chair",
+  "thumb": "dining_chair.png",
+  "size": [
+   0.44,
+   0.44,
+   0.95
+  ],
+  "group": "furniture"
+ },
+ "desk": {
+  "name": [
+   "书桌",
+   "Desk"
+  ],
+  "file": "library.blend",
+  "mesh": "desk",
+  "thumb": "desk.png",
+  "size": [
+   1.4,
+   0.72,
+   0.75
+  ],
+  "group": "furniture"
+ },
+ "round_table": {
+  "name": [
+   "圆桌",
+   "Round table"
+  ],
+  "file": "library.blend",
+  "mesh": "round_table",
+  "thumb": "round_table.png",
+  "size": [
+   1.1,
+   1.1,
+   0.75
+  ],
+  "group": "furniture"
+ },
+ "bookshelf": {
+  "name": [
+   "书架",
+   "Bookshelf"
+  ],
+  "file": "library.blend",
+  "mesh": "bookshelf",
+  "thumb": "bookshelf.png",
+  "size": [
+   0.9,
+   0.32,
+   1.9
+  ],
+  "group": "furniture"
+ },
+ "wardrobe": {
+  "name": [
+   "衣柜",
+   "Wardrobe"
+  ],
+  "file": "library.blend",
+  "mesh": "wardrobe",
+  "thumb": "wardrobe.png",
+  "size": [
+   1.2,
+   0.63,
+   2.0
+  ],
+  "group": "furniture"
+ },
+ "kitchen": {
+  "name": [
+   "厨房柜台",
+   "Kitchen"
+  ],
+  "file": "library.blend",
+  "mesh": "kitchen",
+  "thumb": "kitchen.png",
+  "size": [
+   2.4,
+   0.6,
+   2.15
+  ],
+  "group": "kitchen"
+ },
+ "fridge": {
+  "name": [
+   "冰箱",
+   "Fridge"
+  ],
+  "file": "library.blend",
+  "mesh": "fridge",
+  "thumb": "fridge.png",
+  "size": [
+   0.7,
+   0.73,
+   1.8
+  ],
+  "group": "kitchen"
+ },
+ "tv": {
+  "name": [
+   "电视柜",
+   "TV stand"
+  ],
+  "file": "library.blend",
+  "mesh": "tv",
+  "thumb": "tv.png",
+  "size": [
+   1.6,
+   0.4,
+   1.3
+  ],
+  "group": "home"
+ },
+ "double_bed": {
+  "name": [
+   "双人床",
+   "Double bed"
+  ],
+  "file": "library.blend",
+  "mesh": "double_bed",
+  "thumb": "double_bed.png",
+  "size": [
+   1.7,
+   2.1,
+   1.05
+  ],
+  "group": "furniture"
+ },
+ "door": {
+  "name": [
+   "门",
+   "Door"
+  ],
+  "file": "library.blend",
+  "mesh": "door",
+  "thumb": "door.png",
+  "size": [
+   1.02,
+   0.13,
+   2.11
+  ],
+  "group": "building"
+ },
+ "window": {
+  "name": [
+   "窗框",
+   "Window"
+  ],
+  "file": "library.blend",
+  "mesh": "window",
+  "thumb": "window.png",
+  "size": [
+   1.3,
+   0.17,
+   1.23
+  ],
+  "group": "building",
+  "mounted": true
+ },
+ "staircase": {
+  "name": [
+   "带扶手的楼梯",
+   "Staircase"
+  ],
+  "file": "library.blend",
+  "mesh": "staircase",
+  "thumb": "staircase.png",
+  "size": [
+   1.0,
+   3.24,
+   2.957
+  ],
+  "group": "building"
+ },
+ "plant": {
+  "name": [
+   "盆栽",
+   "Potted plant"
+  ],
+  "file": "library.blend",
+  "mesh": "plant",
+  "thumb": "plant.png",
+  "size": [
+   0.64,
+   0.5,
+   1.1
+  ],
+  "group": "home"
+ },
+ "bench": {
+  "name": [
+   "长椅",
+   "Bench"
+  ],
+  "file": "library.blend",
+  "mesh": "bench",
+  "thumb": "bench.png",
+  "size": [
+   1.8,
+   0.45,
+   0.87
+  ],
+  "group": "street"
+ },
+ "street_lamp": {
+  "name": [
+   "路灯",
+   "Street lamp"
+  ],
+  "file": "library.blend",
+  "mesh": "street_lamp",
+  "thumb": "street_lamp.png",
+  "size": [
+   0.3,
+   1.22,
+   4.5
+  ],
+  "group": "street"
+ },
+ "cone": {
+  "name": [
+   "路锥",
+   "Traffic cone"
+  ],
+  "file": "library.blend",
+  "mesh": "cone",
+  "thumb": "cone.png",
+  "size": [
+   0.4,
+   0.4,
+   0.7
+  ],
+  "group": "street"
+ },
+ "fence": {
+  "name": [
+   "栅栏",
+   "Fence"
+  ],
+  "file": "library.blend",
+  "mesh": "fence",
+  "thumb": "fence.png",
+  "size": [
+   2.0,
+   0.08,
+   1.1
+  ],
+  "group": "outdoor"
+ },
+ "tree": {
+  "name": [
+   "大树",
+   "Tree"
+  ],
+  "file": "library.blend",
+  "mesh": "tree",
+  "thumb": "tree.png",
+  "size": [
+   2.8,
+   2.4,
+   4.35
+  ],
+  "group": "outdoor"
+ },
+ "bush": {
+  "name": [
+   "灌木",
+   "Bush"
+  ],
+  "file": "library.blend",
+  "mesh": "bush",
+  "thumb": "bush.png",
+  "size": [
+   1.58,
+   1.15,
+   0.85
+  ],
+  "group": "outdoor"
+ },
+ "car": {
+  "name": [
+   "轿车",
+   "Car"
+  ],
+  "file": "library.blend",
+  "mesh": "car",
+  "thumb": "car.png",
+  "size": [
+   1.8,
+   4.5,
+   1.44
+  ],
+  "group": "vehicles"
+ },
+ "bicycle": {
+  "name": [
+   "自行车",
+   "Bicycle"
+  ],
+  "file": "library.blend",
+  "mesh": "bicycle",
+  "thumb": "bicycle.png",
+  "size": [
+   0.6,
+   1.74,
+   0.98
+  ],
+  "group": "vehicles"
+ },
+ "crate": {
+  "name": [
+   "木箱",
+   "Crate"
+  ],
+  "file": "library.blend",
+  "mesh": "crate",
+  "thumb": "crate.png",
+  "size": [
+   0.6,
+   0.6,
+   0.6
+  ],
+  "group": "outdoor"
+ },
+ "barrel": {
+  "name": [
+   "油桶",
+   "Barrel"
+  ],
+  "file": "library.blend",
+  "mesh": "barrel",
+  "thumb": "barrel.png",
+  "size": [
+   0.62,
+   0.62,
+   0.9
+  ],
+  "group": "outdoor"
+ },
+ "stool": {
+  "name": [
+   "凳子",
+   "Stool"
+  ],
+  "file": "library.blend",
+  "mesh": "stool",
+  "thumb": "stool.png",
+  "size": [
+   0.34,
+   0.34,
+   0.46
+  ],
+  "group": "furniture"
+ },
+ "bar_stool": {
+  "name": [
+   "吧台凳",
+   "Bar stool"
+  ],
+  "file": "library.blend",
+  "mesh": "bar_stool",
+  "thumb": "bar_stool.png",
+  "size": [
+   0.44,
+   0.44,
+   0.76
+  ],
+  "group": "furniture"
+ },
+ "folding_chair": {
+  "name": [
+   "折叠椅",
+   "Folding chair"
+  ],
+  "file": "library.blend",
+  "mesh": "folding_chair",
+  "thumb": "folding_chair.png",
+  "size": [
+   0.44,
+   0.43,
+   0.9
+  ],
+  "group": "furniture"
+ },
+ "coffee_table": {
+  "name": [
+   "茶几",
+   "Coffee table"
+  ],
+  "file": "library.blend",
+  "mesh": "coffee_table",
+  "thumb": "coffee_table.png",
+  "size": [
+   1.1,
+   0.6,
+   0.42
+  ],
+  "group": "furniture"
+ },
+ "dining_table": {
+  "name": [
+   "餐桌",
+   "Dining table"
+  ],
+  "file": "library.blend",
+  "mesh": "dining_table",
+  "thumb": "dining_table.png",
+  "size": [
+   1.6,
+   0.9,
+   0.75
+  ],
+  "group": "furniture"
+ },
+ "office_desk": {
+  "name": [
+   "办公桌",
+   "Office desk"
+  ],
+  "file": "library.blend",
+  "mesh": "office_desk",
+  "thumb": "office_desk.png",
+  "size": [
+   1.6,
+   0.8,
+   1.15
+  ],
+  "group": "furniture"
+ },
+ "single_bed": {
+  "name": [
+   "单人床",
+   "Single bed"
+  ],
+  "file": "library.blend",
+  "mesh": "single_bed",
+  "thumb": "single_bed.png",
+  "size": [
+   1.0,
+   2.0,
+   0.9
+  ],
+  "group": "furniture"
+ },
+ "bunk_bed": {
+  "name": [
+   "上下铺",
+   "Bunk bed"
+  ],
+  "file": "library.blend",
+  "mesh": "bunk_bed",
+  "thumb": "bunk_bed.png",
+  "size": [
+   1.03,
+   2.0,
+   1.85
+  ],
+  "group": "furniture"
+ },
+ "cabinet": {
+  "name": [
+   "矮柜",
+   "Cabinet"
+  ],
+  "file": "library.blend",
+  "mesh": "cabinet",
+  "thumb": "cabinet.png",
+  "size": [
+   0.8,
+   0.48,
+   0.9
+  ],
+  "group": "furniture"
+ },
+ "nightstand": {
+  "name": [
+   "床头柜",
+   "Nightstand"
+  ],
+  "file": "library.blend",
+  "mesh": "nightstand",
+  "thumb": "nightstand.png",
+  "size": [
+   0.45,
+   0.43,
+   0.55
+  ],
+  "group": "furniture"
+ },
+ "shelf": {
+  "name": [
+   "置物架",
+   "Shelf"
+  ],
+  "file": "library.blend",
+  "mesh": "shelf",
+  "thumb": "shelf.png",
+  "size": [
+   1.0,
+   0.35,
+   1.205
+  ],
+  "group": "furniture"
+ },
+ "table_lamp": {
+  "name": [
+   "台灯",
+   "Table lamp"
+  ],
+  "file": "library.blend",
+  "mesh": "table_lamp",
+  "thumb": "table_lamp.png",
+  "size": [
+   0.34,
+   0.34,
+   0.5
+  ],
+  "group": "home"
+ },
+ "floor_lamp": {
+  "name": [
+   "落地灯",
+   "Floor lamp"
+  ],
+  "file": "library.blend",
+  "mesh": "floor_lamp",
+  "thumb": "floor_lamp.png",
+  "size": [
+   0.44,
+   0.44,
+   1.7
+  ],
+  "group": "home"
+ },
+ "washing_machine": {
+  "name": [
+   "洗衣机",
+   "Washing machine"
+  ],
+  "file": "library.blend",
+  "mesh": "washing_machine",
+  "thumb": "washing_machine.png",
+  "size": [
+   0.6,
+   0.62,
+   0.85
+  ],
+  "group": "home"
+ },
+ "bathtub": {
+  "name": [
+   "浴缸",
+   "Bathtub"
+  ],
+  "file": "library.blend",
+  "mesh": "bathtub",
+  "thumb": "bathtub.png",
+  "size": [
+   1.7,
+   0.75,
+   0.55
+  ],
+  "group": "home"
+ },
+ "toilet": {
+  "name": [
+   "马桶",
+   "Toilet"
+  ],
+  "file": "library.blend",
+  "mesh": "toilet",
+  "thumb": "toilet.png",
+  "size": [
+   0.44,
+   0.63,
+   0.8
+  ],
+  "group": "home"
+ },
+ "tv_screen": {
+  "name": [
+   "电视",
+   "Television"
+  ],
+  "file": "library.blend",
+  "mesh": "tv_screen",
+  "thumb": "tv_screen.png",
+  "size": [
+   1.44,
+   0.24,
+   0.95
+  ],
+  "group": "home"
+ },
+ "small_tree": {
+  "name": [
+   "小树",
+   "Small tree"
+  ],
+  "file": "library.blend",
+  "mesh": "small_tree",
+  "thumb": "small_tree.png",
+  "size": [
+   1.15,
+   1.1,
+   2.15
+  ],
+  "group": "outdoor"
+ },
+ "pine_tree": {
+  "name": [
+   "松树",
+   "Pine tree"
+  ],
+  "file": "library.blend",
+  "mesh": "pine_tree",
+  "thumb": "pine_tree.png",
+  "size": [
+   2.2,
+   2.2,
+   4.1
+  ],
+  "group": "outdoor"
+ },
+ "rock": {
+  "name": [
+   "石头",
+   "Rock"
+  ],
+  "file": "library.blend",
+  "mesh": "rock",
+  "thumb": "rock.png",
+  "size": [
+   1.1,
+   1.0,
+   0.55
+  ],
+  "group": "outdoor"
+ },
+ "picket_fence": {
+  "name": [
+   "木栅栏",
+   "Picket fence"
+  ],
+  "file": "library.blend",
+  "mesh": "picket_fence",
+  "thumb": "picket_fence.png",
+  "size": [
+   2.0,
+   0.055,
+   0.9
+  ],
+  "group": "outdoor"
+ },
+ "low_wall": {
+  "name": [
+   "矮墙",
+   "Low wall"
+  ],
+  "file": "library.blend",
+  "mesh": "low_wall",
+  "thumb": "low_wall.png",
+  "size": [
+   2.08,
+   0.38,
+   0.66
+  ],
+  "group": "outdoor"
+ },
+ "trash_bin": {
+  "name": [
+   "垃圾桶",
+   "Trash bin"
+  ],
+  "file": "library.blend",
+  "mesh": "trash_bin",
+  "thumb": "trash_bin.png",
+  "size": [
+   0.64,
+   0.64,
+   1.0
+  ],
+  "group": "street"
+ },
+ "picnic_table": {
+  "name": [
+   "野餐桌",
+   "Picnic table"
+  ],
+  "file": "library.blend",
+  "mesh": "picnic_table",
+  "thumb": "picnic_table.png",
+  "size": [
+   1.8,
+   1.5,
+   0.76
+  ],
+  "group": "outdoor"
+ },
+ "van": {
+  "name": [
+   "面包车",
+   "Van"
+  ],
+  "file": "library.blend",
+  "mesh": "van",
+  "thumb": "van.png",
+  "size": [
+   1.95,
+   5.0,
+   2.0
+  ],
+  "group": "vehicles"
+ },
+ "motorbike": {
+  "name": [
+   "摩托车",
+   "Motorbike"
+  ],
+  "file": "library.blend",
+  "mesh": "motorbike",
+  "thumb": "motorbike.png",
+  "size": [
+   0.8,
+   2.04,
+   1.04
+  ],
+  "group": "vehicles"
+ },
+ "bus": {
+  "name": [
+   "公交车",
+   "Bus"
+  ],
+  "file": "library.blend",
+  "mesh": "bus",
+  "thumb": "bus.png",
+  "size": [
+   2.5,
+   11.0,
+   3.1
+  ],
+  "group": "vehicles"
+ },
+ "wall_segment": {
+  "name": [
+   "一段墙",
+   "Wall segment"
+  ],
+  "file": "library.blend",
+  "mesh": "wall_segment",
+  "thumb": "wall_segment.png",
+  "size": [
+   2.0,
+   0.2,
+   2.7
+  ],
+  "group": "building"
+ },
+ "door_frame": {
+  "name": [
+   "门框",
+   "Door frame"
+  ],
+  "file": "library.blend",
+  "mesh": "door_frame",
+  "thumb": "door_frame.png",
+  "size": [
+   1.1,
+   0.2,
+   2.25
+  ],
+  "group": "building"
+ },
+ "steps": {
+  "name": [
+   "三级台阶",
+   "Steps"
+  ],
+  "file": "library.blend",
+  "mesh": "steps",
+  "thumb": "steps.png",
+  "size": [
+   1.2,
+   0.9,
+   0.51
+  ],
+  "group": "building"
+ },
+ "pillar": {
+  "name": [
+   "柱子",
+   "Pillar"
+  ],
+  "file": "library.blend",
+  "mesh": "pillar",
+  "thumb": "pillar.png",
+  "size": [
+   0.5,
+   0.5,
+   2.7
+  ],
+  "group": "building"
+ },
+ "ramp": {
+  "name": [
+   "坡道",
+   "Ramp"
+  ],
+  "file": "library.blend",
+  "mesh": "ramp",
+  "thumb": "ramp.png",
+  "size": [
+   1.2,
+   2.4,
+   0.3
+  ],
+  "group": "building"
+ },
+ "railing": {
+  "name": [
+   "栏杆",
+   "Railing"
+  ],
+  "file": "library.blend",
+  "mesh": "railing",
+  "thumb": "railing.png",
+  "size": [
+   2.0,
+   0.08,
+   1.05
+  ],
+  "group": "building"
+ },
+ "loveseat": {
+  "name": [
+   "双人沙发",
+   "Two-seat sofa"
+  ],
+  "file": "library.blend",
+  "mesh": "loveseat",
+  "thumb": "loveseat.png",
+  "size": [
+   1.5,
+   0.9,
+   0.85
+  ],
+  "group": "furniture"
+ },
+ "l_sofa": {
+  "name": [
+   "转角沙发",
+   "L-shaped sofa"
+  ],
+  "file": "library.blend",
+  "mesh": "l_sofa",
+  "thumb": "l_sofa.png",
+  "size": [
+   2.6,
+   1.7,
+   0.8
+  ],
+  "group": "furniture"
+ },
+ "ottoman": {
+  "name": [
+   "脚凳",
+   "Ottoman"
+  ],
+  "file": "library.blend",
+  "mesh": "ottoman",
+  "thumb": "ottoman.png",
+  "size": [
+   0.6,
+   0.6,
+   0.42
+  ],
+  "group": "furniture"
+ },
+ "recliner": {
+  "name": [
+   "躺椅",
+   "Recliner"
+  ],
+  "file": "library.blend",
+  "mesh": "recliner",
+  "thumb": "recliner.png",
+  "size": [
+   0.84,
+   1.3,
+   1.05
+  ],
+  "group": "furniture"
+ },
+ "rocking_chair": {
+  "name": [
+   "摇椅",
+   "Rocking chair"
+  ],
+  "file": "library.blend",
+  "mesh": "rocking_chair",
+  "thumb": "rocking_chair.png",
+  "size": [
+   0.56,
+   0.961,
+   1.045
+  ],
+  "group": "furniture"
+ },
+ "wheelchair": {
+  "name": [
+   "轮椅",
+   "Wheelchair"
+  ],
+  "file": "library.blend",
+  "mesh": "wheelchair",
+  "thumb": "wheelchair.png",
+  "size": [
+   0.66,
+   0.89,
+   0.95
+  ],
+  "group": "furniture"
+ },
+ "long_table": {
+  "name": [
+   "长会议桌",
+   "Long meeting table"
+  ],
+  "file": "library.blend",
+  "mesh": "long_table",
+  "thumb": "long_table.png",
+  "size": [
+   3.2,
+   1.2,
+   0.75
+  ],
+  "group": "furniture"
+ },
+ "square_table": {
+  "name": [
+   "方桌",
+   "Square table"
+  ],
+  "file": "library.blend",
+  "mesh": "square_table",
+  "thumb": "square_table.png",
+  "size": [
+   0.8,
+   0.8,
+   0.75
+  ],
+  "group": "furniture"
+ },
+ "side_table": {
+  "name": [
+   "边几",
+   "Side table"
+  ],
+  "file": "library.blend",
+  "mesh": "side_table",
+  "thumb": "side_table.png",
+  "size": [
+   0.5,
+   0.5,
+   0.55
+  ],
+  "group": "furniture"
+ },
+ "console_table": {
+  "name": [
+   "玄关桌",
+   "Console table"
+  ],
+  "file": "library.blend",
+  "mesh": "console_table",
+  "thumb": "console_table.png",
+  "size": [
+   1.2,
+   0.35,
+   0.8
+  ],
+  "group": "furniture"
+ },
+ "dressing_table": {
+  "name": [
+   "梳妆台",
+   "Dressing table"
+  ],
+  "file": "library.blend",
+  "mesh": "dressing_table",
+  "thumb": "dressing_table.png",
+  "size": [
+   1.1,
+   0.45,
+   1.5
+  ],
+  "group": "furniture"
+ },
+ "tv_cabinet_long": {
+  "name": [
+   "长电视柜",
+   "Long TV cabinet"
+  ],
+  "file": "library.blend",
+  "mesh": "tv_cabinet_long",
+  "thumb": "tv_cabinet_long.png",
+  "size": [
+   2.0,
+   0.435,
+   0.5
+  ],
+  "group": "furniture"
+ },
+ "chest_drawers": {
+  "name": [
+   "五斗柜",
+   "Chest of drawers"
+  ],
+  "file": "library.blend",
+  "mesh": "chest_drawers",
+  "thumb": "chest_drawers.png",
+  "size": [
+   0.8,
+   0.485,
+   1.2
+  ],
+  "group": "furniture"
+ },
+ "sideboard": {
+  "name": [
+   "餐边柜",
+   "Sideboard"
+  ],
+  "file": "library.blend",
+  "mesh": "sideboard",
+  "thumb": "sideboard.png",
+  "size": [
+   1.6,
+   0.485,
+   0.85
+  ],
+  "group": "furniture"
+ },
+ "shoe_cabinet": {
+  "name": [
+   "鞋柜",
+   "Shoe cabinet"
+  ],
+  "file": "library.blend",
+  "mesh": "shoe_cabinet",
+  "thumb": "shoe_cabinet.png",
+  "size": [
+   1.0,
+   0.385,
+   1.0
+  ],
+  "group": "furniture"
+ },
+ "display_cabinet": {
+  "name": [
+   "展示柜",
+   "Display cabinet"
+  ],
+  "file": "library.blend",
+  "mesh": "display_cabinet",
+  "thumb": "display_cabinet.png",
+  "size": [
+   0.9,
+   0.435,
+   1.9
+  ],
+  "group": "furniture"
+ },
+ "crib": {
+  "name": [
+   "婴儿床",
+   "Baby cot"
+  ],
+  "file": "library.blend",
+  "mesh": "crib",
+  "thumb": "crib.png",
+  "size": [
+   1.24,
+   0.69,
+   0.95
+  ],
+  "group": "furniture"
+ },
+ "coat_rack": {
+  "name": [
+   "衣帽架",
+   "Coat stand"
+  ],
+  "file": "library.blend",
+  "mesh": "coat_rack",
+  "thumb": "coat_rack.png",
+  "size": [
+   0.5,
+   0.5,
+   1.76
+  ],
+  "group": "furniture"
+ },
+ "clothes_rail": {
+  "name": [
+   "挂衣杆",
+   "Clothes rail"
+  ],
+  "file": "library.blend",
+  "mesh": "clothes_rail",
+  "thumb": "clothes_rail.png",
+  "size": [
+   1.4,
+   0.5,
+   1.62
+  ],
+  "group": "furniture"
+ },
+ "mirror": {
+  "name": [
+   "穿衣镜",
+   "Standing mirror"
+  ],
+  "file": "library.blend",
+  "mesh": "mirror",
+  "thumb": "mirror.png",
+  "size": [
+   0.6,
+   0.4,
+   1.75
+  ],
+  "group": "home"
+ },
+ "curtain": {
+  "name": [
+   "窗帘",
+   "Curtain"
+  ],
+  "file": "library.blend",
+  "mesh": "curtain",
+  "thumb": "curtain.png",
+  "size": [
+   1.6,
+   0.14,
+   2.42
+  ],
+  "group": "home"
+ },
+ "rug": {
+  "name": [
+   "地毯",
+   "Rug"
+  ],
+  "file": "library.blend",
+  "mesh": "rug",
+  "thumb": "rug.png",
+  "size": [
+   2.0,
+   1.4,
+   0.012
+  ],
+  "group": "home"
+ },
+ "pillow": {
+  "name": [
+   "枕头",
+   "Pillow"
+  ],
+  "file": "library.blend",
+  "mesh": "pillow",
+  "thumb": "pillow.png",
+  "size": [
+   0.64,
+   0.64,
+   0.179
+  ],
+  "group": "home"
+ },
+ "wall_clock": {
+  "name": [
+   "挂钟",
+   "Wall clock"
+  ],
+  "file": "library.blend",
+  "mesh": "wall_clock",
+  "thumb": "wall_clock.png",
+  "size": [
+   0.36,
+   0.06,
+   0.36
+  ],
+  "group": "home",
+  "mounted": true
+ },
+ "picture_frame": {
+  "name": [
+   "挂画",
+   "Framed picture"
+  ],
+  "file": "library.blend",
+  "mesh": "picture_frame",
+  "thumb": "picture_frame.png",
+  "size": [
+   0.86,
+   0.05,
+   0.66
+  ],
+  "group": "home",
+  "mounted": true
+ },
+ "air_conditioner": {
+  "name": [
+   "壁挂空调",
+   "Wall air conditioner"
+  ],
+  "file": "library.blend",
+  "mesh": "air_conditioner",
+  "thumb": "air_conditioner.png",
+  "size": [
+   0.9,
+   0.24,
+   0.3
+  ],
+  "group": "home",
+  "mounted": true
+ },
+ "floor_ac": {
+  "name": [
+   "立式空调",
+   "Standing air conditioner"
+  ],
+  "file": "library.blend",
+  "mesh": "floor_ac",
+  "thumb": "floor_ac.png",
+  "size": [
+   0.45,
+   0.365,
+   1.75
+  ],
+  "group": "home"
+ },
+ "radiator": {
+  "name": [
+   "暖气片",
+   "Radiator"
+  ],
+  "file": "library.blend",
+  "mesh": "radiator",
+  "thumb": "radiator.png",
+  "size": [
+   0.98,
+   0.1,
+   0.6
+  ],
+  "group": "home"
+ },
+ "floor_fan": {
+  "name": [
+   "落地扇",
+   "Standing fan"
+  ],
+  "file": "library.blend",
+  "mesh": "floor_fan",
+  "thumb": "floor_fan.png",
+  "size": [
+   0.416,
+   0.4,
+   1.428
+  ],
+  "group": "home"
+ },
+ "heater": {
+  "name": [
+   "取暖器",
+   "Heater"
+  ],
+  "file": "library.blend",
+  "mesh": "heater",
+  "thumb": "heater.png",
+  "size": [
+   0.5,
+   0.18,
+   0.55
+  ],
+  "group": "home"
+ },
+ "vacuum": {
+  "name": [
+   "吸尘器",
+   "Vacuum cleaner"
+  ],
+  "file": "library.blend",
+  "mesh": "vacuum",
+  "thumb": "vacuum.png",
+  "size": [
+   0.28,
+   0.431,
+   1.072
+  ],
+  "group": "home"
+ },
+ "mop_bucket": {
+  "name": [
+   "拖把和水桶",
+   "Mop and bucket"
+  ],
+  "file": "library.blend",
+  "mesh": "mop_bucket",
+  "thumb": "mop_bucket.png",
+  "size": [
+   0.64,
+   0.34,
+   1.402
+  ],
+  "group": "home"
+ },
+ "broom": {
+  "name": [
+   "扫帚",
+   "Broom"
+  ],
+  "file": "library.blend",
+  "mesh": "broom",
+  "thumb": "broom.png",
+  "size": [
+   0.35,
+   0.08,
+   1.3
+  ],
+  "group": "home"
+ },
+ "ironing_board": {
+  "name": [
+   "熨衣板",
+   "Ironing board"
+  ],
+  "file": "library.blend",
+  "mesh": "ironing_board",
+  "thumb": "ironing_board.png",
+  "size": [
+   1.2,
+   0.36,
+   0.9
+  ],
+  "group": "home"
+ },
+ "drying_rack": {
+  "name": [
+   "晾衣架",
+   "Drying rack"
+  ],
+  "file": "library.blend",
+  "mesh": "drying_rack",
+  "thumb": "drying_rack.png",
+  "size": [
+   1.223,
+   0.623,
+   1.015
+  ],
+  "group": "home"
+ },
+ "suitcase": {
+  "name": [
+   "行李箱",
+   "Suitcase"
+  ],
+  "file": "library.blend",
+  "mesh": "suitcase",
+  "thumb": "suitcase.png",
+  "size": [
+   0.45,
+   0.25,
+   0.998
+  ],
+  "group": "home"
+ },
+ "cardboard_box": {
+  "name": [
+   "纸箱",
+   "Cardboard box"
+  ],
+  "file": "library.blend",
+  "mesh": "cardboard_box",
+  "thumb": "cardboard_box.png",
+  "size": [
+   0.5,
+   0.4,
+   0.35
+  ],
+  "group": "home"
+ },
+ "basket": {
+  "name": [
+   "收纳筐",
+   "Laundry basket"
+  ],
+  "file": "library.blend",
+  "mesh": "basket",
+  "thumb": "basket.png",
+  "size": [
+   0.52,
+   0.52,
+   0.53
+  ],
+  "group": "home"
+ },
+ "wash_basin": {
+  "name": [
+   "洗手台",
+   "Wash basin"
+  ],
+  "file": "library.blend",
+  "mesh": "wash_basin",
+  "thumb": "wash_basin.png",
+  "size": [
+   0.84,
+   0.555,
+   1.035
+  ],
+  "group": "home"
+ },
+ "shower": {
+  "name": [
+   "淋浴间",
+   "Shower"
+  ],
+  "file": "library.blend",
+  "mesh": "shower",
+  "thumb": "shower.png",
+  "size": [
+   0.9,
+   0.9,
+   2.115
+  ],
+  "group": "home"
+ },
+ "stove": {
+  "name": [
+   "燃气灶台",
+   "Cooker"
+  ],
+  "file": "library.blend",
+  "mesh": "stove",
+  "thumb": "stove.png",
+  "size": [
+   0.62,
+   0.661,
+   0.91
+  ],
+  "group": "kitchen"
+ },
+ "range_hood": {
+  "name": [
+   "抽油烟机",
+   "Cooker hood"
+  ],
+  "file": "library.blend",
+  "mesh": "range_hood",
+  "thumb": "range_hood.png",
+  "size": [
+   0.9,
+   0.5,
+   0.9
+  ],
+  "group": "kitchen",
+  "mounted": true
+ },
+ "counter_straight": {
+  "name": [
+   "直台面",
+   "Straight counter"
+  ],
+  "file": "library.blend",
+  "mesh": "counter_straight",
+  "thumb": "counter_straight.png",
+  "size": [
+   1.84,
+   0.655,
+   0.9
+  ],
+  "group": "kitchen"
+ },
+ "island": {
+  "name": [
+   "中岛台",
+   "Kitchen island"
+  ],
+  "file": "library.blend",
+  "mesh": "island",
+  "thumb": "island.png",
+  "size": [
+   1.8,
+   1.0,
+   0.93
+  ],
+  "group": "kitchen"
+ },
+ "microwave": {
+  "name": [
+   "微波炉",
+   "Microwave"
+  ],
+  "file": "library.blend",
+  "mesh": "microwave",
+  "thumb": "microwave.png",
+  "size": [
+   0.5,
+   0.37,
+   0.3
+  ],
+  "group": "kitchen"
+ },
+ "rice_cooker": {
+  "name": [
+   "电饭煲",
+   "Rice cooker"
+  ],
+  "file": "library.blend",
+  "mesh": "rice_cooker",
+  "thumb": "rice_cooker.png",
+  "size": [
+   0.3,
+   0.32,
+   0.275
+  ],
+  "group": "kitchen"
+ },
+ "kettle": {
+  "name": [
+   "水壶",
+   "Kettle"
+  ],
+  "file": "library.blend",
+  "mesh": "kettle",
+  "thumb": "kettle.png",
+  "size": [
+   0.31,
+   0.18,
+   0.23
+  ],
+  "group": "kitchen"
+ },
+ "water_dispenser": {
+  "name": [
+   "饮水机",
+   "Water dispenser"
+  ],
+  "file": "library.blend",
+  "mesh": "water_dispenser",
+  "thumb": "water_dispenser.png",
+  "size": [
+   0.32,
+   0.36,
+   1.4
+  ],
+  "group": "kitchen"
+ },
+ "pot": {
+  "name": [
+   "锅",
+   "Cooking pot"
+  ],
+  "file": "library.blend",
+  "mesh": "pot",
+  "thumb": "pot.png",
+  "size": [
+   0.36,
+   0.27,
+   0.197
+  ],
+  "group": "kitchen"
+ },
+ "frying_pan": {
+  "name": [
+   "平底锅",
+   "Frying pan"
+  ],
+  "file": "library.blend",
+  "mesh": "frying_pan",
+  "thumb": "frying_pan.png",
+  "size": [
+   0.531,
+   0.3,
+   0.075
+  ],
+  "group": "kitchen"
+ },
+ "plate": {
+  "name": [
+   "盘子",
+   "Plate"
+  ],
+  "file": "library.blend",
+  "mesh": "plate",
+  "thumb": "plate.png",
+  "size": [
+   0.26,
+   0.26,
+   0.022
+  ],
+  "group": "kitchen"
+ },
+ "rice_bowl": {
+  "name": [
+   "碗",
+   "Bowl"
+  ],
+  "file": "library.blend",
+  "mesh": "rice_bowl",
+  "thumb": "rice_bowl.png",
+  "size": [
+   0.15,
+   0.15,
+   0.065
+  ],
+  "group": "kitchen"
+ },
+ "cup": {
+  "name": [
+   "杯子",
+   "Cup"
+  ],
+  "file": "library.blend",
+  "mesh": "cup",
+  "thumb": "cup.png",
+  "size": [
+   0.117,
+   0.084,
+   0.1
+  ],
+  "group": "kitchen"
+ },
+ "wine_glass": {
+  "name": [
+   "高脚杯",
+   "Wine glass"
+  ],
+  "file": "library.blend",
+  "mesh": "wine_glass",
+  "thumb": "wine_glass.png",
+  "size": [
+   0.084,
+   0.084,
+   0.19
+  ],
+  "group": "kitchen"
+ },
+ "wine_bottle": {
+  "name": [
+   "酒瓶",
+   "Bottle"
+  ],
+  "file": "library.blend",
+  "mesh": "wine_bottle",
+  "thumb": "wine_bottle.png",
+  "size": [
+   0.08,
+   0.08,
+   0.3
+  ],
+  "group": "kitchen"
+ },
+ "teapot": {
+  "name": [
+   "茶壶",
+   "Teapot"
+  ],
+  "file": "library.blend",
+  "mesh": "teapot",
+  "thumb": "teapot.png",
+  "size": [
+   0.305,
+   0.18,
+   0.18
+  ],
+  "group": "kitchen"
+ },
+ "tray": {
+  "name": [
+   "托盘",
+   "Tray"
+  ],
+  "file": "library.blend",
+  "mesh": "tray",
+  "thumb": "tray.png",
+  "size": [
+   0.45,
+   0.3,
+   0.04
+  ],
+  "group": "kitchen"
+ },
+ "chopping_board": {
+  "name": [
+   "砧板",
+   "Chopping board"
+  ],
+  "file": "library.blend",
+  "mesh": "chopping_board",
+  "thumb": "chopping_board.png",
+  "size": [
+   0.4,
+   0.28,
+   0.03
+  ],
+  "group": "kitchen"
+ },
+ "knife": {
+  "name": [
+   "菜刀",
+   "Kitchen knife"
+  ],
+  "file": "library.blend",
+  "mesh": "knife",
+  "thumb": "knife.png",
+  "size": [
+   0.305,
+   0.022,
+   0.08
+  ],
+  "group": "kitchen"
+ },
+ "monitor": {
+  "name": [
+   "显示器",
+   "Monitor"
+  ],
+  "file": "library.blend",
+  "mesh": "monitor",
+  "thumb": "monitor.png",
+  "size": [
+   0.55,
+   0.16,
+   0.44
+  ],
+  "group": "office"
+ },
+ "laptop": {
+  "name": [
+   "笔记本电脑",
+   "Laptop"
+  ],
+  "file": "library.blend",
+  "mesh": "laptop",
+  "thumb": "laptop.png",
+  "size": [
+   0.34,
+   0.245,
+   0.25
+  ],
+  "group": "office"
+ },
+ "keyboard": {
+  "name": [
+   "键盘",
+   "Keyboard"
+  ],
+  "file": "library.blend",
+  "mesh": "keyboard",
+  "thumb": "keyboard.png",
+  "size": [
+   0.44,
+   0.14,
+   0.022
+  ],
+  "group": "office"
+ },
+ "mouse": {
+  "name": [
+   "鼠标",
+   "Computer mouse"
+  ],
+  "file": "library.blend",
+  "mesh": "mouse",
+  "thumb": "mouse.png",
+  "size": [
+   0.09,
+   0.09,
+   0.036
+  ],
+  "group": "office"
+ },
+ "pc_tower": {
+  "name": [
+   "电脑主机",
+   "Computer tower"
+  ],
+  "file": "library.blend",
+  "mesh": "pc_tower",
+  "thumb": "pc_tower.png",
+  "size": [
+   0.2,
+   0.45,
+   0.45
+  ],
+  "group": "office"
+ },
+ "printer": {
+  "name": [
+   "打印机",
+   "Printer"
+  ],
+  "file": "library.blend",
+  "mesh": "printer",
+  "thumb": "printer.png",
+  "size": [
+   0.45,
+   0.5,
+   0.38
+  ],
+  "group": "office"
+ },
+ "copier": {
+  "name": [
+   "复印机",
+   "Copier"
+  ],
+  "file": "library.blend",
+  "mesh": "copier",
+  "thumb": "copier.png",
+  "size": [
+   0.65,
+   0.65,
+   1.12
+  ],
+  "group": "office"
+ },
+ "desk_phone": {
+  "name": [
+   "座机",
+   "Desk phone"
+  ],
+  "file": "library.blend",
+  "mesh": "desk_phone",
+  "thumb": "desk_phone.png",
+  "size": [
+   0.2,
+   0.2,
+   0.09
+  ],
+  "group": "office"
+ },
+ "book": {
+  "name": [
+   "书",
+   "Book"
+  ],
+  "file": "library.blend",
+  "mesh": "book",
+  "thumb": "book.png",
+  "size": [
+   0.16,
+   0.23,
+   0.035
+  ],
+  "group": "office"
+ },
+ "book_stack": {
+  "name": [
+   "一摞书",
+   "Stack of books"
+  ],
+  "file": "library.blend",
+  "mesh": "book_stack",
+  "thumb": "book_stack.png",
+  "size": [
+   0.2,
+   0.27,
+   0.17
+  ],
+  "group": "office"
+ },
+ "folder": {
+  "name": [
+   "文件夹",
+   "Folder"
+  ],
+  "file": "library.blend",
+  "mesh": "folder",
+  "thumb": "folder.png",
+  "size": [
+   0.24,
+   0.32,
+   0.04
+  ],
+  "group": "office"
+ },
+ "pen": {
+  "name": [
+   "笔",
+   "Pen"
+  ],
+  "file": "library.blend",
+  "mesh": "pen",
+  "thumb": "pen.png",
+  "size": [
+   0.14,
+   0.011,
+   0.012
+  ],
+  "group": "office"
+ },
+ "filing_cabinet": {
+  "name": [
+   "文件柜",
+   "Filing cabinet"
+  ],
+  "file": "library.blend",
+  "mesh": "filing_cabinet",
+  "thumb": "filing_cabinet.png",
+  "size": [
+   0.45,
+   0.635,
+   1.32
+  ],
+  "group": "office"
+ },
+ "locker": {
+  "name": [
+   "储物柜",
+   "Lockers"
+  ],
+  "file": "library.blend",
+  "mesh": "locker",
+  "thumb": "locker.png",
+  "size": [
+   1.2,
+   0.485,
+   1.8
+  ],
+  "group": "office"
+ },
+ "whiteboard": {
+  "name": [
+   "白板",
+   "Whiteboard"
+  ],
+  "file": "library.blend",
+  "mesh": "whiteboard",
+  "thumb": "whiteboard.png",
+  "size": [
+   1.5,
+   0.5,
+   1.85
+  ],
+  "group": "office"
+ },
+ "blackboard": {
+  "name": [
+   "黑板",
+   "Blackboard"
+  ],
+  "file": "library.blend",
+  "mesh": "blackboard",
+  "thumb": "blackboard.png",
+  "size": [
+   3.0,
+   0.11,
+   1.24
+  ],
+  "group": "office",
+  "mounted": true
+ },
+ "projector_screen": {
+  "name": [
+   "投影幕",
+   "Projector screen"
+  ],
+  "file": "library.blend",
+  "mesh": "projector_screen",
+  "thumb": "projector_screen.png",
+  "size": [
+   2.1,
+   0.076,
+   1.57
+  ],
+  "group": "office",
+  "mounted": true
+ },
+ "lectern": {
+  "name": [
+   "讲台",
+   "Lectern"
+  ],
+  "file": "library.blend",
+  "mesh": "lectern",
+  "thumb": "lectern.png",
+  "size": [
+   0.7,
+   0.55,
+   1.1
+  ],
+  "group": "office"
+ },
+ "school_desk": {
+  "name": [
+   "课桌",
+   "School desk"
+  ],
+  "file": "library.blend",
+  "mesh": "school_desk",
+  "thumb": "school_desk.png",
+  "size": [
+   0.6,
+   0.4,
+   0.76
+  ],
+  "group": "office"
+ },
+ "cubicle": {
+  "name": [
+   "办公隔断",
+   "Cubicle screen"
+  ],
+  "file": "library.blend",
+  "mesh": "cubicle",
+  "thumb": "cubicle.png",
+  "size": [
+   1.6,
+   0.4,
+   1.3
+  ],
+  "group": "office"
+ },
+ "smartphone": {
+  "name": [
+   "手机",
+   "Mobile phone"
+  ],
+  "file": "library.blend",
+  "mesh": "smartphone",
+  "thumb": "smartphone.png",
+  "size": [
+   0.075,
+   0.01,
+   0.16
+  ],
+  "group": "props"
+ },
+ "tablet": {
+  "name": [
+   "平板电脑",
+   "Tablet"
+  ],
+  "file": "library.blend",
+  "mesh": "tablet",
+  "thumb": "tablet.png",
+  "size": [
+   0.19,
+   0.01,
+   0.26
+  ],
+  "group": "props"
+ },
+ "camera_prop": {
+  "name": [
+   "相机",
+   "Camera"
+  ],
+  "file": "library.blend",
+  "mesh": "camera_prop",
+  "thumb": "camera_prop.png",
+  "size": [
+   0.14,
+   0.12,
+   0.11
+  ],
+  "group": "props"
+ },
+ "microphone": {
+  "name": [
+   "话筒",
+   "Microphone"
+  ],
+  "file": "library.blend",
+  "mesh": "microphone",
+  "thumb": "microphone.png",
+  "size": [
+   0.07,
+   0.07,
+   0.205
+  ],
+  "group": "props"
+ },
+ "mic_stand": {
+  "name": [
+   "立式话筒架",
+   "Microphone stand"
+  ],
+  "file": "library.blend",
+  "mesh": "mic_stand",
+  "thumb": "mic_stand.png",
+  "size": [
+   0.36,
+   0.36,
+   1.605
+  ],
+  "group": "props"
+ },
+ "handbag": {
+  "name": [
+   "手提包",
+   "Handbag"
+  ],
+  "file": "library.blend",
+  "mesh": "handbag",
+  "thumb": "handbag.png",
+  "size": [
+   0.32,
+   0.12,
+   0.317
+  ],
+  "group": "props"
+ },
+ "backpack": {
+  "name": [
+   "双肩包",
+   "Backpack"
+  ],
+  "file": "library.blend",
+  "mesh": "backpack",
+  "thumb": "backpack.png",
+  "size": [
+   0.3,
+   0.278,
+   0.42
+  ],
+  "group": "props"
+ },
+ "briefcase": {
+  "name": [
+   "公文包",
+   "Briefcase"
+  ],
+  "file": "library.blend",
+  "mesh": "briefcase",
+  "thumb": "briefcase.png",
+  "size": [
+   0.42,
+   0.1,
+   0.36
+  ],
+  "group": "props"
+ },
+ "shopping_bag": {
+  "name": [
+   "购物袋",
+   "Shopping bag"
+  ],
+  "file": "library.blend",
+  "mesh": "shopping_bag",
+  "thumb": "shopping_bag.png",
+  "size": [
+   0.3,
+   0.13,
+   0.434
+  ],
+  "group": "props"
+ },
+ "umbrella_open": {
+  "name": [
+   "撑开的伞",
+   "Open umbrella"
+  ],
+  "file": "library.blend",
+  "mesh": "umbrella_open",
+  "thumb": "umbrella_open.png",
+  "size": [
+   1.1,
+   1.1,
+   0.981
+  ],
+  "group": "props"
+ },
+ "walking_stick": {
+  "name": [
+   "拐杖",
+   "Walking stick"
+  ],
+  "file": "library.blend",
+  "mesh": "walking_stick",
+  "thumb": "walking_stick.png",
+  "size": [
+   0.137,
+   0.034,
+   0.918
+  ],
+  "group": "props"
+ },
+ "crutch": {
+  "name": [
+   "腋下拐",
+   "Crutch"
+  ],
+  "file": "library.blend",
+  "mesh": "crutch",
+  "thumb": "crutch.png",
+  "size": [
+   0.18,
+   0.05,
+   1.34
+  ],
+  "group": "props"
+ },
+ "glasses": {
+  "name": [
+   "眼镜",
+   "Glasses"
+  ],
+  "file": "library.blend",
+  "mesh": "glasses",
+  "thumb": "glasses.png",
+  "size": [
+   0.12,
+   0.133,
+   0.05
+  ],
+  "group": "props"
+ },
+ "hat": {
+  "name": [
+   "帽子",
+   "Hat"
+  ],
+  "file": "library.blend",
+  "mesh": "hat",
+  "thumb": "hat.png",
+  "size": [
+   0.34,
+   0.34,
+   0.12
+  ],
+  "group": "props"
+ },
+ "helmet": {
+  "name": [
+   "头盔",
+   "Helmet"
+  ],
+  "file": "library.blend",
+  "mesh": "helmet",
+  "thumb": "helmet.png",
+  "size": [
+   0.31,
+   0.335,
+   0.246
+  ],
+  "group": "props"
+ },
+ "gift_box": {
+  "name": [
+   "礼盒",
+   "Gift box"
+  ],
+  "file": "library.blend",
+  "mesh": "gift_box",
+  "thumb": "gift_box.png",
+  "size": [
+   0.27,
+   0.27,
+   0.245
+  ],
+  "group": "props"
+ },
+ "flower_bouquet": {
+  "name": [
+   "花束",
+   "Bouquet"
+  ],
+  "file": "library.blend",
+  "mesh": "flower_bouquet",
+  "thumb": "flower_bouquet.png",
+  "size": [
+   0.26,
+   0.26,
+   0.41
+  ],
+  "group": "props"
+ },
+ "toy_bear": {
+  "name": [
+   "玩具熊",
+   "Teddy bear"
+  ],
+  "file": "library.blend",
+  "mesh": "toy_bear",
+  "thumb": "toy_bear.png",
+  "size": [
+   0.33,
+   0.235,
+   0.45
+  ],
+  "group": "props"
+ },
+ "flashlight": {
+  "name": [
+   "手电筒",
+   "Torch"
+  ],
+  "file": "library.blend",
+  "mesh": "flashlight",
+  "thumb": "flashlight.png",
+  "size": [
+   0.19,
+   0.057,
+   0.06
+  ],
+  "group": "props"
+ },
+ "hammer": {
+  "name": [
+   "锤子",
+   "Hammer"
+  ],
+  "file": "library.blend",
+  "mesh": "hammer",
+  "thumb": "hammer.png",
+  "size": [
+   0.315,
+   0.13,
+   0.045
+  ],
+  "group": "props"
+ },
+ "pistol_prop": {
+  "name": [
+   "道具手枪",
+   "Prop pistol"
+  ],
+  "file": "library.blend",
+  "mesh": "pistol_prop",
+  "thumb": "pistol_prop.png",
+  "size": [
+   0.18,
+   0.032,
+   0.14
+  ],
+  "group": "props"
+ },
+ "sword_prop": {
+  "name": [
+   "道具剑",
+   "Prop sword"
+  ],
+  "file": "library.blend",
+  "mesh": "sword_prop",
+  "thumb": "sword_prop.png",
+  "size": [
+   0.2,
+   0.056,
+   1.008
+  ],
+  "group": "props"
+ },
+ "traffic_light": {
+  "name": [
+   "红绿灯",
+   "Traffic lights"
+  ],
+  "file": "library.blend",
+  "mesh": "traffic_light",
+  "thumb": "traffic_light.png",
+  "size": [
+   0.3,
+   0.26,
+   4.1
+  ],
+  "group": "street"
+ },
+ "road_sign": {
+  "name": [
+   "路牌",
+   "Road sign"
+  ],
+  "file": "library.blend",
+  "mesh": "road_sign",
+  "thumb": "road_sign.png",
+  "size": [
+   0.6,
+   0.09,
+   2.6
+  ],
+  "group": "street"
+ },
+ "direction_sign": {
+  "name": [
+   "指示牌",
+   "Direction sign"
+  ],
+  "file": "library.blend",
+  "mesh": "direction_sign",
+  "thumb": "direction_sign.png",
+  "size": [
+   1.4,
+   0.09,
+   2.1
+  ],
+  "group": "street"
+ },
+ "bus_stop": {
+  "name": [
+   "公交站台",
+   "Bus shelter"
+  ],
+  "file": "library.blend",
+  "mesh": "bus_stop",
+  "thumb": "bus_stop.png",
+  "size": [
+   3.2,
+   1.15,
+   2.5
+  ],
+  "group": "street"
+ },
+ "fire_hydrant": {
+  "name": [
+   "消防栓",
+   "Fire hydrant"
+  ],
+  "file": "library.blend",
+  "mesh": "fire_hydrant",
+  "thumb": "fire_hydrant.png",
+  "size": [
+   0.38,
+   0.34,
+   0.684
+  ],
+  "group": "street"
+ },
+ "mailbox": {
+  "name": [
+   "邮筒",
+   "Post box"
+  ],
+  "file": "library.blend",
+  "mesh": "mailbox",
+  "thumb": "mailbox.png",
+  "size": [
+   0.54,
+   0.54,
+   1.285
+  ],
+  "group": "street"
+ },
+ "phone_booth": {
+  "name": [
+   "电话亭",
+   "Phone booth"
+  ],
+  "file": "library.blend",
+  "mesh": "phone_booth",
+  "thumb": "phone_booth.png",
+  "size": [
+   1.0,
+   1.0,
+   2.45
+  ],
+  "group": "street"
+ },
+ "bollard": {
+  "name": [
+   "隔离桩",
+   "Bollard"
+  ],
+  "file": "library.blend",
+  "mesh": "bollard",
+  "thumb": "bollard.png",
+  "size": [
+   0.18,
+   0.18,
+   0.89
+  ],
+  "group": "street"
+ },
+ "barrier": {
+  "name": [
+   "路障",
+   "Road barrier"
+  ],
+  "file": "library.blend",
+  "mesh": "barrier",
+  "thumb": "barrier.png",
+  "size": [
+   1.8,
+   0.45,
+   0.9
+  ],
+  "group": "street"
+ },
+ "crowd_barrier": {
+  "name": [
+   "铁马护栏",
+   "Crowd barrier"
+  ],
+  "file": "library.blend",
+  "mesh": "crowd_barrier",
+  "thumb": "crowd_barrier.png",
+  "size": [
+   2.023,
+   0.5,
+   1.074
+  ],
+  "group": "street"
+ },
+ "dumpster": {
+  "name": [
+   "大垃圾箱",
+   "Skip"
+  ],
+  "file": "library.blend",
+  "mesh": "dumpster",
+  "thumb": "dumpster.png",
+  "size": [
+   1.7,
+   1.0,
+   1.18
+  ],
+  "group": "street"
+ },
+ "vending_machine": {
+  "name": [
+   "自动售货机",
+   "Vending machine"
+  ],
+  "file": "library.blend",
+  "mesh": "vending_machine",
+  "thumb": "vending_machine.png",
+  "size": [
+   0.9,
+   0.775,
+   1.85
+  ],
+  "group": "street"
+ },
+ "atm": {
+  "name": [
+   "取款机",
+   "Cash machine"
+  ],
+  "file": "library.blend",
+  "mesh": "atm",
+  "thumb": "atm.png",
+  "size": [
+   0.65,
+   0.6,
+   1.55
+  ],
+  "group": "street"
+ },
+ "billboard": {
+  "name": [
+   "广告牌",
+   "Billboard"
+  ],
+  "file": "library.blend",
+  "mesh": "billboard",
+  "thumb": "billboard.png",
+  "size": [
+   3.6,
+   0.18,
+   3.8
+  ],
+  "group": "street"
+ },
+ "utility_pole": {
+  "name": [
+   "电线杆",
+   "Utility pole"
+  ],
+  "file": "library.blend",
+  "mesh": "utility_pole",
+  "thumb": "utility_pole.png",
+  "size": [
+   1.4,
+   0.34,
+   7.0
+  ],
+  "group": "street"
+ },
+ "kiosk": {
+  "name": [
+   "售货亭",
+   "Kiosk"
+  ],
+  "file": "library.blend",
+  "mesh": "kiosk",
+  "thumb": "kiosk.png",
+  "size": [
+   2.4,
+   1.8,
+   2.35
+  ],
+  "group": "street"
+ },
+ "manhole": {
+  "name": [
+   "井盖",
+   "Manhole cover"
+  ],
+  "file": "library.blend",
+  "mesh": "manhole",
+  "thumb": "manhole.png",
+  "size": [
+   0.76,
+   0.76,
+   0.012
+  ],
+  "group": "street"
+ },
+ "shop_counter": {
+  "name": [
+   "收银台",
+   "Shop counter"
+  ],
+  "file": "library.blend",
+  "mesh": "shop_counter",
+  "thumb": "shop_counter.png",
+  "size": [
+   1.9,
+   0.7,
+   1.38
+  ],
+  "group": "shop"
+ },
+ "bar_counter": {
+  "name": [
+   "吧台",
+   "Bar counter"
+  ],
+  "file": "library.blend",
+  "mesh": "bar_counter",
+  "thumb": "bar_counter.png",
+  "size": [
+   2.8,
+   0.759,
+   1.11
+  ],
+  "group": "shop"
+ },
+ "store_shelf": {
+  "name": [
+   "超市货架",
+   "Shop shelving"
+  ],
+  "file": "library.blend",
+  "mesh": "store_shelf",
+  "thumb": "store_shelf.png",
+  "size": [
+   1.84,
+   0.5,
+   1.8
+  ],
+  "group": "shop"
+ },
+ "shopping_cart": {
+  "name": [
+   "购物车",
+   "Shopping trolley"
+  ],
+  "file": "library.blend",
+  "mesh": "shopping_cart",
+  "thumb": "shopping_cart.png",
+  "size": [
+   0.583,
+   0.957,
+   1.018
+  ],
+  "group": "shop"
+ },
+ "mannequin_bust": {
+  "name": [
+   "半身模特架",
+   "Dress form"
+  ],
+  "file": "library.blend",
+  "mesh": "mannequin_bust",
+  "thumb": "mannequin_bust.png",
+  "size": [
+   0.44,
+   0.44,
+   1.66
+  ],
+  "group": "shop"
+ },
+ "dining_booth": {
+  "name": [
+   "卡座",
+   "Booth seat"
+  ],
+  "file": "library.blend",
+  "mesh": "dining_booth",
+  "thumb": "dining_booth.png",
+  "size": [
+   1.3,
+   0.595,
+   1.15
+  ],
+  "group": "shop"
+ },
+ "menu_board": {
+  "name": [
+   "立式菜单牌",
+   "Menu board"
+  ],
+  "file": "library.blend",
+  "mesh": "menu_board",
+  "thumb": "menu_board.png",
+  "size": [
+   0.6,
+   0.427,
+   1.197
+  ],
+  "group": "shop"
+ },
+ "hospital_bed": {
+  "name": [
+   "病床",
+   "Hospital bed"
+  ],
+  "file": "library.blend",
+  "mesh": "hospital_bed",
+  "thumb": "hospital_bed.png",
+  "size": [
+   1.009,
+   2.12,
+   1.05
+  ],
+  "group": "shop"
+ },
+ "iv_stand": {
+  "name": [
+   "输液架",
+   "Drip stand"
+  ],
+  "file": "library.blend",
+  "mesh": "iv_stand",
+  "thumb": "iv_stand.png",
+  "size": [
+   0.504,
+   0.504,
+   1.895
+  ],
+  "group": "shop"
+ },
+ "stretcher": {
+  "name": [
+   "担架",
+   "Stretcher"
+  ],
+  "file": "library.blend",
+  "mesh": "stretcher",
+  "thumb": "stretcher.png",
+  "size": [
+   0.642,
+   2.3,
+   0.14
+  ],
+  "group": "shop"
+ },
+ "waiting_bench": {
+  "name": [
+   "候诊排椅",
+   "Waiting-room seats"
+  ],
+  "file": "library.blend",
+  "mesh": "waiting_bench",
+  "thumb": "waiting_bench.png",
+  "size": [
+   1.64,
+   0.49,
+   0.9
+  ],
+  "group": "shop"
+ },
+ "basketball": {
+  "name": [
+   "篮球",
+   "Basketball"
+  ],
+  "file": "library.blend",
+  "mesh": "basketball",
+  "thumb": "basketball.png",
+  "size": [
+   0.24,
+   0.24,
+   0.24
+  ],
+  "group": "sport"
+ },
+ "football": {
+  "name": [
+   "足球",
+   "Football"
+  ],
+  "file": "library.blend",
+  "mesh": "football",
+  "thumb": "football.png",
+  "size": [
+   0.22,
+   0.22,
+   0.22
+  ],
+  "group": "sport"
+ },
+ "small_ball": {
+  "name": [
+   "网球",
+   "Tennis ball"
+  ],
+  "file": "library.blend",
+  "mesh": "small_ball",
+  "thumb": "small_ball.png",
+  "size": [
+   0.066,
+   0.066,
+   0.066
+  ],
+  "group": "sport"
+ },
+ "basketball_hoop": {
+  "name": [
+   "篮球架",
+   "Basketball hoop"
+  ],
+  "file": "library.blend",
+  "mesh": "basketball_hoop",
+  "thumb": "basketball_hoop.png",
+  "size": [
+   1.8,
+   1.511,
+   3.95
+  ],
+  "group": "sport"
+ },
+ "goal": {
+  "name": [
+   "球门",
+   "Football goal"
+  ],
+  "file": "library.blend",
+  "mesh": "goal",
+  "thumb": "goal.png",
+  "size": [
+   3.095,
+   0.979,
+   2.05
+  ],
+  "group": "sport"
+ },
+ "racket": {
+  "name": [
+   "球拍",
+   "Racket"
+  ],
+  "file": "library.blend",
+  "mesh": "racket",
+  "thumb": "racket.png",
+  "size": [
+   0.304,
+   0.032,
+   0.682
+  ],
+  "group": "sport"
+ },
+ "bat": {
+  "name": [
+   "球棒",
+   "Baseball bat"
+  ],
+  "file": "library.blend",
+  "mesh": "bat",
+  "thumb": "bat.png",
+  "size": [
+   0.066,
+   0.066,
+   0.82
+  ],
+  "group": "sport"
+ },
+ "dumbbell": {
+  "name": [
+   "哑铃",
+   "Dumbbell"
+  ],
+  "file": "library.blend",
+  "mesh": "dumbbell",
+  "thumb": "dumbbell.png",
+  "size": [
+   0.32,
+   0.133,
+   0.14
+  ],
+  "group": "sport"
+ },
+ "barbell": {
+  "name": [
+   "杠铃",
+   "Barbell"
+  ],
+  "file": "library.blend",
+  "mesh": "barbell",
+  "thumb": "barbell.png",
+  "size": [
+   2.1,
+   0.418,
+   0.44
+  ],
+  "group": "sport"
+ },
+ "treadmill": {
+  "name": [
+   "跑步机",
+   "Treadmill"
+  ],
+  "file": "library.blend",
+  "mesh": "treadmill",
+  "thumb": "treadmill.png",
+  "size": [
+   0.75,
+   1.725,
+   1.35
+  ],
+  "group": "sport"
+ },
+ "weight_bench": {
+  "name": [
+   "健身凳",
+   "Weight bench"
+  ],
+  "file": "library.blend",
+  "mesh": "weight_bench",
+  "thumb": "weight_bench.png",
+  "size": [
+   0.4,
+   1.2,
+   0.5
+  ],
+  "group": "sport"
+ },
+ "punching_bag": {
+  "name": [
+   "沙袋",
+   "Punching bag"
+  ],
+  "file": "library.blend",
+  "mesh": "punching_bag",
+  "thumb": "punching_bag.png",
+  "size": [
+   0.8,
+   0.8,
+   2.335
+  ],
+  "group": "sport"
+ },
+ "yoga_mat": {
+  "name": [
+   "瑜伽垫",
+   "Yoga mat"
+  ],
+  "file": "library.blend",
+  "mesh": "yoga_mat",
+  "thumb": "yoga_mat.png",
+  "size": [
+   0.62,
+   1.8,
+   0.01
+  ],
+  "group": "sport"
+ },
+ "skateboard": {
+  "name": [
+   "滑板",
+   "Skateboard"
+  ],
+  "file": "library.blend",
+  "mesh": "skateboard",
+  "thumb": "skateboard.png",
+  "size": [
+   0.2,
+   0.8,
+   0.1
+  ],
+  "group": "sport"
+ },
+ "scooter": {
+  "name": [
+   "滑板车",
+   "Kick scooter"
+  ],
+  "file": "library.blend",
+  "mesh": "scooter",
+  "thumb": "scooter.png",
+  "size": [
+   0.44,
+   0.96,
+   1.02
+  ],
+  "group": "sport"
+ },
+ "guitar": {
+  "name": [
+   "吉他",
+   "Guitar"
+  ],
+  "file": "library.blend",
+  "mesh": "guitar",
+  "thumb": "guitar.png",
+  "size": [
+   0.4,
+   0.1,
+   1.14
+  ],
+  "group": "sport"
+ },
+ "piano": {
+  "name": [
+   "立式钢琴",
+   "Upright piano"
+  ],
+  "file": "library.blend",
+  "mesh": "piano",
+  "thumb": "piano.png",
+  "size": [
+   1.5,
+   0.595,
+   1.25
+  ],
+  "group": "sport"
+ },
+ "drum_kit": {
+  "name": [
+   "架子鼓",
+   "Drum kit"
+  ],
+  "file": "library.blend",
+  "mesh": "drum_kit",
+  "thumb": "drum_kit.png",
+  "size": [
+   1.94,
+   0.62,
+   1.115
+  ],
+  "group": "sport"
+ },
+ "hedge": {
+  "name": [
+   "树篱",
+   "Hedge"
+  ],
+  "file": "library.blend",
+  "mesh": "hedge",
+  "thumb": "hedge.png",
+  "size": [
+   2.0,
+   0.5,
+   0.9
+  ],
+  "group": "outdoor"
+ },
+ "flower_bed": {
+  "name": [
+   "花坛",
+   "Flower bed"
+  ],
+  "file": "library.blend",
+  "mesh": "flower_bed",
+  "thumb": "flower_bed.png",
+  "size": [
+   1.76,
+   0.6,
+   0.51
+  ],
+  "group": "outdoor"
+ },
+ "palm_tree": {
+  "name": [
+   "棕榈树",
+   "Palm tree"
+  ],
+  "file": "library.blend",
+  "mesh": "palm_tree",
+  "thumb": "palm_tree.png",
+  "size": [
+   2.834,
+   2.834,
+   3.87
+  ],
+  "group": "outdoor"
+ },
+ "bamboo": {
+  "name": [
+   "竹丛",
+   "Bamboo"
+  ],
+  "file": "library.blend",
+  "mesh": "bamboo",
+  "thumb": "bamboo.png",
+  "size": [
+   0.88,
+   0.72,
+   3.35
+  ],
+  "group": "outdoor"
+ },
+ "boulder": {
+  "name": [
+   "大岩石",
+   "Boulder"
+  ],
+  "file": "library.blend",
+  "mesh": "boulder",
+  "thumb": "boulder.png",
+  "size": [
+   2.1,
+   1.8,
+   1.35
+  ],
+  "group": "outdoor"
+ },
+ "tent": {
+  "name": [
+   "帐篷",
+   "Tent"
+  ],
+  "file": "library.blend",
+  "mesh": "tent",
+  "thumb": "tent.png",
+  "size": [
+   2.2,
+   2.2,
+   1.4
+  ],
+  "group": "outdoor"
+ },
+ "patio_umbrella": {
+  "name": [
+   "遮阳伞",
+   "Parasol"
+  ],
+  "file": "library.blend",
+  "mesh": "patio_umbrella",
+  "thumb": "patio_umbrella.png",
+  "size": [
+   2.5,
+   2.5,
+   2.4
+  ],
+  "group": "outdoor"
+ },
+ "swing": {
+  "name": [
+   "秋千",
+   "Swing"
+  ],
+  "file": "library.blend",
+  "mesh": "swing",
+  "thumb": "swing.png",
+  "size": [
+   1.9,
+   1.277,
+   2.261
+  ],
+  "group": "outdoor"
+ },
+ "slide": {
+  "name": [
+   "滑梯",
+   "Slide"
+  ],
+  "file": "library.blend",
+  "mesh": "slide",
+  "thumb": "slide.png",
+  "size": [
+   0.657,
+   2.973,
+   1.375
+  ],
+  "group": "outdoor"
+ },
+ "fountain": {
+  "name": [
+   "喷泉",
+   "Fountain"
+  ],
+  "file": "library.blend",
+  "mesh": "fountain",
+  "thumb": "fountain.png",
+  "size": [
+   2.4,
+   2.4,
+   1.77
+  ],
+  "group": "outdoor"
+ },
+ "gazebo": {
+  "name": [
+   "凉亭",
+   "Pavilion"
+  ],
+  "file": "library.blend",
+  "mesh": "gazebo",
+  "thumb": "gazebo.png",
+  "size": [
+   3.8,
+   3.8,
+   3.3
+  ],
+  "group": "outdoor"
+ },
+ "dog": {
+  "name": [
+   "狗",
+   "Dog"
+  ],
+  "file": "library.blend",
+  "mesh": "dog",
+  "thumb": "dog.png",
+  "size": [
+   0.26,
+   1.086,
+   0.83
+  ],
+  "group": "outdoor"
+ },
+ "cat": {
+  "name": [
+   "猫",
+   "Cat"
+  ],
+  "file": "library.blend",
+  "mesh": "cat",
+  "thumb": "cat.png",
+  "size": [
+   0.24,
+   0.469,
+   0.37
+  ],
+  "group": "outdoor"
+ },
+ "horse": {
+  "name": [
+   "马",
+   "Horse"
+  ],
+  "file": "library.blend",
+  "mesh": "horse",
+  "thumb": "horse.png",
+  "size": [
+   0.55,
+   2.541,
+   2.2
+  ],
+  "group": "outdoor"
+ },
+ "campfire": {
+  "name": [
+   "篝火",
+   "Campfire"
+  ],
+  "file": "library.blend",
+  "mesh": "campfire",
+  "thumb": "campfire.png",
+  "size": [
+   0.661,
+   0.753,
+   0.647
+  ],
+  "group": "outdoor"
+ },
+ "well": {
+  "name": [
+   "水井",
+   "Well"
+  ],
+  "file": "library.blend",
+  "mesh": "well",
+  "thumb": "well.png",
+  "size": [
+   1.6,
+   1.4,
+   2.0
+  ],
+  "group": "outdoor"
+ },
+ "suv": {
+  "name": [
+   "越野车",
+   "SUV"
+  ],
+  "file": "library.blend",
+  "mesh": "suv",
+  "thumb": "suv.png",
+  "size": [
+   1.95,
+   4.6,
+   1.8
+  ],
+  "group": "vehicles"
+ },
+ "taxi": {
+  "name": [
+   "出租车",
+   "Taxi"
+  ],
+  "file": "library.blend",
+  "mesh": "taxi",
+  "thumb": "taxi.png",
+  "size": [
+   1.8,
+   4.5,
+   1.6
+  ],
+  "group": "vehicles"
+ },
+ "truck": {
+  "name": [
+   "货车",
+   "Lorry"
+  ],
+  "file": "library.blend",
+  "mesh": "truck",
+  "thumb": "truck.png",
+  "size": [
+   2.42,
+   6.45,
+   3.2
+  ],
+  "group": "vehicles"
+ },
+ "pickup": {
+  "name": [
+   "皮卡",
+   "Pickup truck"
+  ],
+  "file": "library.blend",
+  "mesh": "pickup",
+  "thumb": "pickup.png",
+  "size": [
+   1.9,
+   5.2,
+   1.8
+  ],
+  "group": "vehicles"
+ },
+ "police_car": {
+  "name": [
+   "警车",
+   "Police car"
+  ],
+  "file": "library.blend",
+  "mesh": "police_car",
+  "thumb": "police_car.png",
+  "size": [
+   1.8,
+   4.6,
+   1.6
+  ],
+  "group": "vehicles"
+ },
+ "ambulance": {
+  "name": [
+   "救护车",
+   "Ambulance"
+  ],
+  "file": "library.blend",
+  "mesh": "ambulance",
+  "thumb": "ambulance.png",
+  "size": [
+   2.2,
+   5.4,
+   2.7
+  ],
+  "group": "vehicles"
+ },
+ "electric_bike": {
+  "name": [
+   "电动车",
+   "Electric scooter bike"
+  ],
+  "file": "library.blend",
+  "mesh": "electric_bike",
+  "thumb": "electric_bike.png",
+  "size": [
+   0.56,
+   1.66,
+   1.022
+  ],
+  "group": "vehicles"
+ },
+ "tricycle": {
+  "name": [
+   "三轮车",
+   "Cargo tricycle"
+  ],
+  "file": "library.blend",
+  "mesh": "tricycle",
+  "thumb": "tricycle.png",
+  "size": [
+   1.2,
+   2.35,
+   1.042
+  ],
+  "group": "vehicles"
+ },
+ "stroller": {
+  "name": [
+   "婴儿车",
+   "Pushchair"
+  ],
+  "file": "library.blend",
+  "mesh": "stroller",
+  "thumb": "stroller.png",
+  "size": [
+   0.51,
+   0.927,
+   1.038
+  ],
+  "group": "vehicles"
+ },
+ "hand_cart": {
+  "name": [
+   "手推车",
+   "Hand truck"
+  ],
+  "file": "library.blend",
+  "mesh": "hand_cart",
+  "thumb": "hand_cart.png",
+  "size": [
+   0.62,
+   0.538,
+   1.218
+  ],
+  "group": "vehicles"
+ },
+ "boat": {
+  "name": [
+   "小船",
+   "Rowing boat"
+  ],
+  "file": "library.blend",
+  "mesh": "boat",
+  "thumb": "boat.png",
+  "size": [
+   1.36,
+   3.05,
+   0.55
+  ],
+  "group": "vehicles"
+ },
+ "wall_long": {
+  "name": [
+   "长墙",
+   "Long wall"
+  ],
+  "file": "library.blend",
+  "mesh": "wall_long",
+  "thumb": "wall_long.png",
+  "size": [
+   4.0,
+   0.2,
+   2.7
+  ],
+  "group": "building"
+ },
+ "wall_with_door": {
+  "name": [
+   "带门洞的墙",
+   "Wall with a doorway"
+  ],
+  "file": "library.blend",
+  "mesh": "wall_with_door",
+  "thumb": "wall_with_door.png",
+  "size": [
+   3.0,
+   0.2,
+   2.7
+  ],
+  "group": "building"
+ },
+ "wall_with_window": {
+  "name": [
+   "带窗洞的墙",
+   "Wall with a window"
+  ],
+  "file": "library.blend",
+  "mesh": "wall_with_window",
+  "thumb": "wall_with_window.png",
+  "size": [
+   3.0,
+   0.2,
+   2.7
+  ],
+  "group": "building"
+ },
+ "glass_partition": {
+  "name": [
+   "玻璃隔断",
+   "Glass partition"
+  ],
+  "file": "library.blend",
+  "mesh": "glass_partition",
+  "thumb": "glass_partition.png",
+  "size": [
+   2.05,
+   0.08,
+   2.4
+  ],
+  "group": "building"
+ },
+ "double_door": {
+  "name": [
+   "双开门",
+   "Double doors"
+  ],
+  "file": "library.blend",
+  "mesh": "double_door",
+  "thumb": "double_door.png",
+  "size": [
+   1.96,
+   0.145,
+   2.18
+  ],
+  "group": "building"
+ },
+ "elevator_door": {
+  "name": [
+   "电梯门",
+   "Lift doors"
+  ],
+  "file": "library.blend",
+  "mesh": "elevator_door",
+  "thumb": "elevator_door.png",
+  "size": [
+   1.56,
+   0.2,
+   2.45
+  ],
+  "group": "building"
+ },
+ "escalator": {
+  "name": [
+   "自动扶梯",
+   "Escalator"
+  ],
+  "file": "library.blend",
+  "mesh": "escalator",
+  "thumb": "escalator.png",
+  "size": [
+   1.314,
+   4.857,
+   3.653
+  ],
+  "group": "building"
+ },
+ "gate": {
+  "name": [
+   "铁门",
+   "Iron gate"
+  ],
+  "file": "library.blend",
+  "mesh": "gate",
+  "thumb": "gate.png",
+  "size": [
+   3.05,
+   0.25,
+   2.3
+  ],
+  "group": "building"
+ },
+ "balcony_rail": {
+  "name": [
+   "阳台栏杆",
+   "Balcony rail"
+  ],
+  "file": "library.blend",
+  "mesh": "balcony_rail",
+  "thumb": "balcony_rail.png",
+  "size": [
+   2.427,
+   0.067,
+   1.135
+  ],
+  "group": "building"
+ },
+ "ladder": {
+  "name": [
+   "梯子",
+   "Ladder"
+  ],
+  "file": "library.blend",
+  "mesh": "ladder",
+  "thumb": "ladder.png",
+  "size": [
+   0.488,
+   0.846,
+   2.01
+  ],
+  "group": "building"
+ },
+ "beam": {
+  "name": [
+   "横梁",
+   "Beam"
+  ],
+  "file": "library.blend",
+  "mesh": "beam",
+  "thumb": "beam.png",
+  "size": [
+   3.0,
+   0.25,
+   0.25
+  ],
+  "group": "building",
+  "mounted": true
+ },
+ "platform": {
+  "name": [
+   "平台",
+   "Platform"
+  ],
+  "file": "library.blend",
+  "mesh": "platform",
+  "thumb": "platform.png",
+  "size": [
+   2.0,
+   1.5,
+   0.4
+  ],
+  "group": "building"
+ },
+ "chimney": {
+  "name": [
+   "烟囱",
+   "Chimney"
+  ],
+  "file": "library.blend",
+  "mesh": "chimney",
+  "thumb": "chimney.png",
+  "size": [
+   0.72,
+   0.72,
+   1.52
+  ],
+  "group": "building"
+ },
+ "roof": {
+  "name": [
+   "屋顶",
+   "Roof"
+  ],
+  "file": "library.blend",
+  "mesh": "roof",
+  "thumb": "roof.png",
+  "size": [
+   4.6,
+   4.0,
+   1.3
+  ],
+  "group": "building"
+ },
+ "house_front": {
+  "name": [
+   "房屋外墙",
+   "House front"
+  ],
+  "file": "library.blend",
+  "mesh": "house_front",
+  "thumb": "house_front.png",
+  "size": [
+   6.4,
+   0.6,
+   3.15
+  ],
+  "group": "building"
+ }
+}

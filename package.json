@@ -1,0 +1,87 @@
+{
+  "name": "model3d-offline-studio",
+  "version": "0.8.4",
+  "bundleRevision": 3,
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "python build.py --installer && electron-builder --win --publish never",
+    "offline-studio": "python build.py --zip",
+    "test": "python tests/run.py",
+    "test:app": "node --test tests/app.test.js",
+    "test:full": "python tests/run.py --full",
+    "test:screens": "python tests/screens.py spike-out/screens",
+    "test:use": "python tests/use.py spike-out/use"
+  },
+  "description": "Ybtianke Studio: fix and check white-model shots offline",
+  "author": "Ybtianke",
+  "main": "app/main.js",
+  "devDependencies": {
+    "electron": "45.8.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "cn.model3d.studio",
+    "productName": "Ybtianke Studio",
+    "copyright": "Ybtianke",
+    "directories": {
+      "output": "dist/setup"
+    },
+    "files": [
+      "app/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "dist/${version}/installer/app",
+        "to": "studio/app",
+        "filter": [
+          "**/*",
+          "!settings{,/**}",
+          "!previous{,/**}",
+          "!.update-*{,/**}",
+          "!**/__pycache__{,/**}",
+          "!**/*.pyc",
+          "!**/*.secret",
+          "!**/signing{,/**}"
+        ]
+      }
+    ],
+    "electronLanguages": [
+      "zh-CN",
+      "en-US"
+    ],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "grantFileProtocolExtraPrivileges": false
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Ybtianke-Studio-Setup-${version}.${ext}",
+      "icon": "app/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "include": "app/installer.nsh",
+      "allowToChangeInstallationDirectory": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Ybtianke Studio",
+      "language": "2052",
+      "multiLanguageInstaller": true,
+      "uninstallDisplayName": "Ybtianke Studio"
+    }
+  }
+}
