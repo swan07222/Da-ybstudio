@@ -99,6 +99,7 @@ class Cards(unittest.TestCase):
         self.assertEqual((made.fix, made.frame), ('camera_shift', None))
         self.assertIn('shift', made.why[1])
 
+    @unittest.skipUnless(QC.is_dir(), "needs the built tool: the client's checker is not in this repository")
     def test_every_finding_of_the_checker_has_a_card(self):
         ids = ids_in_checker()
         self.assertGreater(len(ids), 75)
