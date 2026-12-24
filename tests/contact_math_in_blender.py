@@ -1,7 +1,6 @@
 """Run inside Blender by test_contact_math.py: the clipping measures of contact_fixes (depth, inside, how far out) against the way they
 were measured before (one BVHTree ray cast after another, kept here as it was). Prints one CASE line per measure."""
 
-import json
 import math
 import time
 
@@ -10,7 +9,8 @@ from mathutils import Euler, Vector
 from mathutils.bvhtree import BVHTree
 import numpy as np
 
-from model3d_studio import contact_fixes as CF
+from blender_side import tell
+from model3d_studio.scene import contact_fixes as CF
 
 _RAY = Vector((0.0123, 0.0217, 1)).normalized()
 
@@ -121,10 +121,6 @@ def old_need(points, pieces, ways, far=CF.FAR):
 # ---------- the scene ----------
 
 
-def case(**what):
-    print('CASE', json.dumps(what), flush=True)
-
-
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 made = []
@@ -150,8 +146,8 @@ bpy.context.view_layer.update()
 depsgraph = bpy.context.evaluated_depsgraph_get()
 old = old_pieces(made, depsgraph)
 new = CF._pieces(made, depsgraph)
-case(
-    case='pieces',
+tell(
+    'pieces',
     old=len(old),
     new=len(new),
     boxes=float(max(np.abs(a[1] - b.lo).max() + np.abs(a[2] - b.hi).max() for a, b in zip(old, new))),
@@ -175,7 +171,7 @@ inside_new = np.zeros(len(cloud), bool)
 for piece in new:
     near = np.all((cloud >= piece.lo - 1e-6) & (cloud <= piece.hi + 1e-6), axis=1)
     inside_new[np.nonzero(near)[0][CF._inside(cloud[near], piece)]] = True
-case(case='inside', points=len(cloud), inside=int(inside_old.sum()), differ=int((inside_old != inside_new).sum()))
+tell('inside', points=len(cloud), inside=int(inside_old.sum()), differ=int((inside_old != inside_new).sum()))
 
 t = time.perf_counter()
 d_old = old_depth(cloud, old)
@@ -183,7 +179,7 @@ t_old = time.perf_counter() - t
 t = time.perf_counter()
 d_new = CF.depth(cloud, new)
 t_new = time.perf_counter() - t
-case(case='depth', old=d_old, new=d_new, seconds_old=round(t_old, 3), seconds_new=round(t_new, 3))
+tell('depth', old=d_old, new=d_new, seconds_old=round(t_old, 3), seconds_new=round(t_new, 3))
 
 # bodies partly inside a thing: how far they must move out, along each way
 for n, (middle, half) in enumerate(
@@ -202,8 +198,8 @@ for n, (middle, half) in enumerate(
     t = time.perf_counter()
     need_new = CF._need(body, new, ways)
     t_new = time.perf_counter() - t
-    case(
-        case=f'need{n}',
+    tell(
+        f'need{n}',
         old={str(k): v for k, v in need_old.items()},
         new={str(k): v for k, v in need_new.items()},
         seconds_old=round(t_old, 3),
@@ -224,8 +220,8 @@ t_old = time.perf_counter() - t
 t = time.perf_counter()
 need_new = CF._need(body, new, ways)
 t_new = time.perf_counter() - t
-case(
-    case='need_fine',
+tell(
+    'need_fine',
     old={str(k): v for k, v in need_old.items()},
     new={str(k): v for k, v in need_new.items()},
     seconds_old=round(t_old, 3),
@@ -249,8 +245,8 @@ t_old = time.perf_counter() - t
 t = time.perf_counter()
 need_new = CF._need(body, new, ways)
 t_new = time.perf_counter() - t
-case(
-    case='need_ring',
+tell(
+    'need_ring',
     old={str(k): v for k, v in need_old.items()},
     new={str(k): v for k, v in need_new.items()},
     seconds_old=round(t_old, 3),
@@ -287,8 +283,8 @@ t_old = time.perf_counter() - t
 t = time.perf_counter()
 need_new = CF._need(body, new, ways)
 t_new = time.perf_counter() - t
-case(
-    case='need_table',
+tell(
+    'need_table',
     old={str(k): v for k, v in need_old.items()},
     new={str(k): v for k, v in need_new.items()},
     seconds_old=round(t_old, 3),
@@ -306,8 +302,8 @@ t_old = time.perf_counter() - t
 t = time.perf_counter()
 need_new = CF._need(body, new, ways)
 t_new = time.perf_counter() - t
-case(
-    case='need_hole',
+tell(
+    'need_hole',
     old={str(k): v for k, v in need_old.items()},
     new={str(k): v for k, v in need_new.items()},
     seconds_old=round(t_old, 3),

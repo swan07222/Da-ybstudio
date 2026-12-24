@@ -4,7 +4,9 @@ stopped answering (the "at" stamp gets old).
 
     {"pid": 1234, "at": "2026-12-18T10:00:00Z", "version": "0.8.2", "shot": "p1_t001-1" | null,
      "step": "choose" | "prepare" | "work" | "check" | null, "busy": "check" | null, "progress": 0.4 | null,
-     "error": {"zh": "...", "en": "..."} | null}
+     "error": {"zh": "...", "en": "..."} | null, "unsaved": true}
+
+unsaved: the open shot has changes that are not in its file yet.
 
 Pure Python (no bpy): flow_app.py feeds it from model.now, the tests use it directly. The file is replaced whole (written beside it,
 then renamed), so a reader never sees half of it. A write or a removal that fails is let go: it never stops Studio.
@@ -22,7 +24,7 @@ from . import fsutil
 FILE = 'studio-status.json'
 EVERY = 3.0  # seconds between writes
 STEPS = {1: 'choose', 2: 'prepare', 3: 'work', 4: 'check'}
-KEYS = ('pid', 'at', 'version', 'shot', 'step', 'busy', 'progress', 'error')
+KEYS = ('pid', 'at', 'version', 'shot', 'step', 'busy', 'progress', 'error', 'unsaved')
 
 
 def stamp(when=None):
@@ -59,15 +61,11 @@ def how_far(progress):
     return round(min(max((min(max(n, 1), of) - 1 + part) / of, 0.0), 1.0), 3)
 
 
-def value(m, shot=None, version=None, handing=None, pid=None, when=None):
-    """What to write, from model.now (m): shot, the open shot's name (None for none or the practice); handing, (bytes, of all)
-    while ZIPs are copied to a USB stick"""
+def value(m, shot=None, version=None, pid=None, when=None, unsaved=False):
+    """What to write, from model.now (m): shot, the open shot's name (None for none or the practice)"""
     progress = getattr(m, 'progress', None)
     busy = (str(progress.get('kind') or '')[:40] or None) if isinstance(progress, dict) else None
     far = how_far(progress) if busy else None
-    if busy is None and handing:
-        done, total = handing
-        busy, far = 'hand_in', round(min(max(done / total, 0.0), 1.0), 3) if total else None
     error = words(getattr(m, 'trouble', None))
     if error is None:
         error = next((w for w in map(words, getattr(m, 'unfit', None) or []) if w), None)
@@ -80,6 +78,7 @@ def value(m, shot=None, version=None, handing=None, pid=None, when=None):
         'busy': busy,
         'progress': far,
         'error': error,
+        'unsaved': bool(unsaved),
     }
 
 

@@ -39,6 +39,66 @@ class Cards(unittest.TestCase):
             cards.new_findings([replace(original, level='warn')], [replace(original, level='fail')])[0].level, 'fail'
         )
 
+    @staticmethod
+    def turned(*turns, count=None):
+        """The cards of a report in which one person's limbs turn too fast: (part, frame, degrees), the worst first"""
+        rows = [{'part': p, 'frame': f, 'deg': d} for p, f, d in turns]
+        motion = {'jumps': [], 'snaps': [], 'turns': rows, 'turn_count': count or len(rows)}
+        return cards.cards(
+            {
+                'findings': [{'id': 'limb_turn', 'level': 'fail', 'msg': 'p ...'}] if rows else [],
+                'layers': {'geometry': {'characters': {'p': {'motion': motion}}}},
+            }
+        )
+
+    def test_an_older_place_behind_the_repaired_one_is_not_new(self):
+        before = self.turned(('左小臂', 9, 90), ('右小臂', 20, 80))
+        after = self.turned(('右小臂', 20, 80))
+        self.assertEqual(after[0].part, '右小臂')
+        self.assertEqual(cards.new_findings(before, after), [])
+        self.assertIsNone(cards.same_problem(before[0], after), 'the left forearm is repaired')
+
+    def test_a_new_place_is_new_in_front_and_behind(self):
+        before = self.turned(('左小臂', 9, 90))
+        front, behind = self.turned(('右小腿', 9, 99)), self.turned(('左小臂', 9, 90), ('右小腿', 9, 70))
+        self.assertEqual(cards.new_findings(before, front), front)
+        self.assertEqual(cards.new_findings(before, behind), behind)
+        self.assertEqual(cards.new_findings([], before), before)
+
+    def test_the_same_problem_behind_a_worse_one(self):
+        before = self.turned(('左小臂', 9, 90), ('右小臂', 20, 80))
+        after = self.turned(('右小臂', 20, 80), ('左小臂', 9, 70))
+        self.assertIs(cards.same_problem(before[0], after), after[0])
+        self.assertEqual(cards.new_findings(before, after), [])
+
+    def test_a_list_that_was_cut_short_blames_no_repair(self):
+        before = self.turned(('左小臂', 9, 90), count=12)
+        self.assertEqual(cards.new_findings(before, self.turned(('右小臂', 20, 80))), [])
+
+    def test_a_joint_is_new_only_when_it_opened_further(self):
+        def report(joint, **gaps):
+            person = {
+                'joints': {
+                    'worst': {'joint': joint, 'excess_m': gaps[joint], 'frame': 5},
+                    'joints': {k: {'max_excess_m': v} for k, v in gaps.items()},
+                }
+            }
+            return cards.cards(
+                {
+                    'findings': [{'id': 'joint_gap', 'level': 'fail', 'msg': 'p ...'}],
+                    'layers': {'geometry': {'characters': {'p': person}}},
+                }
+            )
+
+        before = report('a', a=0.2, b=0.1)
+        self.assertEqual(cards.new_findings(before, report('b', a=0.0, b=0.1)), [])
+        self.assertEqual(len(cards.new_findings(before, report('b', a=0.0, b=0.15))), 1)
+
+    def test_the_camera_shift_has_its_own_repair_and_words(self):
+        made = cards.card({'id': 'shift_without_logo_crop', 'level': 'fail', 'msg': 'x'}, {})
+        self.assertEqual((made.fix, made.frame), ('camera_shift', None))
+        self.assertIn('shift', made.why[1])
+
     def test_every_finding_of_the_checker_has_a_card(self):
         ids = ids_in_checker()
         self.assertGreater(len(ids), 75)

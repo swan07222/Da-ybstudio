@@ -1,7 +1,7 @@
 import unittest
 from types import SimpleNamespace as Row
 
-from model3d_studio import review_tools as tools
+from model3d_studio.scene import review_tools as tools
 
 
 class Review(unittest.TestCase):
@@ -18,6 +18,29 @@ class Review(unittest.TestCase):
         self.assertEqual(tools.note_range('第 8 至 10 帧', 1, 20), (8, 10))
         for note in ('12 people', 'frame 21', 'frames 9-1'):
             self.assertIsNone(tools.note_range(note, 1, 20))
+
+    def test_a_number_is_a_frame_only_with_the_word(self):
+        for note, frames in (
+            ('第2个人的左手不对', None),
+            ('第3点：脚浮空', None),
+            ('第 12 到 20 帧脚滑', (12, 20)),
+            ('12-20帧', (12, 20)),
+            ('第12帧到第20帧', (12, 20)),
+            ('第2个人在 45 帧抖动', (45, 45)),
+            ('第3帧，12个人', (3, 3)),
+            ('帧 12-20', (12, 20)),
+            ('抽帧 2个人', None),
+            ('frames 30 to 40', (30, 40)),
+            ('frame 5: top hat', (5, 5)),
+            ('frame 210, then frame 8', (8, 8)),
+        ):
+            self.assertEqual(tools.note_range(note, 1, 100), frames, note)
+
+    def test_note_key_follows_the_words(self):
+        key = tools.note_key('Fix the left hand')
+        self.assertRegex(key, r'^n[0-9a-f]{12}$')
+        self.assertEqual(key, tools.note_key('  fix the  left hand '))
+        self.assertNotEqual(key, tools.note_key('Fix the right hand'))
 
     def test_batch_uses_unique_identified_actors(self):
         m = Row(

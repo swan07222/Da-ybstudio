@@ -11,7 +11,7 @@ EXTRA = 1  # only for tests: stands in for Windows' scale
 SIZE = 1  # the tasker's text size: 1, 1.25 or 1.5 (Help page)
 SIZES = (100, 125, 150)
 TEXT = 12
-BAR, SIDE, BOTTOM, BUTTONS = 58, 352, 92, 330  # px at 100%
+BAR, SIDE, BOTTOM, BUTTONS = 58, 380, 92, 342  # px at 100%
 GOOD, WARN, BAD = (0.349, 0.702, 0.467), (0.878, 0.659, 0.239), (1, 0.58, 0.533)
 RING = (0.549, 0.769, 1)
 ACCENT = (0.949, 0.839, 0.294)  # the desktop app's one yellow: the part in use, the camera
@@ -72,11 +72,11 @@ def set_look():
         change(s, 'points', TEXT)
     ui = theme.user_interface
     dark, panel, field, line, blue, text = (
-        (29, 31, 33),
-        (40, 43, 46),
-        (62, 67, 72),
-        (84, 90, 96),
-        (40, 112, 190),
+        (16, 19, 25),
+        (23, 27, 35),
+        (48, 58, 76),
+        (71, 84, 106),
+        (41, 100, 194),
         (255, 255, 255),
     )  # white on dark: the dimmed words of a step not yet open stay readable
     for name in (
@@ -99,15 +99,15 @@ def set_look():
         'wcol_progress',
     ):
         w = getattr(ui, name)
-        change(w, 'roundness', 0.14)  # nearly square corners, like the desktop app
+        change(w, 'roundness', 0.44)
         change(w, 'show_shaded', False)
         _paint(w, text=text, text_sel=(255, 255, 255), outline=line, inner=field, inner_sel=blue)
     for w in (ui.wcol_radio, ui.wcol_toggle):  # chosen, but not the next thing to do
-        _paint(w, inner_sel=(52, 73, 93), outline_sel=(140, 196, 255))
+        _paint(w, inner_sel=(42, 69, 111), outline_sel=(143, 184, 255))
     _paint(ui.wcol_text, inner=dark, inner_sel=dark)
     _paint(ui.wcol_numslider, item=blue)
     _paint(ui.wcol_progress, item=blue)
-    _paint(ui.wcol_box, inner=(56, 60, 64))
+    _paint(ui.wcol_box, inner=(32, 38, 51))
     _paint(ui.wcol_tooltip, inner=dark)
     _paint(ui.wcol_menu_back, inner=dark)
     _paint(
@@ -120,8 +120,9 @@ def set_look():
         panel_title=text,
     )
     for space in (theme.properties.space, theme.topbar.space, theme.statusbar.space):
-        _paint(space, back=panel, header=(35, 37, 40), text=text, text_hi=(255, 255, 255))
-    _paint(theme.dopesheet_editor.space, back=dark)
+        _paint(space, back=panel, header=dark, text=text, text_hi=(255, 255, 255))
+    _paint(theme.dopesheet_editor.space, back=dark, header=panel, text=text)
+    _paint(theme.dopesheet_editor, time_scrub_background=panel, frame_current=(126, 175, 255))
 
 
 def set_size(percent):

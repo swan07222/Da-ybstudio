@@ -10,7 +10,9 @@ from unittest.mock import patch
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'addon'))
-from model3d_studio import editing, flow, model, review_tools, work
+from model3d_studio import flow, model, work
+from model3d_studio.work import editing
+from model3d_studio.scene import review_tools
 
 studio = Path(__file__).resolve().parents[1]
 bpy.ops.wm.open_mainfile(filepath=str(studio / 'tests/sample/start.blend'), use_scripts=False)

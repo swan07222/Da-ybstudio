@@ -2,21 +2,19 @@
 
 import sys
 from pathlib import Path
-import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest import mock
 import zipfile
 
+from folders import fresh
 from model3d_studio import checks, packcheck, setup_scene
 from model3d_studio.packcheck import Stop
 
 
 class Helpers(unittest.TestCase):
     def setUp(self):
-        holder = tempfile.TemporaryDirectory()
-        self.addCleanup(holder.cleanup)
-        self.dir = Path(holder.name)
+        self.dir = fresh(self)
         self.tools = SimpleNamespace(env=None, cancelled=None, ffprobe='ffprobe')
 
     def test_a_program_that_says_nothing_is_stopped(self):

@@ -5,7 +5,6 @@ from html import escape
 from pathlib import Path
 import shutil
 import subprocess
-import tempfile
 import uuid
 
 from . import checks, fsutil, jobs, storage
@@ -132,9 +131,9 @@ def sheet(bundle, j):
         if not rows or not before.is_file():
             before = j.start
         frame = int((rows[-1].get('frame') if rows else None) or (state.get('bookmarks') or [{}])[-1].get('frame') or 1)
-        bundle.temp.mkdir(exist_ok=True, parents=True)
-        with tempfile.TemporaryDirectory(dir=bundle.temp) as tmp:
-            left, right = (still(bundle, p, frame, Path(tmp)) for p in (before, j.blend))
+        bundle.scratch.mkdir(exist_ok=True, parents=True)
+        with fsutil.work_folder(bundle.scratch, 'sheet-') as tmp:
+            left, right = (still(bundle, p, frame, tmp) for p in (before, j.blend))
         if stamp != j.stamp():
             raise Stop('工作已更改，请重试。', 'Work changed. Retry.')
         label = '原始文件 · Starter' if before == j.start else '上次修复前 · Before last fix'

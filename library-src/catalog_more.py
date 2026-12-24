@@ -11,6 +11,8 @@ A part is one of
     gable(w, d, z0, z1)                        a ridge roof: w wide at z0, its ridge along Y at z1
 """
 
+import math
+
 
 def box(x0, x1, y0, y1, z0, z1):
     return ('box', x0, x1, y0, y1, z0, z1)
@@ -90,7 +92,6 @@ def bottle(x=0.0, y=0.0, r=0.04, h=0.28, z=0.0):
 
 def ring(x, y, z, r, tube, seg=12, plane='xz'):
     """A ring made of short bars"""
-    import math
 
     def at(a):
         u, v = math.cos(a) * r, math.sin(a) * r

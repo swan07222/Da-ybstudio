@@ -3,12 +3,12 @@
 import json
 import os
 from pathlib import Path
-import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest import mock
 import zipfile
 
+from folders import fresh
 from model3d_studio import helpfile, signature, update
 from model3d_studio.bundle import Bundle
 from model3d_studio.jobs import sha256
@@ -19,9 +19,7 @@ KEY = bytes(range(32))  # a test key; the tool's real one is not used here
 
 class Updates(unittest.TestCase):
     def setUp(self):
-        holder = tempfile.TemporaryDirectory(prefix='工具 ')
-        self.addCleanup(holder.cleanup)
-        self.root = Path(holder.name)
+        self.root = fresh(self)
         self.bundle = Bundle(self.root)
         self.write('version.json', json.dumps({'tool': '0.4.0', 'blender': '5.3.0', 'ffmpeg': '8.1.2'}))
         self.write('addon/model3d_studio/a.py', 'old a')
@@ -198,9 +196,7 @@ class Updates(unittest.TestCase):
 
 class HelpFile(unittest.TestCase):
     def setUp(self):
-        holder = tempfile.TemporaryDirectory(prefix='Zhang San 工具 ')
-        self.addCleanup(holder.cleanup)
-        self.root = Path(holder.name)
+        self.root = fresh(self, 'Zhang San 工具 ')
         self.bundle = Bundle(self.root)
         (self.root / 'app/settings').mkdir(parents=True)
         (self.root / 'app/version.json').write_text(

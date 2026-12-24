@@ -1,4 +1,5 @@
-"""The ten latest versions of the work file. Plain copies in work/versions/, so that a beginner can always go back."""
+"""Earlier versions of the work file: the latest ten, then one an hour, then one a day. Plain copies in work/versions/, so that a
+beginner can always go back."""
 
 from __future__ import annotations
 
@@ -13,7 +14,10 @@ import threading
 
 from . import fsutil
 
-KEEP = 10
+KEEP = (
+    10  # the newest ones; older ones are kept one for each hour of the last day and one for each of the last DAYS days
+)
+DAYS = 14
 EVERY = 5 * 60  # seconds between two versions while working; saving itself is more frequent
 NAME = re.compile(r'\d{8}-\d{6}(-\d+)?\.blend')
 LABELS = 'labels.json'  # in the versions folder: {file name: key of a text in texts_more.py}, for the saves the tool made for a reason
@@ -41,6 +45,23 @@ def all_of(job):
 
 def when(path):
     return datetime.datetime.strptime(path.name[:15], '%Y%m%d-%H%M%S')
+
+
+def surplus(saves):
+    """The versions to throw away, of all of them, newest first"""
+    if not saves:
+        return []
+    newest, taken, out = when(saves[0]), set(), []
+    for n, path in enumerate(saves):
+        made = when(path)
+        age = newest - made
+        slots = {('day', made.date())} if age < datetime.timedelta(days=DAYS) else set()
+        if age < datetime.timedelta(days=1):
+            slots.add(('hour', made.date(), made.hour))
+        if n >= KEEP and not slots - taken:
+            out.append(path)
+        taken |= slots
+    return out
 
 
 def keep(job, always=False, now=None, label=''):
@@ -111,14 +132,9 @@ def _keep(job, always, now, label):
         last = there[0].stat()
         if (last.st_size, last.st_mtime_ns) == (info.st_size, info.st_mtime_ns):
             # Rapid same-size saves can share a filesystem timestamp.
-            with there[0].open('rb') as previous, job.blend.open('rb') as current:
-                while True:
-                    block = previous.read(1024 * 1024)
-                    if block != current.read(1024 * 1024):
-                        break
-                    if not block:
-                        _label(job, there[0], label, free=True)
-                        return None
+            if fsutil.same_content(there[0], job.blend):
+                _label(job, there[0], label, free=True)
+                return None
         if not always and abs((now - when(there[0])).total_seconds()) < EVERY:
             return None
     folder = _folder(job)
@@ -142,7 +158,7 @@ def _keep(job, always, now, label):
     finally:
         with contextlib.suppress(OSError):
             part.unlink(missing_ok=True)
-    for old in all_of(job)[KEEP:]:
+    for old in surplus(all_of(job)):
         with contextlib.suppress(OSError):
             old.unlink()
             _checksum(old).unlink(missing_ok=True)
@@ -167,7 +183,8 @@ def _bring_back(job, version, part):
         except FileNotFoundError:
             expected = None  # legacy snapshots have no recorded checksum
         _verified_copy(version, part, expected)  # keep() may rotate the oldest version out
-        keep(job, always=True, label='going_back')
+        if job.blend.exists():  # gone: nothing to keep, and all the more reason to bring this one back
+            keep(job, always=True, label='going_back')
         os.utime(part)
         fsutil.replace(part, job.blend)
     finally:
@@ -206,24 +223,12 @@ def _label(job, path, key, free=False):
         fsutil.write_json(_folder(job) / LABELS, found, indent=1, sync=False)
 
 
-def _same(a, b):
-    if a.stat().st_size != b.stat().st_size:
-        return False
-    with a.open('rb') as one, b.open('rb') as two:
-        while True:
-            block = one.read(1024 * 1024)
-            if block != two.read(1024 * 1024):
-                return False
-            if not block:
-                return True
-
-
 def label_newest(job, key):
     """The newest version was kept for this reason, when it holds the saved work as it is now (a check starts from it)"""
     wait()
     with contextlib.suppress(OSError), _lock:
         there = all_of(job)
-        if there and _same(there[0], job.blend):
+        if there and fsutil.same_content(there[0], job.blend):
             _label(job, there[0], key, free=True)
 
 

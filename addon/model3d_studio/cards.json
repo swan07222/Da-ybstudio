@@ -101,6 +101,6 @@
   "rebuild_camera_mismatch": {"group": "tool", "title": ["重新生成的相机不一样", "The camera made again is different"], "fix": "help_file", "same": "rebuild"},
   "contact_unverified": {"group": "tool", "title": ["贴地没有检查到", "Contact with the floor was not checked"], "fix": "check_again", "same": "again"},
   "rebuild_camera_expected": {"group": "tool", "title": ["重新生成的相机和预期不同", "The camera made again is not the expected one"], "fix": "help_file", "same": "rebuild"},
-  "shift_without_logo_crop": {"group": "you", "title": ["相机偏移应该是 0", "Camera shift should be 0"], "fix": "smooth_camera", "same": "camera"}
+  "shift_without_logo_crop": {"group": "you", "title": ["相机偏移应该是 0", "Camera shift should be 0"], "fix": "camera_shift", "why": ["镜头偏移不是 0，但这个镜头没有裁掉标志，检查程序就不接受。", "The lens shift is not 0, though no logo was cropped off this shot. The checker does not accept that."], "do": [["点下面的按钮，把镜头偏移改为 0。", "Press the button below to set the lens shift to 0."], ["画面会移动一点：对照原片，需要时调整相机。", "The picture moves a little: compare with the original video and adjust the camera if needed."]]}
  }
 }

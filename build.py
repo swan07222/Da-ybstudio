@@ -7,6 +7,7 @@ pins.json says where the inputs are and what they must hash to; a wrong hash sto
     --update  also write dist/<version>/studio-update-<version>.zip: the add-on, skills and guide, signed with private/studio-signing/update-key.secret
               (a key that stays on this PC and never goes into the tool; the tool knows only its public half, in update.py). Refused when
               this folder has changes not committed to git (git status --porcelain), so a signed update is always a known commit
+    --out DIR  build into DIR instead of dist/<version>, for a trial build beside the released one (not with --update)
     --check   only check the inputs against pins.json (and, with --update, the git tree): nothing is built or written
 
 Every build records the git commit it was made from in version.json ("commit", "+changes" when the tree was not clean). ZIPs are
@@ -34,6 +35,7 @@ PINS = HERE / 'pins.json'
 _spec = importlib.util.spec_from_file_location('m3d_build_fsutil', HERE / 'addon/model3d_studio/fsutil.py')
 fsutil = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(fsutil)
+sha256 = fsutil.sha256
 PACKAGE = json.loads((HERE / 'package.json').read_text('utf-8'))
 OUT = HERE / 'dist' / PACKAGE['version'] / 'Ybtianke-Offline-Studio'
 SKILLS = ('white-model-reference-pack', 'white-model-script-qc')
@@ -71,8 +73,8 @@ READ_ME = """Ybtianke Studio  {tool}
    Put shot folders or batch ZIPs into the jobs folder.
 2. 双击 Start Ybtianke.bat。第一次会先检查工具，然后可以做五分钟练习。
    Double-click Start Ybtianke.bat. The first time it tests the tool, then offers a five-minute practice.
-3. 按顺序做：选择、识别、修改、完成。工作会自动保存。
-   Follow Choose, Identify, Fix, Finish. Your work saves automatically.
+3. 用“文件 > 打开”选文件，再按顺序做：识别、修改、完成。工作会自动保存。
+   Open a file from the File menu, then follow Identify, Fix, Finish. Your work saves automatically.
 4. 通过的 ZIP 在 finished 文件夹。只上传那里的 ZIP。
    ZIPs that passed are in the finished folder. Upload only those.
 
@@ -150,14 +152,6 @@ if exist "%~dp0app\\.update-journal" (
 )
 start "" "%~dp0app\\blender\\blender.exe" --app-template Model3D --offline-mode --disable-autoexec --window-maximized
 """
-
-
-def sha256(path):
-    value = hashlib.sha256()
-    with Path(path).open('rb') as stream:
-        for chunk in iter(lambda: stream.read(1 << 20), b''):
-            value.update(chunk)
-    return value.hexdigest()
 
 
 def tree(folder):
@@ -240,7 +234,7 @@ def copy_tree(source, target, leave_out=None):
             folder.rmdir()  # emptied by a file left out now
     for rel, p in want.items():
         out = target / rel
-        if out.is_file() and out.stat().st_size == p.stat().st_size and sha256(out) == sha256(p):
+        if out.is_file() and fsutil.same_content(out, p):
             continue
         out.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(p, out)
@@ -252,7 +246,7 @@ def check_library():
     if len(catalog) < 26:
         sys.exit('Incomplete model library. Rebuild it with library-src/make_library.py.')
     required = [
-        HERE / 'addon/model3d_studio/models.py',
+        HERE / 'addon/model3d_studio/scene/models.py',
         HERE / 'library-src/make_library.py',
         HERE / 'library-src/catalog_more.py',
     ]
@@ -262,79 +256,89 @@ def check_library():
             sys.exit(f'Missing or empty model library input {path}')
 
 
-def main():
+def arguments():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--zip', action='store_true')
-    parser.add_argument('--pin', action='store_true')
-    parser.add_argument('--update', action='store_true')
-    parser.add_argument('--check', action='store_true')
-    parser.add_argument('--installer', action='store_true')
+    for name in ('--zip', '--pin', '--update', '--check', '--installer'):
+        parser.add_argument(name, action='store_true')
+    parser.add_argument('--out', type=Path)
     ns = parser.parse_args()
-    commit, changes = source_state()
-    if ns.update and (commit is None or changes):
-        listed = ''.join(f'\n  {line}' for line in changes[:20])
-        sys.exit(
-            (
-                'git is not there, or this folder is not a git repository'
-                if commit is None
-                else f'this folder has changes that are not committed:{listed}'
-            )
-            + '\nCommit them first: a signed update must be a known commit. Nothing was built.'
+    if ns.out and ns.update:
+        sys.exit('--out is for trial builds; an update is only made from dist/<version>. Nothing was built.')
+    return ns
+
+
+def need_committed(commit, changes):
+    """A signed update must be a known commit"""
+    if commit is not None and not changes:
+        return
+    listed = ''.join(f'\n  {line}' for line in changes[:20])
+    sys.exit(
+        (
+            'git is not there, or this folder is not a git repository'
+            if commit is None
+            else f'this folder has changes that are not committed:{listed}'
         )
-    check_library()
-    pins = json.loads(PINS.read_text('utf-8'))
+        + '\nCommit them first: a signed update must be a known commit. Nothing was built.'
+    )
 
-    def place(key):
-        return (HERE / pins[key]['path']).resolve()
 
-    blender, ffzip, skills, shared = place('blender'), place('ffmpeg'), place('skills'), place('packcheck')
-    for p in (blender, ffzip, skills, shared):
+def places(pins):
+    """{key of pins.json: where that input is}; ends the build when one is not there"""
+    found = {key: (HERE / pins[key]['path']).resolve() for key in ('blender', 'ffmpeg', 'skills', 'packcheck')}
+    for p in found.values():
         if not p.exists():
             sys.exit(f'Not found: {p}\nSee pins.json.')
-    if ns.pin:
-        pins['blender']['sha256_tree'], pins['ffmpeg']['sha256'] = tree_hash(blender), sha256(ffzip)
-        pins['skills']['sha256'] = {s: tree_hash(skills / s) for s in SKILLS}
-        pins['skills']['release_sha256'] = sha256(skills / 'RELEASE.json')
-        fsutil.atomic_write(PINS, json.dumps(pins, ensure_ascii=False, indent=2) + '\n')
+    return found
+
+
+def write_pins(pins, inputs):
+    skills = inputs['skills']
+    pins['blender']['sha256_tree'], pins['ffmpeg']['sha256'] = tree_hash(inputs['blender']), sha256(inputs['ffmpeg'])
+    pins['skills']['sha256'] = {s: tree_hash(skills / s) for s in SKILLS}
+    pins['skills']['release_sha256'] = sha256(skills / 'RELEASE.json')
+    fsutil.atomic_write(PINS, json.dumps(pins, ensure_ascii=False, indent=2) + '\n')
+
+
+def check_inputs(pins, inputs):
+    """Every input has the pinned hash, or the build ends"""
+    skills = inputs['skills']
     print('Inputs')
-    need(f"Blender {pins['blender']['version']}", tree_hash(blender), pins['blender']['sha256_tree'])
-    need(f"FFmpeg {pins['ffmpeg']['version']}", sha256(ffzip), pins['ffmpeg']['sha256'])
+    need(f"Blender {pins['blender']['version']}", tree_hash(inputs['blender']), pins['blender']['sha256_tree'])
+    need(f"FFmpeg {pins['ffmpeg']['version']}", sha256(inputs['ffmpeg']), pins['ffmpeg']['sha256'])
     for s in SKILLS:
         need(s, tree_hash(skills / s), pins['skills']['sha256'][s])
     # RELEASE.json says which QC version the tool checks with (version.json "qc"; jobs refuse another): pinned like the skills
     need('skills RELEASE.json', sha256(skills / 'RELEASE.json'), pins['skills'].get('release_sha256'))
-    print(f"Source: commit {commit or 'unknown'}" + (f' with {len(changes)} changed file(s)' if changes else ''))
-    if ns.check:
-        print('Checked only: nothing was built.')
-        return
 
-    if ns.zip or ns.update:
-        subprocess.run(
-            [
-                blender / 'blender.exe',
-                '-b',
-                '--factory-startup',
-                '--disable-autoexec',
-                '--offline-mode',
-                '--python-exit-code',
-                '2',
-                '--python',
-                HERE / 'library-src/validate.py',
-            ],
-            check=True,
-        )
-    out = OUT.parent / 'installer' if ns.installer else OUT
-    app = out / 'app'
-    app.mkdir(parents=True, exist_ok=True)
-    if not ns.installer:
-        copy_tree(blender, app / 'blender', LEAVE_OUT)
+
+def validate_library(blender):
+    subprocess.run(
+        [
+            blender / 'blender.exe',
+            '-b',
+            '--factory-startup',
+            '--disable-autoexec',
+            '--offline-mode',
+            '--python-exit-code',
+            '2',
+            '--python',
+            HERE / 'library-src/validate.py',
+        ],
+        check=True,
+    )
+
+
+def copy_parts(app, inputs, with_blender):
+    """The programs, the skills, the add-on and the other small parts into app/"""
+    if with_blender:
+        copy_tree(inputs['blender'], app / 'blender', LEAVE_OUT)
     (app / 'ffmpeg').mkdir(exist_ok=True)
-    with zipfile.ZipFile(ffzip) as archive:
+    with zipfile.ZipFile(inputs['ffmpeg']) as archive:
         for name in ('bin/ffmpeg.exe', 'bin/ffprobe.exe', 'LICENSE', 'README.txt'):
             entry = next(n for n in archive.namelist() if n.endswith('/' + name))
             (app / 'ffmpeg' / Path(name).name).write_bytes(archive.read(entry))
     for s in SKILLS:
-        copy_tree(skills / s, app / 'skills' / s)
+        copy_tree(inputs['skills'] / s, app / 'skills' / s)
     addon = app / 'addon/model3d_studio'
     # Include caches in the destination scan so rebuilds also remove them from older bundles.
     copy_tree(HERE / 'addon/model3d_studio', addon, re.compile(r'(^|/)\.(ruff|pytest|mypy)_cache/'))
@@ -346,12 +350,74 @@ def main():
     )  # inside addon/, so an update can bring new models (update.FOLDERS)
     shutil.rmtree(app / 'library', ignore_errors=True)  # where earlier builds put it
     # the pack-and-check logic (first written for the website's packing kit; kept here since the website copy was dropped)
-    shutil.copyfile(shared, addon / 'packcheck.py')
+    shutil.copyfile(inputs['packcheck'], addon / 'packcheck.py')
     shutil.copyfile(addon / 'recovery.py', app / 'recover.py')
     shutil.copyfile(HERE / 'studio.py', app / 'studio.py')
-    package = PACKAGE
-    tool = package['version']
-    qc = json.loads((skills / 'RELEASE.json').read_text('utf-8'))
+
+
+def write_version(app, held, values, qc, commit, changes):
+    """app/version.json: the versions, the commit, and the hash or size of every file"""
+    # recover.py stays outside the parts an update replaces (it must run when a swap was cut off), so no update can bring it:
+    # listed here, the start-up file test of a tool updated from an older one would fail for good
+    listed = {rel: p for rel, p in held.items() if rel != 'recover.py'}
+    version = {
+        **values,
+        'bundleRevision': PACKAGE['bundleRevision'],
+        'kit': qc['version'],
+        'qc': qc['qc_version'],
+        'commit': (commit or 'unknown') + ('+changes' if changes else ''),
+        'sha256': {rel: sha256(p) for rel, p in listed.items() if KEY.search(rel)},
+        'sizes': {rel: p.stat().st_size for rel, p in listed.items() if not KEY.search(rel)},
+    }
+    fsutil.atomic_write(app / 'version.json', json.dumps(version, ensure_ascii=False, indent=1))
+    return version
+
+
+def write_zip(out, held, file, when):
+    """The whole portable folder as one ZIP"""
+    app = out / 'app'
+    part = fsutil.part_name(file)
+    try:
+        with zipfile.ZipFile(part, 'w', zipfile.ZIP_DEFLATED, allowZip64=True) as z:
+            for rel in ('READ-ME-FIRST.txt', 'studio.bat', 'Start Ybtianke.bat'):
+                add(z, f'{OUT.name}/{rel}', out / rel, when=when)
+            for rel, p in sorted([*held.items(), ('version.json', app / 'version.json')]):
+                add(z, f'{OUT.name}/app/{rel}', p, when=when)
+            for d in ('jobs', 'finished'):
+                add(z, f'{OUT.name}/{d}/', when=when)
+        fsutil.replace(part, file)
+    finally:
+        part.unlink(missing_ok=True)
+    print(f'Wrote {file} ({file.stat().st_size / 1e6:.0f} MB) sha256 {sha256(file)}')
+
+
+def main():
+    ns = arguments()
+    base = ns.out.resolve() if ns.out else OUT.parent
+    commit, changes = source_state()
+    if ns.update:
+        need_committed(commit, changes)
+    check_library()
+    pins = json.loads(PINS.read_text('utf-8'))
+    inputs = places(pins)
+    if ns.pin:
+        write_pins(pins, inputs)
+    check_inputs(pins, inputs)
+    print(f"Source: commit {commit or 'unknown'}" + (f' with {len(changes)} changed file(s)' if changes else ''))
+    if ns.check:
+        print('Checked only: nothing was built.')
+        return
+
+    if ns.zip or ns.update:
+        validate_library(inputs['blender'])
+    out = base / ('installer' if ns.installer else OUT.name)
+    app = out / 'app'
+    if ns.out and app.exists() and not (app / 'version.json').exists() and any(app.iterdir()):
+        sys.exit(f'{app} is not an earlier build, and files in it would be deleted. Nothing was built.')
+    app.mkdir(parents=True, exist_ok=True)
+    copy_parts(app, inputs, with_blender=not ns.installer)
+    tool = PACKAGE['version']
+    qc = json.loads((inputs['skills'] / 'RELEASE.json').read_text('utf-8'))
     values = {
         'tool': tool,
         'blender': pins['blender']['version'],
@@ -361,45 +427,20 @@ def main():
     when = zip_time(commit)
     (app / 'SOURCES.txt').write_text(SOURCES.format(**values), 'utf-8', newline='\r\n')
     if not ns.installer:
-        (OUT / 'READ-ME-FIRST.txt').write_text(READ_ME.format(**values), 'utf-8-sig', newline='\r\n')
-        (OUT / 'studio.bat').write_text(BAT, 'ascii', newline='\r\n')
-        (OUT / 'Start Ybtianke.bat').write_text(START, 'ascii', newline='\r\n')
+        (out / 'READ-ME-FIRST.txt').write_text(READ_ME.format(**values), 'utf-8-sig', newline='\r\n')
+        (out / 'studio.bat').write_text(BAT, 'ascii', newline='\r\n')
+        (out / 'Start Ybtianke.bat').write_text(START, 'ascii', newline='\r\n')
         for d in ('jobs', 'finished'):
-            (OUT / d).mkdir(exist_ok=True)
+            (out / d).mkdir(exist_ok=True)
     held = {
         rel: p
         for rel, p in tree(app).items()
         if rel != 'version.json' and not rel.startswith(('settings/', 'previous/', '.update-'))
     }
-    # recover.py stays outside the parts an update replaces (it must run when a swap was cut off), so no update can bring it:
-    # listed here, the start-up file test of a tool updated from an older one would fail for good
-    listed = {rel: p for rel, p in held.items() if rel != 'recover.py'}
-    version = {
-        **values,
-        'bundleRevision': package['bundleRevision'],
-        'kit': qc['version'],
-        'qc': qc['qc_version'],
-        'commit': (commit or 'unknown') + ('+changes' if changes else ''),
-        'sha256': {rel: sha256(p) for rel, p in listed.items() if KEY.search(rel)},
-        'sizes': {rel: p.stat().st_size for rel, p in listed.items() if not KEY.search(rel)},
-    }
-    fsutil.atomic_write(app / 'version.json', json.dumps(version, ensure_ascii=False, indent=1))
+    version = write_version(app, held, values, qc, commit, changes)
     print(f"Built {out} ({sum(p.stat().st_size for p in held.values()) / 1e9:.2f} GB, {len(held)} files)")
     if ns.zip and not ns.installer:
-        file = OUT.parent / f'Ybtianke-Offline-Studio-{tool}.zip'
-        part = fsutil.part_name(file)
-        try:
-            with zipfile.ZipFile(part, 'w', zipfile.ZIP_DEFLATED, allowZip64=True) as z:
-                for rel in ('READ-ME-FIRST.txt', 'studio.bat', 'Start Ybtianke.bat'):
-                    add(z, f'{OUT.name}/{rel}', OUT / rel, when=when)
-                for rel, p in sorted([*held.items(), ('version.json', app / 'version.json')]):
-                    add(z, f'{OUT.name}/app/{rel}', p, when=when)
-                for d in ('jobs', 'finished'):
-                    add(z, f'{OUT.name}/{d}/', when=when)
-            fsutil.replace(part, file)
-        finally:
-            part.unlink(missing_ok=True)
-        print(f'Wrote {file} ({file.stat().st_size / 1e6:.0f} MB) sha256 {sha256(file)}')
+        write_zip(out, held, base / f'Ybtianke-Offline-Studio-{tool}.zip', when)
     if ns.update:
         write_update(app, held, version, tool, commit, when)
 

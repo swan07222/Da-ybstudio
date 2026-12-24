@@ -10,26 +10,12 @@ import bpy
 from mathutils import Vector
 import numpy as np
 
-from model3d_studio import fixes, model, pose_tools as P
+from blender_side import load, save, scene, tell
+from model3d_studio import model
+from model3d_studio.scene import fixes, pose_tools as P
 
 practice, folder, *given = sys.argv[sys.argv.index('--') + 1 :]
 folder = Path(folder)
-
-
-def scene():
-    return bpy.context.scene
-
-
-def load(path):
-    bpy.ops.wm.open_mainfile(filepath=str(path), use_scripts=False)
-    model.now = model.Model()
-    model.now.people = [model.Person('人物_A')]
-    root = bpy.data.objects['人物_A']
-    return root, next(o for o in root.children if o.type == 'ARMATURE')
-
-
-def save(name):
-    bpy.ops.wm.save_as_mainfile(filepath=str(folder / f'{name}.blend'), copy=True)
 
 
 def change(rig, bone, frames):
@@ -127,7 +113,7 @@ def mend(root, rig, card):
         'add_floor': ([], lambda: fixes.add_floor(root)),
     }[kind]
     p = fixes.Preview(kind, owners, work())
-    from model3d_studio import guard
+    from model3d_studio.scene import guard
 
     for _ in guard.run(p):
         pass
@@ -138,8 +124,9 @@ if not given:
     from model3d_studio import work
 
     root, rig = load(practice)
-    from model3d_studio import guard
-    from model3d_studio import editing as E, scene_tools as S
+    from model3d_studio.scene import guard
+    from model3d_studio.scene import scene_tools as S
+    from model3d_studio.work import editing as E
 
     s = scene()
 
@@ -171,7 +158,7 @@ if not given:
     camera.location.x += 0.2
     camera.data.lens += 5
     bpy.context.view_layer.update()
-    from model3d_studio import review_tools as review
+    from model3d_studio.scene import review_tools as review
 
     wrong = pairs + [((0, 1, 1), (0.01, 0.99))]
     assert E.suspect_point(camera, wrong) == 5
@@ -201,7 +188,20 @@ if not given:
     assert review.drift(foot, support, ('other', low)) is None
     root, rig = load(practice)
     model.now.local['protected'] = [38]
-    protected = fixes.Preview('feet_on_floor', [rig], fixes.feet_on_floor(root, rig))
+    was = places(rig)
+    p = fixes.Preview('feet_on_floor', [rig], fixes.feet_on_floor(root, rig))
+    list(guard.run(p))  # the floor fix goes round a protected frame, and says so
+    assert 38 not in p.facts['frames'] and p.facts['frames']
+    assert off(was, places(rig), [38]) < 0.001
+    assert p.facts['notes'] == [('note_protected', {'n': 1})], p.facts['notes']
+    p.finish(False)
+
+    def lift(preview):  # and a fix that does move it is still refused
+        fixes.move_person(root, rig, {f: Vector((0, 0, 0.1)) for f in range(30, 45)}, 0.001)
+        yield 1, 1
+        return {'frames': list(range(30, 45))}
+
+    protected = fixes.Preview('feet_on_floor', [rig], lift)
     try:
         list(guard.run(protected))
         raise AssertionError('Protected frame changed')
@@ -300,7 +300,7 @@ if not given:
     model.now.local['protected'] = []
     for name, fault in FAULTS.items():
         fault(*load(practice))
-        save(name)
+        save(folder / f'{name}.blend')
 else:
     for name, card in json.loads(Path(given[0]).read_text('utf-8')).items():
         root, rig = load(folder / f'{name}.blend')
@@ -317,18 +317,13 @@ else:
         p = mend(root, rig, card)
         p.finish(True)
         kept = off(after, places(rig), was) + abs(len(bpy.data.actions) - actions)
-        save(f'{name}-fixed')
-        print(
-            'CASE',
-            json.dumps(
-                {
-                    'case': name,
-                    'frames': p.facts['frames'],
-                    'outside': off(was, after, rest),
-                    'before': swapped,
-                    'dropped': dropped,
-                    'kept': kept,
-                    'size': p.size,
-                }
-            ),
+        save(folder / f'{name}-fixed.blend')
+        tell(
+            name,
+            frames=p.facts['frames'],
+            outside=off(was, after, rest),
+            before=swapped,
+            dropped=dropped,
+            kept=kept,
+            size=p.size,
         )

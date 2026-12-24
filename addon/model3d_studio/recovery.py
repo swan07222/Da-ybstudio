@@ -43,16 +43,21 @@ def exclusive(app):
         yield
 
 
-def _replace(source, target):
-    """os.replace, tried again for a few seconds while Windows says the target is in use (fsutil.replace)"""
+def _patiently(move, target):
+    """move(target), tried again for a few seconds while Windows says something in it is in use (as fsutil.replace)"""
     for delay in (*RETRY, None):
         try:
-            os.replace(source, target)
+            move(target)
             return
         except OSError as exc:
             if delay is None or not (isinstance(exc, PermissionError) or getattr(exc, 'winerror', None) in (5, 32, 33)):
                 raise
             time.sleep(delay)
+
+
+def rename(source, target):
+    """source.rename(target): on Windows never over something that is there"""
+    _patiently(source.rename, target)
 
 
 def record(app, moves, committed=False):
@@ -62,7 +67,7 @@ def record(app, moves, committed=False):
             json.dump(dict(moves=moves, committed=committed), f)
             f.flush()
             os.fsync(f.fileno())
-        _replace(temp, app / JOURNAL)
+        _patiently(temp.replace, app / JOURNAL)
     finally:
         with contextlib.suppress(OSError):
             temp.unlink(missing_ok=True)
@@ -115,7 +120,7 @@ def recover(app):
             if src.exists() == dst.exists():
                 raise OSError('Ambiguous recovery. Preserve both installations.')
             if dst.exists():
-                dst.rename(src)
+                rename(dst, src)
             moves.pop()
             record(app, moves)
         if (app / '.update-old').exists():

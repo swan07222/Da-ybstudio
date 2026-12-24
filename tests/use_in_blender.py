@@ -2,40 +2,17 @@
 
 import os
 from pathlib import Path
+import shutil
 import time
-import traceback
 
 import bpy
 from mathutils import Vector
 
-from model3d_studio import flow, look, model, picture as pic, scene_tools as S, texts, ui, work
+from blender_side import expect, paint, picture, play, press, ready, say
+from model3d_studio import flow, look, model, picture as pic, texts, ui, work
+from model3d_studio.scene import scene_tools as S
 
 out, shot, stop_at = Path(os.environ['USE_OUT']), os.environ['USE_SHOT'], os.environ.get('USE_STOP', '')
-began = time.monotonic()
-slowest = 0
-
-
-def say(*what):
-    print('USE', f'{time.monotonic() - began:.1f}', *what, flush=True)
-
-
-def expect(name, ok, *more):
-    say('ok  ' if ok else 'FAIL', name, *more)
-
-
-def picture(name):
-    with bpy.context.temp_override(window=bpy.context.window_manager.windows[0]):
-        bpy.ops.screen.screenshot(filepath=str(out / f'{name}.png'))
-
-
-def press(operator, **options):
-    module, name = operator.split('.')
-    getattr(getattr(bpy.ops, module), name)(**options)
-
-
-def ready():
-    while model.now.progress is not None or look.building():
-        yield 0.1
 
 
 def new_pc(m):
@@ -76,81 +53,16 @@ def story():
         press('m3ds.language', code=os.environ.get('USE_LANG', 'en'))
     expect('start-up test', not m.unfit, m.unfit)
     flow.keep(coached=False)  # the practice guide shows, as on a new PC
-    expect('what to do now on Choose', bool(ui.now_text()), ui.now_text())
-    expect('progress of the shots', bool(m.shots))
+    expect('what to do now with no file open', bool(ui.now_text()), ui.now_text())
     expect('shots listed', bool(m.shots), [(s.name, s.status) for s in m.shots])
     yield 0.6
     picture('1-choose')
-    # finished ZIPs to upload by hand: copy one, mark it uploaded, take that back (Show file opens Explorer: not pressed here)
-    made = None
-    if not m.uploads:  # no shot has passed: for this test only, the practice shot looks passed, with a stand-in ZIP
-        from model3d_studio import jobs as J
-
-        job = next(s.job for s in m.shots if s.job and s.name.startswith('ppractice'))
-        made = (job, dict(job.state), flow.bundle.finished / f'{job.package}.zip')
-        made[2].parent.mkdir(exist_ok=True)
-        made[2].write_bytes(b'stand-in for the test')
-        job.save_state(
-            last={
-                'outcome': 'passed',
-                'stamp': job.stamp(),
-                'zip': made[2].name,
-                'zip_sha256': J.sha256(made[2]),
-                'zip_bytes': made[2].stat().st_size,
-            }
-        )
-        flow.refresh()
-        yield 0.4
-        picture('1-to-upload')
-    say('to upload', [u['zip'].name for u in m.uploads])
-    if m.uploads:
-        first = m.uploads[0]
-        # a folder stands in for the USB stick: the test PC may have none, and a real one must not be written to
-        import tempfile
-        from model3d_studio import upload as U
-
-        stick = Path(tempfile.mkdtemp(prefix='usb '))
-        m.drives = [{'root': str(stick) + '\\', 'name': 'E: USB'}]
-        yield 0.4
-        picture('1-to-hand-in')
-        press('m3ds.hand_in', root=str(stick) + '\\', package='')
-        for _ in range(300):  # copied in a thread (flow.hand_in): wait until it is done
-            if flow.handing() is None and not flow._handing:
-                break
-            yield 0.1
-        expect(
-            'the ZIP is on the stick, checked',
-            (stick / U.HAND_IN / first['zip'].name).read_bytes() == first['zip'].read_bytes(),
-        )
-        expect(
-            'handed in leaves the list', all(u['package'] != first['package'] for u in m.uploads) and m.handed, m.handed
-        )
-        yield 0.4
-        picture('1-handed-in')
-        import shutil
-
-        shutil.rmtree(stick, ignore_errors=True)
-        m.handed = ''
-        press('m3ds.upload', what='undo', package=first['package'])
-        press('m3ds.upload', what='done', package=first['package'])
-        expect('copied by hand leaves the list', all(u['package'] != first['package'] for u in m.uploads))
-        press('m3ds.shot', n=next(i for i, s in enumerate(m.shots) if s.name == first['package']))
-        yield 0.4
-        picture('1-uploaded')
-        press('m3ds.upload', what='undo', package=first['package'])
-        expect('Not uploaded puts it back', any(u['package'] == first['package'] for u in m.uploads))
-    if made:
-        J.write_json(made[0].state_file, made[1])
-        made[2].unlink()
-        flow.refresh()
-        expect('test state put back', not m.uploads and made[0].status != 'ready')
     if stop_at == 'choose':
         return
     if shot == 'practice':
         press('m3ds.do', what='practise')
     else:
         press('m3ds.shot', n=next(i for i, s in enumerate(m.shots) if s.name == shot))
-        press('m3ds.do', what='open')
     yield 0.1 if stop_at == 'cancel-open' else 0.4
     picture('2-opening')
     if stop_at == 'cancel-open':
@@ -164,7 +76,7 @@ def story():
     yield from ready()
     yield 0.8
     for _ in range(100):  # a shot (not the practice) goes on by itself to its problems: the landing timer
-        if m.practice or (m.step == 3 and flow._landing is None and m.progress is None):
+        if m.practice or (m.step == 3 and flow.going is None and m.progress is None):
             break
         yield 0.2
     yield from ready()
@@ -230,7 +142,7 @@ def story():
     )
     say('found first', [(c.level, c.id, c.who) for c in m.cards])
     picture('3-found-first')
-    from model3d_studio import review_tools
+    from model3d_studio.scene import review_tools
 
     points = review_tools.timeline(m.cards, s.frame_start, s.frame_end)
     if points:
@@ -335,7 +247,7 @@ def story():
             expect('video not in the file', not any(n.startswith(flow.VIDEO) for n in held.images), held.images)
     if stop_at == 'work':
         # the people tools pose a person on the standard rig; a kept person has them greyed out, so they are tried on one that is not
-        from model3d_studio import pose_tools
+        from model3d_studio.scene import pose_tools
 
         posable = next(
             (i for i, p in enumerate(m.people) if pose_tools.is_standard(pic.rig_of(bpy.data.objects.get(p.object)))),
@@ -356,11 +268,12 @@ def story():
             yield 0.4
             picture('motion-review')
             wm.m3ds_advanced = False
-            from model3d_studio import work_buttons as WB
+            from model3d_studio.ui import work_buttons as WB
 
             for mode in ('arrows', 'letters', 'off'):
                 press('m3ds.desk', action='shortcuts', arg=mode)
                 expect('QC shortcuts ' + mode, len(WB._issue_keys) == (0 if mode == 'off' else 2))
+        wm.m3ds_advanced = True
         drawers = [('people', 'precision'), ('people', 'contact')] if posable is not None else []
         for tab, drawer in [*drawers, ('people', 'time'), ('camera', 'framing'), ('room', 'surface')]:
             wm.m3ds_tab = tab
@@ -386,6 +299,7 @@ def story():
             if drawer == 'contact':
                 press('m3ds.desk', action='measure')
                 expect('both feet measured', set(m.measure) == set('LR'), m.trouble)
+        wm.m3ds_advanced = False
         yield from arrows(wm, s, m)
         wm.m3ds_tab = 'people'
         m.drawer = ''
@@ -408,6 +322,7 @@ def story():
         yield from edit(wm, s, m)
     press('m3ds.do', what='check')
     yield 0.6
+    yield from ready()  # the poses are looked at in the background: longer on a busy PC
     expect('asked to compare first', m.compare is not None, m.compare and m.compare['frames'], m.trouble)
     picture('4-compare')
     while m.compare:
@@ -465,7 +380,9 @@ def story():
 
 def arrows(wm, s, m):
     """Blender's X, Y and Z arrows: a thing of the starter file chosen from People, then the camera, each moved along one axis"""
-    from model3d_studio import scene_tools as ST, work as W, work_buttons as WB
+    from model3d_studio import work as W
+    from model3d_studio.scene import scene_tools as ST
+    from model3d_studio.ui import work_buttons as WB
     from bpy_extras.view3d_utils import location_3d_to_region_2d
 
     wm.m3ds_tab = 'people'
@@ -570,20 +487,4 @@ def edit(wm, s, m):
     picture('3-edited')
 
 
-_story, _last = story(), time.monotonic()
-
-
-def go():
-    global _last, slowest
-    try:
-        wait = next(_story)
-        ui.redraw()
-        return wait
-    except StopIteration:
-        say('done')
-    except Exception:
-        traceback.print_exc()
-    bpy.ops.wm.quit_blender()
-
-
-bpy.app.timers.register(go, first_interval=1, persistent=True)
+play(story(), before=paint, after=ui.redraw)

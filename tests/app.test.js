@@ -1,6 +1,6 @@
 'use strict';
 
-// The window's own logic (app/lib.js) on temporary folders: setting up from the installer's copy, finding Blender, and the
+// The window's own logic (app/studio) on temporary folders: setting up from the installer's copy, finding Blender, and the
 // shot list and adding shots through Studio's Python (with the Blender of this PC, when there is one and the tool is built).
 
 const test = require('node:test');
@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const lib = require('../app/lib');
+const lib = { ...require('../app/studio'), ...require('../app/common/errors') };
 const { version } = require('../package.json');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ybs '));
@@ -20,22 +20,39 @@ const source = (tool, revision = 1) => {
     return dir;
 };
 
-test('setting up: a newer tool goes in, settings and the version before are kept, an older one never does', () => {
+test('setting up: a newer tool goes in, settings and the version before are kept, an older one never does', async () => {
     const root = tmp();
     const read = () => fs.readFileSync(path.join(root, 'app', 'studio.py'), 'utf8');
-    assert.equal(lib.setup(root, source('1.0.0')), true);
+    assert.equal(await lib.setup(root, source('1.0.0')), true);
     put(path.join(root, 'app', 'settings', 'blender.txt'), 'kept');
-    assert.equal(lib.setup(root, source('1.0.0', 2)), true);
+    assert.equal(await lib.setup(root, source('1.0.0', 2)), true);
     assert.equal(read(), '# 1.0.0.2');
     assert.equal(fs.readFileSync(path.join(root, 'app', 'previous', 'studio.py'), 'utf8'), '# 1.0.0.1');
     assert.equal(fs.readFileSync(path.join(root, 'app', 'settings', 'blender.txt'), 'utf8'), 'kept');
-    assert.equal(lib.setup(root, source('0.9.0', 9)), false);
+    assert.equal(await lib.setup(root, source('0.9.0', 9)), false);
     assert.equal(read(), '# 1.0.0.2');
 });
 
-test('Blender: only one of the series the tool is made for counts', () => {
+test('the same version again: a damaged or missing tool file is put right, and nothing else is touched', async () => {
     const root = tmp();
-    lib.setup(root, source('1.0.0'));
+    const from = source('1.0.0');
+    put(path.join(from, 'addon', 'a.py'), 'good');
+    put(path.join(from, 'version.json'), JSON.stringify({ tool: '1.0.0', bundleRevision: 1, sizes: { 'addon/a.py': 4 }, sha256: { 'studio.py': '' } }));
+    await lib.setup(root, from);
+    assert.equal(await lib.setup(root, from), false);
+    const at = (rel) => path.join(root, 'app', rel);
+    fs.rmSync(at('addon/a.py'));
+    put(at('studio.py'), 'broken');
+    put(at('settings/blender.txt'), 'kept');
+    assert.equal(await lib.setup(root, from), true);
+    assert.deepEqual(['addon/a.py', 'studio.py', 'settings/blender.txt'].map((rel) => fs.readFileSync(at(rel), 'utf8')), ['good', '# 1.0.0.1', 'kept']);
+    assert.equal(fs.existsSync(at('previous')), false, 'the version before stays what it was');
+    assert.equal(await lib.setup(root, from), false);
+});
+
+test('Blender: only one of the series the tool is made for counts', async () => {
+    const root = tmp();
+    await lib.setup(root, source('1.0.0'));
     const programs = tmp();
     const env = { ProgramFiles: programs };
     assert.equal(lib.findBlender(root, env), '');
@@ -53,9 +70,19 @@ test('Blender: only one of the series the tool is made for counts', () => {
 const built = path.join(__dirname, '..', 'dist', version, 'installer', 'app');
 const blenderHere = fs.existsSync('C:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe');
 
-test('with the built tool and this PC\'s Blender: add a shot folder, then list it', { skip: !(fs.existsSync(built) && blenderHere) && 'needs npm run dist and Blender 5.3', timeout: 120e3 }, async () => {
+/** A Studio folder with the built tool and the add-on as it is in this repository now */
+const ready = async () => {
     const root = tmp();
-    lib.setup(root, built);
+    await lib.setup(root, built);
+    const repo = path.join(__dirname, '..');
+    fs.cpSync(path.join(repo, 'addon', 'model3d_studio'), path.join(root, 'app', 'addon', 'model3d_studio'), { recursive: true });
+    fs.copyFileSync(path.join(repo, 'shared', 'packcheck.py'), path.join(root, 'app', 'addon', 'model3d_studio', 'packcheck.py'));
+    fs.copyFileSync(path.join(repo, 'studio.py'), path.join(root, 'app', 'studio.py'));
+    return root;
+};
+
+test('with the built tool and this PC\'s Blender: add a shot folder, then list it', { skip: !(fs.existsSync(built) && blenderHere) && 'needs npm run dist and Blender 5.3', timeout: 120e3 }, async () => {
+    const root = await ready();
     const stick = tmp();
     const shot = path.join(stick, 'p1_t001-1');
     put(path.join(shot, 'start.blend'), 'x');
@@ -67,4 +94,194 @@ test('with the built tool and this PC\'s Blender: add a shot folder, then list i
     const state = await lib.ask(root, ['state']);
     assert.equal(state.ok, true);
     assert.deepEqual(state.shots.map((s) => [s.package, s.status]), [['p1_t001-1', 'new']]);
+});
+
+const withTool = { skip: !(fs.existsSync(built) && blenderHere) && 'needs npm run dist and Blender 5.3', timeout: 120e3 };
+
+test('a returned folder of the same name is offered, and taken over only when asked', withTool, async () => {
+    const root = await ready();
+    const make = (dir, blend, notes) => {
+        put(path.join(dir, 'p1_t001-1', 'start.blend'), blend);
+        put(path.join(dir, 'p1_t001-1', 'target', 'original.mp4'), 'x');
+        if (notes) put(path.join(dir, 'p1_t001-1', 'review', 'notes.txt'), notes);
+        return dir;
+    };
+    await lib.ask(root, ['add', make(tmp(), 'one')]);
+    assert.deepEqual((await lib.ask(root, ['add', make(tmp(), 'two', 'Hand clips')])).versions, ['p1_t001-1']);
+    const [v] = (await lib.ask(root, ['state'])).versions;
+    assert.equal(v.notes, 'Hand clips');
+    assert.equal((await lib.ask(root, ['use-version', v.key])).ok, true);
+    const state = await lib.ask(root, ['state']);
+    assert.deepEqual([state.versions.length, state.shots[0].fix], [0, true]);
+    assert.deepEqual((await lib.ask(root, ['export-all', tmp(), 'zip'])).done, [], 'nothing finished');
+});
+
+test('one Blender: a window opened again finds the one running, also from its heartbeat; an ended one does not count', async () => {
+    const root = tmp();
+    await lib.setup(root, source('1.0.0'));
+    const programs = tmp();
+    put(path.join(programs, '5.3', 'x'));
+    put(path.join(programs, 'blender.exe'));
+    lib.chooseBlender(root, path.join(programs, 'blender.exe'));
+    let started = 0;
+    const fake = () => { const c = new (require('events'))(); started++; return Object.assign(c, { pid: 4242, exitCode: null, killed: false }); };
+    const again = () => { delete require.cache[require.resolve('../app/studio/running')]; return require('../app/studio/running'); };
+    const pid = path.join(root, 'app', 'settings', 'blender-pid.json');
+    let child;
+    const ends = [];
+    assert.equal(lib.openBlender(root, '', { start: () => (child = fake()), check: () => false, onExit: (failed) => ends.push(failed) }), 'started');
+    assert.equal(again().openBlender(root, 'practice', { start: fake, check: (n) => n === 4242 }), 'asked');
+    child.emit('exit', 11);
+    assert.deepEqual([ends, fs.existsSync(pid)], [[true], false]);
+    put(path.join(root, 'tmp', 'studio-status.json'), JSON.stringify({ pid: 77 }));
+    assert.equal(again().openBlender(root, '', { start: fake, check: (n) => n === 77 }), 'asked');
+    assert.equal(again().openBlender(root, '', { start: fake, check: () => false }), 'started');
+    assert.equal(started, 2);
+    assert.equal(again().running(root), false, 'this very process number is no Blender');
+    put(path.join(root, 'tmp', 'studio-status.json'), JSON.stringify({ pid: process.pid }));
+    assert.equal(again().running(root), false, 'node is no Blender');
+});
+
+test('damaged tool files: said in words, and a help file can still be made', withTool, async () => {
+    const root = await ready();
+    put(path.join(root, 'app', 'studio.py'), 'raise SystemExit(1)');
+    const error = await lib.ask(root, ['state']).catch((e) => e);
+    assert.equal(error.code, 'tool');
+    assert.match(lib.said(error).en, /it repairs them/);
+    put(path.join(root, 'app', 'studio.py'), 'print("odd")');
+    assert.equal((await lib.ask(root, ['state']).catch((e) => e)).code, 'tool');
+    fs.rmSync(path.join(root, 'app', 'studio.py'));
+    const text = fs.readFileSync(lib.plainHelp(root, `failed in ${root}`), 'utf8');
+    assert.match(text, /studio\.py/);
+    assert.equal(text.includes(root), false);
+});
+
+test('a version the person went back to is not put back; a newer one is', async () => {
+    const root = tmp();
+    await lib.setup(root, source('1.0.0', 1));
+    put(path.join(root, 'app', 'settings', 'stay.json'), JSON.stringify({ not: { tool: '1.0.0', bundleRevision: 2 } }));
+    assert.equal(await lib.setup(root, source('1.0.0', 2)), false);
+    assert.equal(await lib.setup(root, source('1.0.0', 3)), true);
+});
+
+test('while Blender is open no tool file is replaced, and it is said in words', async () => {
+    const root = tmp();
+    await lib.setup(root, source('1.0.0'));
+    put(path.join(root, 'tmp', 'studio-status.json'), JSON.stringify({ pid: 77 }));
+    const check = (pid) => pid === 77;
+    const same = source('1.0.0');
+    assert.equal(await lib.setup(root, same, { check }), false, 'nothing to do: no trouble');
+    const error = await lib.setup(root, source('1.0.1'), { check }).catch((e) => e);
+    assert.equal(error.code, 'blender-open');
+    assert.match(lib.said(error).en, /close Blender/);
+    assert.equal(fs.readFileSync(path.join(root, 'app', 'studio.py'), 'utf8'), '# 1.0.0.1');
+});
+
+const left = (root) => fs.readdirSync(path.join(root, 'app')).filter((n) => n.startsWith('.update'));
+
+test('an exchange that fails half way puts the old version back, and the one before it', async (t) => {
+    const root = tmp();
+    const at = (...rel) => fs.readFileSync(path.join(root, 'app', ...rel), 'utf8');
+    await lib.setup(root, source('1.0.0'));
+    await lib.setup(root, source('1.0.1'));
+    const real = fs.promises.rename;
+    t.mock.method(fs.promises, 'rename', (from, to) => (path.basename(from) === '.update-new-version.json' ? Promise.reject(Object.assign(new Error('full'), { code: 'ENOSPC' })) : real(from, to)));
+    await assert.rejects(lib.setup(root, source('1.0.2')), /full/);
+    assert.deepEqual([at('studio.py'), at('previous', 'studio.py'), JSON.parse(at('version.json')).tool, left(root)], ['# 1.0.1.1', '# 1.0.0.1', '1.0.1', []]);
+    t.mock.restoreAll();
+    assert.equal(await lib.setup(root, source('1.0.2')), true);
+    assert.deepEqual([at('studio.py'), at('previous', 'studio.py'), left(root)], ['# 1.0.2.1', '# 1.0.1.1', []]);
+});
+
+test('an exchange cut off by a power cut is undone at the next start', async () => {
+    const root = tmp();
+    const app = path.join(root, 'app');
+    await lib.setup(root, source('1.0.0'));
+    fs.mkdirSync(path.join(app, '.update-old-previous'));
+    fs.mkdirSync(path.join(app, 'previous'));
+    fs.renameSync(path.join(app, 'studio.py'), path.join(app, 'previous', 'studio.py'));
+    put(path.join(app, 'studio.py'), '# half');
+    await lib.setup(root, null);
+    assert.equal(fs.readFileSync(path.join(app, 'studio.py'), 'utf8'), '# 1.0.0.1');
+    assert.deepEqual([fs.existsSync(path.join(app, 'previous')), left(root)], [false, []]);
+});
+
+test('an update of Studio\'s own that was cut off: recover.py goes first; when it cannot, everything is copied again', async () => {
+    const root = tmp();
+    const from = source('1.0.0');
+    await lib.setup(root, from);
+    const journal = path.join(root, 'app', '.update-journal');
+    const exe = path.join(tmp(), 'blender.exe');
+    put(exe);
+    put(path.join(path.dirname(exe), '5.3', 'python', 'bin', 'python.exe'));
+    assert.equal(lib.chooseBlender(root, exe), true);
+    put(journal, '{}');
+    let args;
+    const run = (_, a, __, done) => { args = a; fs.rmSync(journal); done(null); };
+    assert.equal(await lib.setup(root, from, { run }), false);
+    assert.deepEqual([args[0], path.basename(args[1])], ['-I', 'recover.py']);
+    put(journal, '{}');
+    put(path.join(root, 'app', 'studio.py'), 'half');
+    assert.equal(await lib.setup(root, from, { run: (_, __, ___, done) => done(new Error('no')) }), true);
+    assert.deepEqual([fs.readFileSync(path.join(root, 'app', 'studio.py'), 'utf8'), left(root)], ['# 1.0.0.1', []]);
+});
+
+test('Maya gets the person\'s own surroundings, and nothing private with them', () => {
+    const env = lib.toolEnv(tmp(), { Path: 'P', PROGRAMDATA: 'D', MAYA_LOCATION: 'M', ADSKFLEX_LICENSE_FILE: 'L', TEMP: 'T', SECRET_KEY: 'x' });
+    assert.deepEqual(JSON.parse(env.YB_MAYA_ENV), { Path: 'P', PROGRAMDATA: 'D', MAYA_LOCATION: 'M', ADSKFLEX_LICENSE_FILE: 'L', TEMP: 'T' });
+    assert.equal(env.SECRET_KEY, undefined);
+});
+
+test('a long command can be stopped: the program ends, and it is no error', withTool, async () => {
+    const root = await ready();
+    put(path.join(root, 'app', 'studio.py'), 'import os, pathlib, time\npathlib.Path(__file__).with_name("pid").write_text(str(os.getpid()))\ntime.sleep(60)');
+    const stop = new AbortController();
+    const asked = lib.ask(root, ['state'], { signal: stop.signal }).catch((e) => e);
+    const file = path.join(root, 'app', 'pid');
+    while (!fs.existsSync(file) || !fs.readFileSync(file, 'utf8')) await new Promise((done) => { setTimeout(done, 50); });
+    stop.abort();
+    assert.equal((await asked).cancelled, true);
+    const gone = () => { try { process.kill(Number(fs.readFileSync(file, 'utf8')), 0); return false; } catch (_) { return true; } };
+    for (let i = 0; i < 40 && !gone(); i++) await new Promise((done) => { setTimeout(done, 50); });
+    assert.equal(gone(), true);
+    assert.equal((await lib.ask(root, ['state'], { signal: stop.signal }).catch((e) => e)).cancelled, true, 'stopped before it began');
+});
+
+test('the Studio folder goes to another place whole, or not at all', async () => {
+    const root = tmp();
+    put(path.join(root, 'jobs', 'a', 'start.blend'), 'work');
+    put(path.join(root, 'tmp', 'x'), 'x');
+    put(path.join(root, 'app', 'settings', 'blender-pid.json'), '{}');
+    const to = path.join(tmp(), 'Ybtianke Studio');
+    assert.equal(await lib.copyFolder(root, to), 1);
+    assert.equal(fs.readFileSync(path.join(to, 'jobs', 'a', 'start.blend'), 'utf8'), 'work');
+    assert.deepEqual([fs.existsSync(path.join(to, 'tmp')), fs.existsSync(path.join(root, 'jobs', 'a', 'start.blend'))], [false, true]);
+    await assert.rejects(lib.copyFolder(root, to), (e) => /not empty/.test(e.en));
+    await assert.rejects(lib.copyFolder(root, path.join(root, 'in')), (e) => /outside/.test(e.en));
+    const other = path.join(tmp(), 'n');
+    await assert.rejects(lib.copyFolder(root, other, { free: () => 10 }), (e) => /free space/.test(e.en));
+    const stop = new AbortController();
+    stop.abort();
+    await assert.rejects(lib.copyFolder(root, other, { signal: stop.signal }), (e) => e.cancelled);
+    assert.equal(fs.existsSync(other), false);
+});
+
+test('a place with too long a path is refused, by the same limit as the start-up test of the tool', () => {
+    const python = fs.readFileSync(path.join(__dirname, '..', 'addon', 'model3d_studio', 'selftest.py'), 'utf8');
+    assert.equal(lib.LONGEST_ROOT, Number(/^LONGEST_ROOT = (\d+)/m.exec(python)[1]));
+    const at = (n) => `D:\\${'x'.repeat(n - 3)}`;
+    lib.shortEnough(at(lib.LONGEST_ROOT));
+    assert.throws(() => lib.shortEnough(at(lib.LONGEST_ROOT + 1)), (e) => /too long/.test(e.en) && /太长/.test(e.zh));
+});
+
+test('OneDrive is noticed; the window\'s log stays small and goes into the help file', () => {
+    assert.equal(lib.inOneDrive('C:\\U\\OneDrive\\Documents\\Y', { OneDrive: 'c:\\u\\onedrive' }), true);
+    assert.equal(lib.inOneDrive('C:\\U\\OneDrive2\\Y', { OneDrive: 'C:\\U\\OneDrive' }), false);
+    const root = tmp();
+    fs.mkdirSync(path.join(root, 'tmp'));
+    for (let i = 0; i < 500; i++) lib.log(root, `line ${i}`, 'x\n'.repeat(1000));
+    const sizes = fs.readdirSync(path.join(root, 'tmp')).map((n) => fs.statSync(path.join(root, 'tmp', n)).size);
+    assert.equal(sizes.length, 2);
+    assert.ok(Math.max(...sizes) < 300e3);
+    assert.match(fs.readFileSync(lib.plainHelp(root, ''), 'utf8'), /line 499/);
 });

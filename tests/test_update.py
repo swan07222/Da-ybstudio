@@ -205,6 +205,40 @@ class More(unittest.TestCase):
         recovery.recover(self.bundle.app)
         self.assertFalse(any(p.name.startswith('.update-') for p in self.bundle.app.iterdir()))
 
+    def test_a_damaged_update_is_refused_in_words(self):
+        file = self.make()
+        with zipfile.ZipFile(file) as z:
+            at = {i.filename: i.header_offset for i in z.infolist()}
+        good = file.read_bytes()
+        for name in ('update.json', 'app/version.json', 'app/studio.py'):
+            data = bytearray(good)
+            data[at[name] + 30 + len(name)] ^= 0xFF
+            file.write_bytes(data)
+            with self.subTest(name=name), self.assertRaises(update.Stop):
+                update.look(self.bundle)
+                found = update.offered(self.bundle)
+                if found is None:
+                    raise update.look(self.bundle)[0].problem
+                update.install(self.bundle, found)
+            self.assertFalse((self.bundle.app / update.STAGING).exists())
+            self.assertEqual(self.bundle.version['tool'], '0.4.0')
+
+    def test_going_back_stays_and_needs_a_whole_version(self):
+        self.make()
+        update.install(self.bundle, update.offered(self.bundle))
+        kept = self.bundle.app / update.PREVIOUS
+        facts = json.loads((kept / 'version.json').read_text('utf-8'))
+        size = {'studio.py': 3, 'blender/blender.exe': 9}
+        (kept / 'version.json').write_text(json.dumps({**facts, 'sizes': size}), 'utf-8')
+        with self.assertRaises(update.Stop) as stop:
+            update.go_back(self.bundle)
+        self.assertIn('studio.py', stop.exception.details)
+        self.assertEqual(self.bundle.version['tool'], '0.5.0')
+        (kept / 'studio.py').write_text('old')
+        update.go_back(self.bundle)
+        said = json.loads((self.bundle.settings / update.STAY).read_text('utf-8'))
+        self.assertEqual(said['not']['tool'], '0.5.0')
+
     def _rename_except_spare(self):
         real = Path.rename
 

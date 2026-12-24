@@ -3,7 +3,6 @@ Makes one shot per fault from the practice shot (a body inside a cabinet, a pers
 place than in the video), saves it as <case>.blend, fixes it the way the buttons do (a preview, guarded like in the tool, then kept) and saves
 <case>-fixed.blend. Prints one line 'CASE {json}' per case."""
 
-import json
 from pathlib import Path
 import sys
 
@@ -12,26 +11,11 @@ import bpy
 from mathutils import Matrix, Vector
 import numpy as np
 
-from model3d_studio import contact_fixes as CF, fixes, guard, model, pose_tools as P
+from blender_side import load, save, scene, tell
+from model3d_studio.scene import contact_fixes as CF, fixes, guard, pose_tools as P
 
 practice, folder = sys.argv[sys.argv.index('--') + 1 :][:2]
 folder = Path(folder)
-
-
-def scene():
-    return bpy.context.scene
-
-
-def load(path):
-    bpy.ops.wm.open_mainfile(filepath=str(path), use_scripts=False)
-    model.now = model.Model()
-    model.now.people = [model.Person('人物_A')]
-    root = bpy.data.objects['人物_A']
-    return root, next(o for o in root.children_recursive if o.type == 'ARMATURE')
-
-
-def save(name):
-    bpy.ops.wm.save_as_mainfile(filepath=str(folder / f'{name}.blend'), copy=True)
 
 
 def block(name, lo, hi):
@@ -94,17 +78,12 @@ def places(objects):
 
 
 def report(case, p, **more):
-    print(
-        'CASE '
-        + json.dumps(
-            {
-                'case': case,
-                'frames': [min(p.facts['frames']), max(p.facts['frames'])],
-                'cm': round(p.facts.get('cm', 0), 1),
-                'issue': p.facts.get('issue'),
-                **more,
-            }
-        )
+    tell(
+        case,
+        frames=[min(p.facts['frames']), max(p.facts['frames'])],
+        cm=round(p.facts.get('cm', 0), 1),
+        issue=p.facts.get('issue'),
+        **more,
     )
 
 
@@ -138,7 +117,7 @@ def elsewhere():
 def build():
     for name, make in (('clip', into_cabinet), ('step', over_step), ('air', box_in_air), ('place', elsewhere)):
         make()
-        save(name)
+        save(folder / f'{name}.blend')
 
 
 # ---------- Fixes, the way the buttons do them ----------
@@ -156,7 +135,7 @@ def fix_all():
     p = run('clip_person', [rig], CF.person_out(root, rig, [cabinet]))
     p.finish(True)
     left = CF.measure(P.body_meshes(root), [cabinet])
-    save('clip-person-fixed')
+    save(folder / 'clip_person-fixed.blend')
     report(
         'clip_person',
         p,
@@ -174,7 +153,7 @@ def fix_all():
     p = run('clip_thing', CF.thing_group(cabinet), CF.thing_out(cabinet, [root]))
     p.finish(True)
     left = CF.measure(P.body_meshes(root), [cabinet])
-    save('clip-thing-fixed')
+    save(folder / 'clip_thing-fixed.blend')
     report('clip_thing', p, moved=round((cabinet.location - was).length * 100, 1), left=len(left))
 
     # floating over a step: feet on the surface under them
@@ -182,7 +161,7 @@ def fix_all():
     p = run('feet_on_floor', [rig], fixes.feet_on_floor(root, rig))
     p.finish(True)
     scene().frame_set(1)
-    save('step-fixed')
+    save(folder / 'step-fixed.blend')
     report('step', p, gap=round((P.gap(scene(), root, set()) or 0) * 100, 1))
 
     # a box in the air: down onto the floor
@@ -190,7 +169,7 @@ def fix_all():
     crate = bpy.data.objects['crate']
     p = run('thing_down', [crate], CF.thing_down(crate))
     p.finish(True)
-    save('air-fixed')
+    save(folder / 'air-fixed.blend')
     report('air', p, bottom=round(min((crate.matrix_world @ v.co).z for v in crate.data.vertices) * 100, 1))
 
     # a person in another place: the whole shot, then from a frame on
@@ -200,7 +179,7 @@ def fix_all():
         p = run('place_person', [rig], CF.person_to(root, rig, by, start))
         p.finish(True)
         now = {f: (scene().frame_set(f), feet(rig))[1] for f in at}
-        save(case + '-fixed')
+        save(folder / f'{case}-fixed.blend')
         report(case, p, moved={f: round((now[f] - at[f]).length * 100, 1) for f in at})
 
 

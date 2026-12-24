@@ -2,62 +2,113 @@
 <html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ybtianke Studio 使用指南</title>
 <style>
-body { font: 16px/1.6 "Microsoft YaHei", "Segoe UI", sans-serif; margin: 0; background: #f4f4f2; color: #222; }
-main { max-width: 980px; margin: 0 auto; padding: 24px 20px 60px; }
-h1 { font-size: 28px; margin: 0 0 4px; } h2 { font-size: 22px; margin: 40px 0 12px; border-bottom: 2px solid #2d6fd2; padding-bottom: 4px; }
-nav a, .other { color: #2d6fd2; margin-right: 14px; } figure { margin: 18px 0 26px; }
-img { width: 100%; height: auto; border: 1px solid #ccc; border-radius: 4px; display: block; }
-figcaption, p { margin: 8px 0; max-width: 46em; }
+* { box-sizing: border-box; }
+body { font: 16px/1.65 "Segoe UI", "Microsoft YaHei UI", sans-serif; margin: 0; background: #101319; color: #e5ebf6; }
+main { max-width: 1320px; margin: auto; padding: 32px 4vw 80px; display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 32px 4vw; }
+header { grid-column: 1/-1; border-bottom: 1px solid #374150; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding-bottom: 18px; }
+h1, h2 { line-height: 1.3; color: #fff; }
+h1 { font-size: 28px; margin: 0 auto 0 0; }
+header span { font-size: 14px; color: #b6c0d2; }
+nav { position: sticky; top: 22px; align-self: start; max-height: calc(100vh - 44px); overflow: auto; padding: 4px; }
+a { color: #a3c4ff; text-underline-offset: 4px; }
+nav a { display: block; text-decoration: none; border-radius: 7px; padding: 7px 12px; font-size: 15px; }
+nav a:hover, nav a:focus-visible { background: #273650; color: white; }
+h2 { font-size: 23px; margin: 48px 0 16px; scroll-margin-top: 24px; padding-left: 12px; border-left: 3px solid #ffcf57; }
+article h2:first-child { margin-top: 5px; }
+figure { margin: 22px 0 32px; border: 1px solid #354158; border-radius: 12px; overflow: hidden; background: #1a202b; }
+figure a { display: block; cursor: zoom-in; }
+figure a:focus-visible { outline: 3px solid #a3c4ff; outline-offset: -3px; }
+img { width: 100%; height: auto; display: block; }
+figcaption { padding: 14px 20px; }
+p { margin: 12px 0; max-width: 76ch; }
+@media (max-width: 840px) {
+    main { display: block; padding-top: 22px; }
+    nav { position: static; max-height: none; display: flex; flex-wrap: wrap; gap: 4px; margin: 16px 0 28px; }
+    nav a { padding: 5px 9px; background: #1e2838; }
+}
+@media print {
+    body, figure { background: white; color: black; }
+    h1, h2, header span { color: black; }
+    main { display: block; padding: 0; }
+    nav, .other { display: none; }
+    figure { break-inside: avoid; }
+}
 </style></head><body><main>
-<h1>Ybtianke Studio 使用指南</h1><p>工具版本 0.8.4 · <a class="other" href="guide-en.html">English</a></p>
-<nav><a href="#s0">开始之前</a><a href="#s1">1 选择</a><a href="#s2">2 识别</a><a href="#s3">要改的地方</a><a href="#s4">3 修改</a><a href="#s5">4 完成</a><a href="#s6">帮助</a><a href="#s7">常见问题</a></nav>
-<h2 id="s0">开始之前</h2>
-<p>把整个工具文件夹放在短路径，例如 D:\Ybtianke，至少留 5 GB 空间。不需要联网，也不需要管理员权限。</p>
-<p>把分发人员给你的镜头文件夹或批量 ZIP 放进 jobs 文件夹，然后双击 Start Ybtianke.bat。</p>
-<p>每次打开时工具会先检查自己（第一次大约 20 秒）。如果有问题，它会说该怎么做。</p>
-<p>同一镜头有两个版本时，先查看新版本。选择“备份并换用新版本”后，原镜头保存在 jobs/.previous。选择镜头可恢复最近的备份。桌面应用关联的任务请在桌面应用中更新。</p>
-<p>点击问题帧按钮跳到对应画面。感叹号表示未通过。在帮助的设置中可开启快捷键。多人的脚部修正可一起预览，保留前请比较修改前后的动作。</p>
-<p>在人物的高级工具中分析动作，点击标出的区间检查脚是否滑动或穿入地面。选择实体物体后还可检查松手以及手、胸或胯可能穿入物体的位置。结果仅供参考，请对照原片判断，修改后重新分析。在相机面板中核对高亮的地标，如有错误可单独移除。</p>
-<p>保存修改后请重新进行最终检查。备份失败时，先清理磁盘，再到以前的版本中选择“立即备份”。交接期间若 ZIP 改变，请核对最新版本并重新交接。</p>
-<h2 id="s1">1 选择</h2>
-<figure><img src="pics/zh-1-choose.jpg" alt="" loading="lazy"><figcaption>右边列出你的镜头和进度。最上面的彩色横条总是告诉你现在该做什么。第一次使用时可以先做五分钟练习：要按的按钮会变成蓝色，带一只小手。返修的镜头会显示审核员的要求。</figcaption></figure>
-<h2 id="s2">2 识别</h2>
-<figure><img src="pics/zh-2-question.jpg" alt="" loading="lazy"><figcaption>工具自动检查画面尺寸和速度、原片、相机、地面和人物。每个人按颜色自动起名，例如“red person”（红色人物），然后直接进入“修改”。只有缺少相机或地面等时才会停在这一步。你也可以在这里改名，例如“穿红大衣的男人”。</figcaption></figure>
-<figure><img src="pics/zh-2-answered.jpg" alt="" loading="lazy"><figcaption>如果是你自己回到这一步，点“保存并查找问题”回到“修改”。任何人物都可以：由部件组成的人物，或带其他工具骨骼的人物（Rigify、Mixamo、Unreal、Biped、VRoid、Daz），都会重建到工具自己的骨骼上，可以用圆圈改姿势。原来的文件保存为 before-preparation.blend。</figcaption></figure>
+<header><h1>Ybtianke Studio 使用指南</h1><span>工具版本 0.8.4</span><a class="other" href="guide-en.html">English</a></header>
+<nav><a href="#s0">开始之前</a><a href="#s1">打开文件</a><a href="#s2">1 识别</a><a href="#s3">要改的地方</a><a href="#s4">2 修改</a><a href="#s5">3 完成</a><a href="#s6">工作区</a><a href="#s7">磁盘空间</a><a href="#s8">帮助</a><a href="#s9">常见问题</a></nav>
+<article><h2 id="s0">开始之前</h2>
+<p>先安装 Blender 5.3，再安装 Ybtianke Studio。Studio 不需要互联网。Studio 会自己找到 Blender；装在别的位置时，点“选择 blender.exe”。</p>
+<figure><a href="pics/zh-studio.jpg" title="查看大图"><img src="pics/zh-studio.jpg" width="1180" height="680" alt="查看大图" loading="lazy"></a><figcaption>从开始菜单打开 Ybtianke Studio。这个窗口管理你的文件和工作区；修改在 Blender 里进行，由 Studio 打开。第一次打开时 Studio 要做准备，请等它完成。</figcaption></figure>
+<p>你的镜头放在文档里的 Ybtianke Studio 文件夹，请至少留出 5 GB 空间。这个文件夹最好不要放在 OneDrive 里：同步会锁住文件。可以用“帮助 &gt; 移动 Studio 文件夹…”换到别的磁盘；旧文件夹会留着，确认没问题后再自己删除。如果你也用 Ybtianke 桌面应用，请不要移动。</p>
+<p>第一次使用？做“五分钟练习”：改好一个悬空的人，再检查。练习不会影响真正的镜头。</p>
+<p>Studio 窗口和 Blender 都有中文和英文。在窗口的“帮助”菜单里换语言，在 Blender 里点上方的地球图标。</p>
+<h2 id="s1">打开文件</h2>
+<p>在 Studio 窗口点“打开文件”，选择 Blender（.blend）、FBX 或 Maya（.ma、.mb）文件或镜头 ZIP。也可以在 Windows 里右键点文件，选“用 Ybtianke Studio 打开”（Windows 11 在“显示更多选项”里）。原文件不会被改动：你改的是副本。</p>
+<figure><a href="pics/zh-1-choose.jpg" title="查看大图"><img src="pics/zh-1-choose.jpg" width="1366" height="768" alt="查看大图" loading="lazy"></a><figcaption>在 Blender 里也可以用“文件”菜单打开、导出和关闭文件，“最近的文件”列在右边。顶部蓝色栏会提示下一步操作，或显示当前工具名称。</figcaption></figure>
+<p>Studio 会在文件旁边找原片视频（.mp4、.mov、.mkv、.avi、.m4v）。名字不一样时，它只会问你是不是那一个，不会自己决定。没有原片也可以修改和导出，但不能做最终检查，会显示“未检查”。以后可以点“添加原片视频…”补上。</p>
+<figure><a href="pics/zh-library.jpg" title="查看大图"><img src="pics/zh-library.jpg" width="1180" height="680" alt="查看大图" loading="lazy"></a><figcaption>按 Ctrl+F 搜索文件或任务，输入名称即可筛选。使用“排序”调整顺序。“更多”菜单里可以更换原片或移除镜头。</figcaption></figure>
+<p>同一个文件再打开一次时，Studio 会问你：接着做，还是另外新建一份。原来的工作不会丢。</p>
+<p>同一镜头来了另一个版本时，列表里会显示。点“备份并换用”后，你原来的镜头会留一份备份，可以恢复。</p>
+<p>直接打开 .ma 和 .mb 需要这台电脑装有 Maya。没有 Maya 时，请在 Maya 里导出 FBX，再打开 FBX。骨架、动作、网格和相机会保留；Maya 自己的控制器、约束和材质不一定能保留。</p>
+<h2 id="s2">1 识别</h2>
+<figure><a href="pics/zh-2-question.jpg" title="查看大图"><img src="pics/zh-2-question.jpg" width="1366" height="768" alt="查看大图" loading="lazy"></a><figcaption>工具自动检查画面尺寸和速度、原片、相机、地面和人物。描边的人是谁？在下面写出他在原片里的样子，例如：穿红大衣的男人。</figcaption></figure>
+<figure><a href="pics/zh-2-answered.jpg" title="查看大图"><img src="pics/zh-2-answered.jpg" width="1366" height="768" alt="查看大图" loading="lazy"></a><figcaption>每个人都写好后，点“保存并查找问题”。</figcaption></figure>
 <h2 id="s3">要改的地方</h2>
-<figure><img src="pics/zh-3-found-first.jpg" alt="" loading="lazy"><figcaption>镜头大部分已经做好，所以工具先在几秒钟内找出还要改的地方。每个问题一张卡片：蓝色按钮是安全的修改，会先给你预览；“带我去看”跳到那一帧并放大问题的位置，那里会闪黄色的圈（“看整个画面”可以缩回）。同一处的其他提醒写在同一张卡片里。返修的镜头，审核员的要求也显示在这里。</figcaption></figure>
-<h2 id="s4">3 修改</h2>
-<figure><img src="pics/zh-3-guided-preview.jpg" alt="" loading="lazy"><figcaption>点“带我去看”查看问题。预览时，时间线上会标出整段修改范围。点第一帧、问题帧或最后一帧，在同一帧切换“改之前”和“改之后”。确认后点“保留并重新检查”，查看是否出现新问题。若要放弃，点“不要”。</figcaption></figure>
-<figure><img src="pics/zh-3-side-by-side.jpg" alt="" loading="lazy"><figcaption>上方“并排对比”：左边是原片，右边是相机画面，始终是同一帧。拖动时间线或播放，就能逐帧对比动作和位置。再点一次回到一个画面。</figcaption></figure>
-<figure><img src="pics/zh-3-free-camera.jpg" alt="" loading="lazy"><figcaption>“自由查看”可以从旁边看场景。黄色的锥形是相机：尖端是相机所在的位置，开口朝向它拍的方向，虚线是它在镜头里的移动路线。</figcaption></figure>
-<figure><img src="pics/zh-02-dragged.jpg" alt="" loading="lazy"><figcaption>需要自己动手时到“修改”：上面的按钮可以回到问题列表。在画面里拖动蓝色圆圈，让人物的姿势和原片一样，然后点“保存这个姿势”。下面的时间条上，菱形是保存过的姿势；上下键跳到下一个姿势。按 Ctrl+Z 可以撤销。</figcaption></figure>
-<figure><img src="pics/zh-tools-precision.jpg" alt="" loading="lazy"><figcaption>在“精调”里选身体部位和方向，输入厘米数，用加减按钮微调。拖动身体前可以固定手脚。调整常用姿势时，可以只改上半身或下半身。</figcaption></figure>
-<figure><img src="pics/zh-tools-neighbors.jpg" alt="" loading="lazy"><figcaption>在“更多姿势”中打开前后姿势显示。选择一个控制点后，橙色和绿色轮廓分别显示前后两个关键姿势。手肘或膝盖弯曲方向不对时，勾选“弯曲方向有误”再微调。</figcaption></figure>
-<figure><img src="pics/zh-tools-wipe.jpg" alt="" loading="lazy"><figcaption>在“相机”中打开当前帧划像，拖动分隔位置，比较模型与原片边缘。关闭划像后再切换到其他帧。</figcaption></figure>
-<figure><img src="pics/zh-tools-contact.jpg" alt="" loading="lazy"><figcaption>在“接触”里分别选择左右脚的支撑物。测量间隙，选择站立区间，预览需要落地的脚。跟随移动物体时，选手或脚、目标物和接触点。</figcaption></figure>
-<figure><img src="pics/zh-tools-time.jpg" alt="" loading="lazy"><figcaption>在“时间”里标记场景事件，再找到原片里的同一事件。检查帧差后预览移动关键姿势。先保护正确的姿势。用慢放检查变化。</figcaption></figure>
-<figure><img src="pics/zh-tools-framing.jpg" alt="" loading="lazy"><figcaption>先锁定相机，检查多个人物是否偏向同一方向。用划像查看当前帧。匹配相机时要先解锁并检查开头、当前帧和结尾。</figcaption></figure>
-<figure><img src="pics/zh-04-pose-sit.jpg" alt="" loading="lazy"><figcaption>“常用姿势”里有站、坐、走、跑等现成的姿势，选一个再拖动圆圈改细节。</figcaption></figure>
-<figure><img src="pics/zh-06-preview.jpg" alt="" loading="lazy"><figcaption>“脚贴地面”等改动会先给你预览：对照原片，满意就点“保留”，不满意点“不要”。只改说明里写的帧。</figcaption></figure>
-<figure><img src="pics/zh-08-room.jpg" alt="" loading="lazy"><figcaption>点画面里的任何物体，比如墙、门或椅子，即使在“人物”里也会打开“场景”并选中它。像 Blender 一样拖红、绿、蓝箭头（X、Y、Z）沿一个方向移动，或者点地面把它放过去。在“相机”里，自由视角中的箭头可以移动相机，它的整条路线一起移动。地面上的网格和红、绿线是 Blender 的 X 和 Y。“做一个房间”可以一次做好地面和墙。</figcaption></figure>
-<figure><img src="pics/zh-09-lines.jpg" alt="" loading="lazy"><figcaption>在“相机”里用线对齐：把黄线、蓝线和圆点拖到原片里对应的位置，再点“按这些线放相机”。</figcaption></figure>
-<figure><img src="pics/zh-10-earlier.jpg" alt="" loading="lazy"><figcaption>“以前的版本”可以回到较早保存的工作。现在的工作会先存成一个版本，不会丢。</figcaption></figure>
-<figure><img src="pics/zh-3-work.jpg" alt="" loading="lazy"><figcaption>“快速检查”几秒钟就能找出悬空、穿地面和跳动，不用渲染。完整检查前先用它。</figcaption></figure>
-<h2 id="s5">4 完成</h2>
-<p>对照原片检查每个关键姿势。改动工程、原片或人物名称后，请重新检查。只交出当前通过检查的 ZIP，练习文件无需交出。</p>
-<figure><img src="pics/zh-4-checking.jpg" alt="" loading="lazy"><figcaption>点“检查我的工作”。检查会渲染每一帧，需要几分钟。可以随时取消，你的工作不会丢。</figcaption></figure>
-<figure><img src="pics/zh-4-problem.jpg" alt="" loading="lazy"><figcaption>每个问题是一张卡片：哪里不对、为什么、在第几帧。“带我去看”跳到那一帧并放大问题的位置，那里会闪黄色的圈（“看整个画面”可以缩回），蓝色按钮是安全的修改。</figcaption></figure>
-<figure><img src="pics/zh-4-how-to.jpg" alt="" loading="lazy"><figcaption>“怎么改”给出几步做法。改完后点“再检查一次”。</figcaption></figure>
-<figure><img src="pics/zh-14-compare-over.jpg" alt="" loading="lazy"><figcaption>“对照原片”可以叠在原片上、并排或只看线来比较。工具不能检查人物是否和原片对齐，高分不能证明画面一致，请自己看。</figcaption></figure>
-<figure><img src="pics/zh-1-to-hand-in.jpg" alt="" loading="lazy"><figcaption>通过后 ZIP 会放在 finished 文件夹，“1 选择”里的“要交出”会列出它。插上 U 盘，点“复制到 U 盘”。工具不会联网：组长会把 U 盘里的文件上传到网站。</figcaption></figure>
-<figure><img src="pics/zh-1-handed-in.jpg" alt="" loading="lazy"><figcaption>工具把 ZIP 复制到 U 盘的 Ybtianke-hand-in 文件夹，再读一遍核对文件完整，然后标记为“已交出”。先在 Windows 里“安全弹出”U 盘再拔出，然后交给组长。U 盘满了、写保护或被拔出时，工具会告诉你，镜头不会被标记。</figcaption></figure>
-<h2 id="s6">帮助</h2>
-<figure><img src="pics/zh-6-help.jpg" alt="" loading="lazy"><figcaption>在“帮助”里可以调整文字大小、重新练习或生成求助文件。文件含设置、镜头信息、人物名称、备注、检查结果和日志。原片与工程可另行勾选。请在发送前检查内容。操作计时默认关闭，只在本机记录。</figcaption></figure>
-<figure><img src="pics/zh-6-update.jpg" alt="" loading="lazy"><figcaption>更新不需要联网：把分发人员给你的 studio-update-x.y.z.zip 放进工具文件夹，在“帮助”里点“安装更新”，然后关掉工具再打开。签名不对的更新不会被安装。之后还可以“回到”上一个版本。</figcaption></figure>
-<h2 id="s7">常见问题</h2>
-<p>返修包与本地镜头冲突时，请关闭工具，把本地镜头整个文件夹移到 jobs 外备份，再打开工具导入新版本。</p>
-<p>“工具还不能使用”：按屏幕上写的做，例如把文件夹移到短路径、腾出磁盘空间，或重新复制整个文件夹。</p>
-<p>“上次检查被中断”：断电或关掉工具时检查没有完成。工作还在，再检查一次即可。</p>
-<p>“这个镜头需要更新的工具”：在离线作业页下载新工具，或向分发人员要更新文件。</p>
-<p>快捷键（可以不用）：空格 播放，左右键 一帧，上下键 下一个姿势，Ctrl+Z 撤销，Ctrl+S 保存。</p>
+<figure><a href="pics/zh-3-found-first.jpg" title="查看大图"><img src="pics/zh-3-found-first.jpg" width="1366" height="768" alt="查看大图" loading="lazy"></a><figcaption>镜头大部分已经做好，所以工具先在几秒钟内找出还要改的地方。每个问题一张卡片：蓝色按钮是安全的修改，会先给你预览；“带我去看”跳到那一帧并放大问题的位置，那里会闪黄色的圈（“看整个画面”可以缩回）。返修的镜头，审核员的要求也显示在这里。</figcaption></figure>
+<p>改过以后点“查找问题”再找一次。它不渲染画面，也不生成 ZIP，所以很快；它不能代替最终检查。</p>
+<p>点问题帧的数字跳到那一帧，感叹号表示没有通过。快捷键在“帮助”的“设置”里打开。</p>
+<h2 id="s4">2 修改</h2>
+<figure><a href="pics/zh-3-work.jpg" title="查看大图"><img src="pics/zh-3-work.jpg" width="1366" height="768" alt="查看大图" loading="lazy"></a><figcaption>先选择要修改的内容。点“人物”调整姿势，点“场景”移动物体，点“相机”调整取景。时间线上标出了需要检查的帧。</figcaption></figure>
+<figure><a href="pics/zh-3-guided-preview.jpg" title="查看大图"><img src="pics/zh-3-guided-preview.jpg" width="1366" height="768" alt="查看大图" loading="lazy"></a><figcaption>每个自动修改都先预览。时间线上标出要改的整段。点第一帧、问题帧或最后一帧，在同一帧切换“改之前”和“改之后”。满意就点“保留并重新检查”，不满意点“不要”。</figcaption></figure>
+<figure><a href="pics/zh-3-side-by-side.jpg" title="查看大图"><img src="pics/zh-3-side-by-side.jpg" width="1366" height="768" alt="查看大图" loading="lazy"></a><figcaption>上方“并排对比”：左边是原片，右边是相机画面，始终是同一帧。拖动时间线或播放，就能逐帧对比。再点一次回到一个画面。</figcaption></figure>
+<figure><a href="pics/zh-3-free-camera.jpg" title="查看大图"><img src="pics/zh-3-free-camera.jpg" width="1366" height="768" alt="查看大图" loading="lazy"></a><figcaption>“自由查看”可以从旁边看场景。黄色的锥形是相机：尖端是相机所在的位置，开口朝向它拍的方向，虚线是它的移动路线。点“回到相机画面”返回。</figcaption></figure>
+<figure><a href="pics/zh-02-dragged.jpg" title="查看大图"><img src="pics/zh-02-dragged.jpg" width="1366" height="768" alt="查看大图" loading="lazy"></a><figcaption>需要自己动手时，在问题卡上点“手动修改”。在画面里拖动蓝色圆圈，让人物的姿势和原片一样，然后点“保存这个姿势”。时间线上的菱形是保存过的姿势；上下键跳到下一个。Ctrl+Z 撤销。</figcaption></figure>
+<figure><a href="pics/zh-04-pose-sit.jpg" title="查看大图"><img src="pics/zh-04-pose-sit.jpg" width="1366" height="768" alt="查看大图" loading="lazy"></a><figcaption>“常用姿势”里有站、坐、走、跑等现成的姿势，选一个再拖动圆圈改细节。</figcaption></figure>
+<figure><a href="pics/zh-06-preview.jpg" title="查看大图"><img src="pics/zh-06-preview.jpg" width="1366" height="768" alt="查看大图" loading="lazy"></a><figcaption>“更多工具”里还有去掉抖动、固定脚、沿线行走等。它们也先预览，只改说明里写的帧。对照原片，再点“保留”或“不要”。</figcaption></figure>
+<figure><a href="pics/zh-5-clip.jpg" title="查看大图"><img src="pics/zh-5-clip.jpg" width="1366" height="768" alt="查看大图" loading="lazy"></a><figcaption>身体穿进桌子、墙或别人时，在问题卡上点“把穿模移开”。这里写着哪几帧穿模、最深几厘米。东西不动时点“把东西移开”；否则在这些帧把人物移开，前后几帧会慢慢过渡，不会跳。</figcaption></figure>
+<figure><a href="pics/zh-5-place.jpg" title="查看大图"><img src="pics/zh-5-place.jpg" width="1366" height="768" alt="查看大图" loading="lazy"></a><figcaption>人物位置和原片对不上时，打开“叠加原片”，点“点原片里人物的脚”，再点原片里两脚中间的地面。也可以用箭头一点点移动。选“整个镜头”或“从这一帧开始”。</figcaption></figure>
+<figure><a href="pics/zh-08-room.jpg" title="查看大图"><img src="pics/zh-08-room.jpg" width="1366" height="768" alt="查看大图" loading="lazy"></a><figcaption>在“场景”里可以添加物体：选一个，再点地面放下。“做一个房间”可以一次做好地面和墙。</figcaption></figure>
+<figure><a href="pics/zh-5-models.jpg" title="查看大图"><img src="pics/zh-5-models.jpg" width="1366" height="768" alt="查看大图" loading="lazy"></a><figcaption>“现成模型”按类别分好，从家具、厨房餐具到街道和车辆，每个都写了大小（米）。也可以搜索。点名字，再点地面或桌面放下，不会悬空。用圆圈移动、转动、放大缩小。自己的模型放在“我的模型”里；删掉的模型会先移到 models/.trash。</figcaption></figure>
+<figure><a href="pics/zh-09-lines.jpg" title="查看大图"><img src="pics/zh-09-lines.jpg" width="1366" height="768" alt="查看大图" loading="lazy"></a><figcaption>在“相机”里“用线对齐”：把黄线、蓝线和圆点拖到原片里对应的位置，再点“预览相机匹配”。先看开头、中间和结尾，再决定保留。</figcaption></figure>
+<figure><a href="pics/zh-tools-wipe.jpg" title="查看大图"><img src="pics/zh-tools-wipe.jpg" width="1366" height="768" alt="查看大图" loading="lazy"></a><figcaption>在“相机”的“高级工具”里，“左右分开对比这一帧”用一条分界线比较模型和原片的边缘。关掉它再换到别的帧。</figcaption></figure>
+<figure><a href="pics/zh-tools-neighbors.jpg" title="查看大图"><img src="pics/zh-tools-neighbors.jpg" width="1366" height="768" alt="查看大图" loading="lazy"></a><figcaption>“显示前后两个姿势”用橙色和绿色轮廓显示前一个和后一个保存过的姿势。手肘或膝盖弯错方向时，勾选“调整弯曲方向”。</figcaption></figure>
+<figure><a href="pics/zh-tools-precision.jpg" title="查看大图"><img src="pics/zh-tools-precision.jpg" width="1366" height="768" alt="查看大图" loading="lazy"></a><figcaption>如果拖动不够准确，打开“高级工具”里的“精调”。选好部位和方向，输入厘米数，再点加号或减号。需要保持不动的手脚可以先固定。</figcaption></figure>
+<figure><a href="pics/zh-tools-contact.jpg" title="查看大图"><img src="pics/zh-tools-contact.jpg" width="1366" height="768" alt="查看大图" loading="lazy"></a><figcaption>用“接触”测量脚与地面的间隙，也可以让手脚跟着物体移动。</figcaption></figure>
+<figure><a href="pics/zh-tools-time.jpg" title="查看大图"><img src="pics/zh-tools-time.jpg" width="1366" height="768" alt="查看大图" loading="lazy"></a><figcaption>如果动作过早或过晚，先保护时间正确的姿势，再用“时间”把其他姿势移到与原片相同的时刻。</figcaption></figure>
+<figure><a href="pics/zh-tools-framing.jpg" title="查看大图"><img src="pics/zh-tools-framing.jpg" width="1366" height="768" alt="查看大图" loading="lazy"></a><figcaption>打开“对齐与切镜”检查切镜。调整场景时可以锁定相机，保持取景不变。</figcaption></figure>
+<p>动作分析会标出脚滑动、穿入地面、松手，以及手、胸或胯可能穿入物体的区间。结果只是估计，请对照原片，改完再分析一次。</p>
+<figure><a href="pics/zh-10-earlier.jpg" title="查看大图"><img src="pics/zh-10-earlier.jpg" width="1366" height="768" alt="查看大图" loading="lazy"></a><figcaption>工作会自动保存。“更早的保存”保留最近 10 次、今天每小时一次和之前每天一次。选一个就能回去；现在的工作会先存好，不会丢。“立即备份”马上存一份。</figcaption></figure>
+<h2 id="s5">3 完成</h2>
+<p>改好后点“最终检查”。检查前，工具会请你对照原片看几个姿势，并先写明要看几个。有些问题只有眼睛能看出来：高分不能证明人物和原片对齐。</p>
+<figure><a href="pics/zh-14-compare-over.jpg" title="查看大图"><img src="pics/zh-14-compare-over.jpg" width="1366" height="768" alt="查看大图" loading="lazy"></a><figcaption>每个姿势可以重叠、并排或只看线条来比较，然后点“一样，下一处”或“不一样，去修改”。“停止对照，返回”可以随时停下，已经回答的会保留。</figcaption></figure>
+<figure><a href="pics/zh-4-checking.jpg" title="查看大图"><img src="pics/zh-4-checking.jpg" width="1366" height="768" alt="查看大图" loading="lazy"></a><figcaption>检查会渲染每一帧，需要几分钟。可以随时点“取消”，你的工作不会丢。</figcaption></figure>
+<figure><a href="pics/zh-4-problem.jpg" title="查看大图"><img src="pics/zh-4-problem.jpg" width="1366" height="768" alt="查看大图" loading="lazy"></a><figcaption>没有通过时，每个问题是一张卡片：哪里不对、为什么、在第几帧。用法和修改时的卡片一样。</figcaption></figure>
+<figure><a href="pics/zh-4-how-to.jpg" title="查看大图"><img src="pics/zh-4-how-to.jpg" width="1366" height="768" alt="查看大图" loading="lazy"></a><figcaption>“怎么改”给出几步做法。改完后点“再做一次最终检查”。通过后又改了，也要重新检查。</figcaption></figure>
+<p>通过后，点“显示 ZIP”打开检查通过的 ZIP 所在的文件夹（finished）。要存成 Blender、FBX 或 Maya 文件，打开“导出为文件”。存成 .ma 和 .mb 需要这台电脑装有 Maya。</p>
+<p>工作区的任务：点“完成并提交”。见下面的“工作区”。</p>
+<p>要做下一个，用“关闭这个文件”或“打开另一个文件”。你的工作会先保存。要一次导出全部已完成的，请在 Studio 窗口点“导出全部已完成的”。</p>
+<h2 id="s6">工作区</h2>
+<figure><a href="pics/zh-workspace.jpg" title="查看大图"><img src="pics/zh-workspace.jpg" width="1180" height="680" alt="查看大图" loading="lazy"></a><figcaption>工作区让同一个局域网里的人一起分任务，不需要互联网。在 Studio 窗口点“创建工作区”，写上你的名字。你就是负责人：把加入码告诉大家，再点“添加任务”，添加 Blender、FBX 或 Maya 文件。</figcaption></figure>
+<p>其他人点“加入工作区”，选择找到的工作区并输入加入码。找不到时，输入负责人窗口里显示的地址。第一次使用时，负责人电脑上的 Windows 防火墙会询问，请选择允许；可能需要管理员。</p>
+<p>文件和加入码在网络上都是加密的，没有加入码的电脑看不到内容，冒充负责人的电脑也得不到加入码。请只把加入码告诉一起工作的人。</p>
+<p>负责人可以把任务留给一个人、写上截止日期、标为急件或改标题。没有留给别人的任务，谁都可以点“领取”。领取后任务只属于你；文件会下载到你的电脑，断线后会从断开的地方继续。</p>
+<p>在 Blender 里改好并通过最终检查后，点“完成并提交”。作品由 Studio 窗口发送，请让它开着。Blender 会显示进度：等待 Studio 窗口发送、正在发送、还没有发出、已提交给负责人，或没有提交成功。有没保存的改动时不能提交，请先保存。</p>
+<p>负责人的电脑连不上时，作品留在你的电脑里，连上后自动发送。一个任务发送失败，不会挡住其他任务。没有连接时你仍然可以看到自己的任务并继续修改。</p>
+<p>负责人点“看对比视频”，然后点“接受”，或写上要改的地方点“退回”。每个任务都有记录：谁在什么时候领取、提交、退回。负责人也可以看到谁在线、在做什么，并点“释放”把任务让给别人。最后点“导出全部已完成的”。</p>
+<p>工作区只在负责人的 Studio 开着时才能领取和提交，所以那台电脑在工作区打开时不会自动睡眠。移除一个人以后，加入码会更换；那个人会看到通知，拿到新的加入码才能再加入。在工作区里，你自己的文件仍在“我的文件”里。</p>
+<h2 id="s7">磁盘空间</h2>
+<p>窗口里的“帮助 &gt; 磁盘空间…”显示每个镜头多大、留着哪些旧的备份。可以恢复一份备份，或永久删除它（会先问你），也可以清理中断的导入留下的文件。</p>
+<p>从列表里移走一个镜头时，它会存到 jobs/.previous，可以恢复。只有在磁盘空间里删除备份才是真的删除。</p>
+<h2 id="s8">帮助</h2>
+<figure><a href="pics/zh-6-help.jpg" title="查看大图"><img src="pics/zh-6-help.jpg" width="1366" height="768" alt="查看大图" loading="lazy"></a><figcaption>在“帮助”里可以打开使用指南、再做一次练习，或“生成求助文件”发给分发人员。文件含设置、镜头信息、人物名称、备注、检查结果和日志；原片与工程要另行勾选。发送前请检查内容。“设置”里可以调整文字大小。操作计时默认关闭，只在本机记录。</figcaption></figure>
+<figure><a href="pics/zh-6-update.jpg" title="查看大图"><img src="pics/zh-6-update.jpg" width="1366" height="768" alt="查看大图" loading="lazy"></a><figcaption>更新不需要联网。分发人员给你新的安装程序时，关闭 Blender 再运行它；镜头和设置会保留。给你的是 studio-update 开头的 ZIP 时，把它放进 Ybtianke Studio 文件夹，再点“安装更新”。签名不对的更新不会被安装。</figcaption></figure>
+<p>更新后不合适，可以回到之前的版本；Studio 不会马上又换成新的那个。更新或回退后 Blender 会关闭，请从 Studio 窗口重新打开镜头。</p>
+<h2 id="s9">常见问题</h2>
+<p>Blender 打不开，或意外关闭：已保存的工作还在，请再打开一次。还是不行，点“检查这台电脑”，它会说该怎么做。</p>
+<p>“工具还不能使用”：按屏幕上写的做，例如腾出磁盘空间，或把 Studio 文件夹移到路径更短的地方。</p>
+<p>检查被中断：断电或关掉工具时检查没有完成。工作还在，再检查一次即可。</p>
+<p>备份失败：先腾出磁盘空间，再到“更早的保存”点“立即备份”。</p>
+<p>太久了：打开、导出和传送都可以点“取消”，不会留下做了一半的文件。</p>
+<p>这个镜头需要更新的工具：向分发人员要新的安装程序或更新文件。</p>
+<p>快捷键（可以不用）：空格 播放，左右键 一帧，上下键 下一个姿势，V 原片叠加，Ctrl+Z 撤销，Ctrl+S 保存。</p></article>
 </main></body></html>

@@ -35,7 +35,7 @@ def verify(archive, desktop):
             meta['tool'] == package['version'] and meta['bundleRevision'] == package['bundleRevision'],
             'Outdated Studio bundle or revision',
         )
-        for source in (STUDIO / 'addon/model3d_studio').glob('*.py'):
+        for source in (STUDIO / 'addon/model3d_studio').rglob('*.py'):
             rel = source.relative_to(STUDIO).as_posix()
             if source.name == 'packcheck.py':
                 source = STUDIO / 'shared/packcheck.py'

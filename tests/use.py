@@ -4,7 +4,8 @@
 
 Runs in a disposable copy of the build, with the add-on, the Blender template, the sample and the model library taken from the SOURCE (so a
 run never shows stale code). Only a requested shot is copied, never personal settings. --built: use the built folder as it is.
-                                                            python tests/use.py OUT --stop open-at            the app's "Open at the problem" (open.json)"""
+                                                            python tests/use.py OUT --stop open-at            the app's "Open at the problem" (open.json)
+                                                            python tests/use.py OUT --stop files              File menu: open without a video, export, add the video"""
 
 import argparse
 import hashlib
@@ -20,6 +21,7 @@ import tempfile
 here = Path(__file__).resolve().parent
 studio = here.parent
 build = BUILT_TOOL
+PROGRAMS = {'open-at': 'open_at_in_blender.py', 'files': 'files_in_blender.py'}  # --stop: a program of its own
 
 
 def use_source(app):
@@ -89,6 +91,45 @@ def prepare(tool, ns):
             shutil.copytree(shot, tool / 'jobs' / shot.name, symlinks=True)
 
 
+def run(program, ns, size, env, flags=(), timeout=1800):
+    """One of the *_in_blender.py programs in the window of a disposable Studio (prepare) -> what Blender printed"""
+    with tempfile.TemporaryDirectory(prefix='m3ds-') as tmp:
+        tool = Path(tmp) / 'Studio'
+        prepare(tool, ns)
+        done = subprocess.run(
+            [
+                tool / 'app/blender/blender.exe',
+                '--app-template',
+                'Model3D',
+                '--offline-mode',
+                '--disable-autoexec',
+                *flags,
+                '--window-geometry',
+                '0',
+                '0',
+                *size.split('x'),
+                '--python-expr',
+                f'import sys; sys.path.insert(0, {str(here)!r})',  # for blender_side
+                '--python',
+                here / program,
+            ],
+            env={
+                **os.environ,
+                'TEMP': tmp,
+                'TMP': tmp,
+                'BLENDER_SYSTEM_SCRIPTS': str(tool / 'app/scripts'),
+                'BLENDER_USER_RESOURCES': str(tool / 'app/settings/blender'),
+                **env,
+            },
+            capture_output=True,
+            text=True,
+            encoding='utf-8',
+            errors='replace',
+            timeout=timeout,
+        )
+    return done.stdout + done.stderr
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('out')
@@ -118,52 +159,14 @@ if __name__ == '__main__':
         build = ns.build_dir.resolve()
     out = Path(ns.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix='m3ds-') as tmp:
-        tool = Path(tmp) / 'Studio'
-        prepare(tool, ns)
-        env = {
-            **os.environ,
-            'TEMP': tmp,
-            'TMP': tmp,
-            'BLENDER_SYSTEM_SCRIPTS': str(tool / 'app/scripts'),
-            'BLENDER_USER_RESOURCES': str(tool / 'app/settings/blender'),
-            'MODEL3D_SAMPLE': '',
-            'USE_OUT': str(out),
-            'USE_SHOT': ns.shot,
-            'USE_STOP': ns.stop,
-            'USE_LANG': ns.lang,
-        }
-        done = subprocess.run(
-            [
-                tool / 'app/blender/blender.exe',
-                '--app-template',
-                'Model3D',
-                '--offline-mode',
-                '--disable-autoexec',
-                *(['--enable-event-simulate'] if ns.tools else []),
-                '--window-geometry',
-                '0',
-                '0',
-                *ns.size.split('x'),
-                '--python',
-                here
-                / (
-                    'tools_in_blender.py'
-                    if ns.tools
-                    else 'open_at_in_blender.py'
-                    if ns.stop == 'open-at'
-                    else 'use_in_blender.py'
-                ),
-            ],
-            env=env,
-            capture_output=True,
-            text=True,
-            encoding='utf-8',
-            errors='replace',
-            timeout=1800,
-        )
-    said = '\n'.join(
-        x for x in (done.stdout + done.stderr).splitlines() if not x.startswith(('Info: Saved', 'Read blend'))
+    program = 'tools_in_blender.py' if ns.tools else PROGRAMS.get(ns.stop, 'use_in_blender.py')
+    said = run(
+        program,
+        ns,
+        ns.size,
+        {'MODEL3D_SAMPLE': '', 'USE_OUT': str(out), 'USE_SHOT': ns.shot, 'USE_STOP': ns.stop, 'USE_LANG': ns.lang},
+        ['--enable-event-simulate'] if ns.tools else [],
     )
+    said = '\n'.join(x for x in said.splitlines() if not x.startswith(('Info: Saved', 'Read blend')))
     print(said)
     sys.exit(0 if ' done' in said and 'Traceback' not in said and 'FAIL' not in said else 1)

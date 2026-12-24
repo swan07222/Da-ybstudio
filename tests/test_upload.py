@@ -1,16 +1,13 @@
 """The upload list on Choose: offline, by hand; what was marked stays marked only for the same ZIP"""
 
-import ctypes
 import contextlib
 import os
-from pathlib import Path
-import sys
-import tempfile
 import time
 import unittest
 from unittest import mock
 
-from model3d_studio import jobs, upload
+from folders import fresh
+from model3d_studio import fsutil, jobs, upload
 from model3d_studio.packcheck import Stop
 
 
@@ -23,9 +20,7 @@ class FakeBundle:
 
 class Upload(unittest.TestCase):
     def setUp(self):
-        holder = tempfile.TemporaryDirectory(prefix='工具 ')
-        self.addCleanup(holder.cleanup)
-        root = Path(holder.name)
+        root = fresh(self)
         self.bundle = FakeBundle(root)
         self.bundle.finished.mkdir()
         f = root / 'jobs' / 'p0a1b2c3d_t001-1'
@@ -78,9 +73,7 @@ class Upload(unittest.TestCase):
         self.assertIsNone(upload.finished_zip(self.bundle, self.job))
 
     def stick(self):
-        holder = tempfile.TemporaryDirectory(prefix='U盘 ')
-        self.addCleanup(holder.cleanup)
-        return Path(holder.name)
+        return fresh(self, 'U盘 ')
 
     def test_copy_to_usb_is_checked_marked_and_listed(self):
         z = self.passed(b'the passed zip' * 1000)
@@ -222,18 +215,19 @@ class Upload(unittest.TestCase):
         self.assertIsNone(upload.uploaded(self.bundle, self.job))
         self.assertEqual(len(upload.waiting(self.bundle, [self.job])), 1)
 
-    def test_the_last_hand_in_says_when_and_where(self):
+    def test_another_process_does_not_read_the_zip_again(self):
+        from unittest import mock
+
         self.passed()
-        self.assertIsNone(upload.handed_record(self.bundle, self.job))
-        upload.mark(self.bundle, self.job, to='E:')
-        found = upload.handed_record(self.bundle, self.job)
-        self.assertEqual(found['to'], 'E:')
-        self.assertEqual(found['at'], upload.uploaded(self.bundle, self.job))
-        upload.mark(self.bundle, self.job)
-        self.assertEqual(upload.handed_record(self.bundle, self.job)['to'], '', 'copied by hand: no stick')
-        time.sleep(0.05)
-        self.passed(b'a new zip after another check')
-        self.assertIsNone(upload.handed_record(self.bundle, self.job), 'a ZIP made again was not handed in')
+        (self.bundle.finished.parent / 'app/settings').mkdir(parents=True, exist_ok=True)
+        path = upload.finished_zip(self.bundle, self.job)
+        upload._digests.clear()
+        upload._loaded.clear()
+        with mock.patch.object(fsutil, 'sha256', side_effect=AssertionError('read again')):
+            self.assertEqual(upload.finished_zip(self.bundle, self.job), path)
+        path.write_bytes(b'zi')
+        self.assertIsNone(upload.finished_zip(self.bundle, self.job))
+        self.assertEqual(upload.status_of(self.bundle, self.job), jobs.WORKING)
 
     def test_a_zip_made_again_is_not_uploaded(self):
         self.passed()
@@ -246,24 +240,6 @@ class Upload(unittest.TestCase):
     def test_no_path_out_of_finished(self):
         self.job.save_state(last={'outcome': 'passed', 'stamp': self.job.stamp(), 'zip': '../jobs/x.zip'})
         self.assertIsNone(upload.finished_zip(self.bundle, self.job))
-
-    @unittest.skipUnless(sys.platform == 'win32', 'Windows clipboard')
-    def test_copy_puts_the_file_on_the_clipboard(self):
-        z = self.passed()
-        self.assertTrue(upload.copy(z))
-        user, shell = ctypes.windll.user32, ctypes.windll.shell32
-        user.GetClipboardData.restype = ctypes.c_void_p
-        shell.DragQueryFileW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_wchar_p, ctypes.c_uint]
-        self.assertTrue(user.OpenClipboard(None))
-        try:
-            handle = user.GetClipboardData(15)
-            buf = ctypes.create_unicode_buffer(1024)
-            self.assertEqual(shell.DragQueryFileW(handle, 0xFFFFFFFF, None, 0), 1)
-            shell.DragQueryFileW(handle, 0, buf, 1024)
-            self.assertEqual(Path(buf.value), z)
-            user.EmptyClipboard()
-        finally:
-            user.CloseClipboard()
 
 
 if __name__ == '__main__':

@@ -1,4 +1,4 @@
-"""Files written whole or not at all, and the one way of comparing version numbers. Pure Python (no bpy): Studio, studio.py, the
+"""Files written whole or not at all, read, compared and locked in one way, and the one way of comparing version numbers. Pure Python (no bpy): Studio, studio.py, the
 desktop app's helper, build.py and the tests all use it.
 
 atomic_write() writes beside the target (a .part name no other writer shares), flushes it to the disk, then renames it over the
@@ -9,11 +9,13 @@ recovery.py keeps a small copy of this for the one case where it runs alone (app
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import shutil
+import tempfile
 import threading
 import time
 import uuid
@@ -105,22 +107,99 @@ def atomic_copy(source, target, sync=True):
     return target
 
 
+# ---------- Reading ----------
+
+
+def sha256(path):
+    with Path(path).open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def stamp(path):
+    """[size, time written]: a file written again has another. OSError when it cannot be read"""
+    info = Path(path).stat()
+    return [info.st_size, info.st_mtime_ns]
+
+
+def same_content(a, b):
+    """Two files hold the same bytes; read only as far as they do"""
+    a, b = Path(a), Path(b)
+    if a.stat().st_size != b.stat().st_size:
+        return False
+    with a.open('rb') as one, b.open('rb') as two:
+        while True:
+            block = one.read(1 << 20)
+            if block != two.read(1 << 20):
+                return False
+            if not block:
+                return True
+
+
+# ---------- Locks and work folders ----------
+
+
+def hold(stream):
+    """Lock an open file across processes, until it is closed or the process ends. OSError at once when another holds it"""
+    stream.seek(0)
+    if os.name == 'nt':
+        import msvcrt
+
+        msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+
+        fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
 @contextlib.contextmanager
 def lock(file):
     """Hold a lock file across processes (released by the system when the process ends). OSError at once when another holds it"""
     file = Path(file)
     file.parent.mkdir(parents=True, exist_ok=True)
     with file.open('a+b') as f:
-        f.seek(0)
-        if os.name == 'nt':
-            import msvcrt
-
-            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
-        else:
-            import fcntl
-
-            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        hold(f)
         yield
+
+
+def no_room(exc):
+    """The disk is full"""
+    return getattr(exc, 'winerror', None) in (39, 112) or getattr(exc, 'errno', None) == 28
+
+
+def write_protected(exc):
+    """The disk takes nothing: a stick's lock switch, or a read-only file system"""
+    return getattr(exc, 'winerror', None) == 19 or getattr(exc, 'errno', None) == 30
+
+
+def described(exc):
+    """An exception in a few words, for the details of a message or a log"""
+    return f'{type(exc).__name__}: {exc}'
+
+
+HELD = '.held'  # in a work folder: locked for as long as the program that made it is at work there
+
+
+@contextlib.contextmanager
+def work_folder(parent, prefix):
+    """A folder for half-made things, gone afterwards. One left by a program that was killed is known by its lock (abandoned)"""
+    folder = Path(tempfile.mkdtemp(prefix=prefix, dir=parent))
+    try:
+        with lock(folder / HELD):
+            yield folder
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def abandoned(folder, age=3600):
+    """Nobody works in this folder any more: its lock is free, or it has none (made by an older version) and is older than age"""
+    held = Path(folder) / HELD
+    try:
+        if not held.exists():
+            return time.time() - Path(folder).stat().st_mtime > age
+        with lock(held):
+            return True
+    except OSError:
+        return False
 
 
 # ---------- Version numbers ----------

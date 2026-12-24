@@ -6,7 +6,6 @@ handles and the Turn buttons (T006, 0.8.3).
 GROUP camera also: the camera of the shot file put back on one frame and on all frames.
 Prints one CASE line of JSON per case"""
 
-import json
 import math
 import sys
 import traceback
@@ -15,25 +14,11 @@ import bpy
 from mathutils import Matrix, Vector
 import numpy as np
 
-from model3d_studio import fixes, guard, model, pose_tools as P, scene_tools as S
+from blender_side import load, scene, tell
+from model3d_studio import model
+from model3d_studio.scene import fixes, guard, pose_tools as P, scene_tools as S
 
 practice, group = sys.argv[sys.argv.index('--') + 1 :]
-
-
-def scene():
-    return bpy.context.scene
-
-
-def tell(case, **values):
-    print('CASE ' + json.dumps({'case': case, **values}, ensure_ascii=False), flush=True)
-
-
-def load():
-    bpy.ops.wm.open_mainfile(filepath=practice, use_scripts=False)
-    model.now = model.Model()
-    model.now.people = [model.Person('人物_A')]
-    root = bpy.data.objects['人物_A']
-    return root, next(o for o in root.children if o.type == 'ARMATURE')
 
 
 def places(rig):
@@ -54,7 +39,7 @@ def finite(rig):
 
 def short(first, length):
     """The shot cut down to some frames"""
-    root, rig = load()
+    root, rig = load(practice)
     scene().frame_start, scene().frame_end = first, first + length - 1
     scene().frame_set(first)
     return root, rig
@@ -142,18 +127,18 @@ def fixes_group():
         'walk': ('walk', lambda a, b: lambda root, rig: fixes.walk(rig, a, b, far_away(rig), skip())),
     }
     # the whole shot, first frame to last
-    root, rig = load()
+    root, rig = load(practice)
     a, b = scene().frame_start, scene().frame_end
     for name, (key, make) in every.items():
-        root, rig = load()
+        root, rig = load(practice)
         scene().frame_set((a + b) // 2)
         run(f'whole_{name}', root, rig, key, make(a, b))
     # walking until the last frame, from the middle
-    root, rig = load()
+    root, rig = load(practice)
     run('walk_to_end', root, rig, 'walk', every['walk'][1](b - 12, b))
     # a jump near either end: the frames around it are cut at the shot's ends
     for name, frame in (('smooth_start', a + 1), ('smooth_end', b - 1)):
-        root, rig = load()
+        root, rig = load(practice)
         run(name, root, rig, 'smooth', lambda root, rig, frame=frame: fixes.smooth(rig, frame))
     # shots of three frames and of two
     for length in (3, 2):
@@ -163,14 +148,14 @@ def fixes_group():
         root, rig = short(10, length)
         run(f'short{length}_smooth', root, rig, 'smooth', lambda root, rig: fixes.smooth(rig, 10 + length // 2))
     # the playhead outside the shot
-    root, rig = load()
+    root, rig = load(practice)
     scene().frame_current = b + 30
     run('playhead_outside_hold', root, rig, 'hold', every['hold'][1](a, a + 5))
 
 
 def camera_group():
     # a camera on a moving parent, the playhead after the shot: taken off, it stays where it was on every frame
-    root, rig = load()
+    root, rig = load(practice)
     s = scene()
     camera = s.camera
     holder = bpy.data.objects.new('dolly', None)
@@ -205,7 +190,7 @@ def camera_group():
     )
 
     # the same with a still parent and the playhead before the shot: no keys are needed, the camera stays put
-    root, rig = load()
+    root, rig = load(practice)
     s = scene()
     camera = s.camera
     holder = bpy.data.objects.new('stand', None)
@@ -228,7 +213,7 @@ def camera_group():
     )
 
     # match: a known camera sees floor lines along y and along x, and a person 1.7 m tall at the middle; the camera is pushed off and found again
-    root, rig = load()
+    root, rig = load(practice)
     s = scene()
     camera = s.camera
     camera.animation_data_clear()
@@ -280,9 +265,10 @@ def camera_group():
     )
 
     # the camera numbers: each one set is read back as set, and the others stay
-    from model3d_studio import camera_numbers as N
+    from model3d_studio.scene import camera_numbers as N
 
     bpy.types.WindowManager.studio_lock = bpy.props.BoolProperty()
+    bpy.types.WindowManager.m3ds_span = bpy.props.StringProperty(default='here')
     model.now = model.Model()
     start = N.numbers()
     round_trip, others = {}, {}
@@ -326,8 +312,9 @@ def camera_back():
         Path(tempfile.mkdtemp()) / 'shot.blend'
     )  # the shot file as it came: a copy, as Blender reads no camera from the open file
     shutil.copy(practice, shot)
+    W.flow.bundle = SimpleNamespace(skills=Path(practice).parents[1] / 'skills')
     W.flow.job = SimpleNamespace(work_dir=shot.parent / 'no-such-work', start=shot)
-    W._camera = None  # no hand change waiting from the cases before
+    W._forget_camera()  # no hand change waiting from the cases before
     told = []
     W.tell, W.step = (lambda key, **v: told.append(key)), (lambda name: None)
     middle = (s.frame_start + s.frame_end) // 2
@@ -350,23 +337,24 @@ def camera_back():
         every=every,
         told=told,
         left=len([o for o in bpy.data.objects if o.type == 'CAMERA']),
+        outside=[str(x) for x in S.outside(W.flow.bundle)],
     )
 
 
 def pose_group():
-    root, rig = load()
+    root, rig = load(practice)
     s = scene()
     s.frame_set(s.frame_start)
     hips, ok = {}, {}
     for name in P.READY:
-        root, rig = load()
+        root, rig = load(practice)
         P.ready(rig, name)
         bpy.context.view_layer.update()
         hips[name] = (rig.matrix_world @ rig.pose.bones['pelvis'].head).z
         ok[name] = finite(rig)
     tell('ready', hips=hips, finite=ok)
 
-    root, rig = load()
+    root, rig = load(practice)
     scene().frame_set(30)
     pose = P.capture(rig)
     twice = P.mirrored(P.mirrored(pose))
@@ -387,7 +375,7 @@ def pose_group():
     # a change saved on a frame: with reach 'near' the poses up to 6 frames away follow less and less, those further away not at all;
     # a camera cut between stops it
     for case, cut in (('reach', None), ('reach_cut', 33)):
-        root, rig = load()
+        root, rig = load(practice)
         s = scene()
         frame = 30
         P.write(rig, {f: P._all_at(rig, f) for f in range(frame - 10, frame + 11)}, 'LINEAR')
@@ -431,7 +419,7 @@ def edge_lengths(o):
 
 def handles_group():
     """T006: the body turned about the far end of its bone, the chest tore the torso box, elbows and knees had no handle"""
-    root, rig = load()
+    root, rig = load(practice)
     scene().frame_set(30)
     hips, face, camera = (
         world(rig, 'pelvis').copy(),
@@ -451,7 +439,7 @@ def handles_group():
         turned=facing(rig) - face,
         camera=(scene().camera.matrix_world.translation - camera.translation).length if camera else 0.0,
     )
-    root, rig = load()
+    root, rig = load(practice)
     scene().frame_set(30)
     torso = next((o for o in P.body_meshes(root) if o.name.endswith('躯干')), None)
     rest = edge_lengths(torso) if torso else None
@@ -463,7 +451,7 @@ def handles_group():
     tell('chest', torn=torn, head=(world(rig, 'head') - head).length, has_torso=torso is not None)
     d.cancel()
     for bone in P.BENDS:
-        root, rig = load()
+        root, rig = load(practice)
         scene().frame_set(30)
         upper = next(P.LIMBS[u] for u, lower, _ in P.CHAINS if P.LIMBS[lower] == bone)
         end, joint, top = world(rig, bone, 'tail').copy(), world(rig, bone).copy(), world(rig, upper).copy()
@@ -485,7 +473,7 @@ def handles_group():
                 out['pose'] = 30 in P.pose_frames(rig)
             d.cancel()
             if case == 'far':  # saved: start again from the file
-                root, rig = load()
+                root, rig = load(practice)
                 scene().frame_set(30)
         tell('bend_' + bone, **out)
 

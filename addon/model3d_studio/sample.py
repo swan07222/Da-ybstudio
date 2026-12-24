@@ -34,8 +34,6 @@ def load(folder):
         model.Shot('003', 'problems'),
         model.Shot('004', 'ready'),
     ]
-    m.uploads = [{'package': 'p00000004_t001-1', 'zip': Path('p00000004_t001-1.zip')}]
-    m.drives = [{'root': 'E:\\', 'name': 'E: KINGSTON'}]
     m.saved = '10:42'
     m.ready = {k: 'good' for k in ('size_speed', 'original', 'camera_there', 'floor_there', 'people_there')}
     m.people = [model.Person('人物_A')]

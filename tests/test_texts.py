@@ -7,13 +7,13 @@ import unittest
 
 from model3d_studio import texts
 
-ADDON = Path(texts.__file__).resolve().parent
+ADDON = Path(texts.__file__).resolve().parents[1]
 
 
 def used_keys():
     """(key, file, line) of t('key') and tell('key') with a literal key. A tell that is a function's own parameter is a
     progress step of a background job (tell('files')), not a text; keys built from parts (t('cam_' + key)) are not read"""
-    for file in sorted(ADDON.glob('*.py')):
+    for file in sorted(ADDON.rglob('*.py')):
         tree = ast.parse(file.read_text(encoding='utf-8'))
         yield from _walk(tree, file.name, frozenset())
 

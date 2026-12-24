@@ -2,19 +2,14 @@
 with Subdivision, a person of loose parts with a mirrored arm, a person copied in Blender (.001), a body folded to one point, a shot of
 two frames, and a preparation stopped half-way. Prints one CASE line of JSON per case"""
 
-import json
-
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
-from model3d_studio import bodies, people
+from blender_side import prepare, tell
+from model3d_studio.scene import bodies, people
 
 doc = people.scenedoc()
-
-
-def tell(case, **values):
-    print('CASE ' + json.dumps({'case': case, **values}, ensure_ascii=False), flush=True)
 
 
 def fresh(frames=20):
@@ -64,20 +59,6 @@ def loose_person(prefix, root=None, mirrored=False):
         made['左大臂'].rotation_euler = (turn, 0, 0)
         made['左大臂'].keyframe_insert('rotation_euler', frame=f)
     return made
-
-
-def prepare(scene, stop_after=None):
-    work = people.prepare_people(doc, scene)
-    n = 0
-    while True:
-        try:
-            next(work)
-        except StopIteration as end:
-            return end.value
-        n += 1
-        if stop_after is not None and n >= stop_after:
-            work.close()
-            return 'stopped'
 
 
 def volume(o):
@@ -151,7 +132,7 @@ for f, turn in ((1, 0), (10, 0.8), (20, 0)):
     rig.pose.bones['mixamorig:LeftArm'].rotation_euler = (turn, 0, 0)
     rig.pose.bones['mixamorig:LeftArm'].keyframe_insert('rotation_euler', frame=f)
 found = people.find(doc, s)
-made = prepare(s)
+made = prepare(doc, s)
 copy = bpy.data.objects.get(made[0]['object']) if made else None
 parts = {
     o.name.rsplit('_', 1)[-1]: len(o.data.vertices)
@@ -163,7 +144,7 @@ tell('skinned', kinds=[p.kind for p in found], made=made, parts=parts)
 # a person of loose parts, one arm a mirrored copy: the rebuilt arm must face out, as the others do
 s = fresh()
 loose_person('Bob', mirrored=True)
-made = prepare(s)
+made = prepare(doc, s)
 copy = bpy.data.objects[made[0]['object']]
 tell(
     'mirrored',
@@ -194,7 +175,7 @@ for o in flat.values():
     o.location = (0, 0, 1)
     o.scale = (1e-9, 1e-9, 1e-9)
 try:
-    made = prepare(s)
+    made = prepare(doc, s)
     tell('folded', made=made, error=None)
 except Exception as exc:
     tell('folded', made=None, error=f'{type(exc).__name__}: {exc}')
@@ -203,7 +184,7 @@ except Exception as exc:
 s = fresh(2)
 loose_person('Dan')
 try:
-    made = prepare(s)
+    made = prepare(doc, s)
     tell('two_frames', made=made, error=None)
 except Exception as exc:
     tell('two_frames', made=None, error=f'{type(exc).__name__}: {exc}')
@@ -215,7 +196,7 @@ s.collection.objects.link(root)
 loose_person('人物_B', root)
 before = sorted(o.name for o in bpy.data.objects)
 meshes = len(bpy.data.meshes)
-result = prepare(s, stop_after=s.frame_end - s.frame_start + 3)  # past measuring, while the copy is checked
+result = prepare(doc, s, stop_after=s.frame_end - s.frame_start + 3)  # past measuring, while the copy is checked
 tell(
     'stopped',
     result=result,

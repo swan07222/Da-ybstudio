@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'">
+<title>Ybtianke Studio</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+    <div class="brand"><img src="icon.ico" width="36" height="36" alt="">Ybtianke Studio</div>
+    <label class="profile" data-icon="person"><span data-t="yourName"></span><input id="me" maxlength="40" autocomplete="off" spellcheck="false"></label>
+    <label id="room-part" hidden><span data-t="workspace"></span><input id="room" maxlength="60" autocomplete="off" spellcheck="false"></label>
+    <span id="link" role="status"></span>
+    <button id="language" data-icon="globe" type="button" class="quiet" data-t="otherLanguage"></button>
+</header>
+<div id="busy" role="status" hidden><span class="spin"></span><span id="busy-text"></span><progress id="progress" max="100" hidden></progress><button id="stop" type="button" data-t="stop"></button></div>
+<div id="notices" aria-live="polite"></div>
+<div id="body">
+    <nav>
+        <section id="library">
+            <h2 data-t="library"></h2>
+            <button type="button" data-icon="folder" data-action="addFolder" class="long" data-t="addFolder"></button>
+            <button type="button" data-icon="archive" data-action="finished" data-t="finished"></button>
+            <button type="button" data-icon="disk" data-action="space" class="long" data-t="space"></button>
+        </section>
+        <section id="workspace-actions">
+            <h2 data-t="workspace"></h2>
+            <div id="no-room">
+                <button id="create" type="button"></button>
+                <button id="join" data-icon="join" type="button" data-t="join"></button>
+            </div>
+            <button id="leave" type="button" hidden></button>
+        </section>
+        <section>
+            <h2 data-t="recent"></h2>
+            <ul id="recent"></ul>
+            <p id="no-recent" class="dim" data-t="noRecent"></p>
+        </section>
+        <section id="support" hidden>
+            <button type="button" data-icon="play" data-action="practice" data-t="practice"></button>
+            <button type="button" data-icon="book" data-action="guide" data-t="guide"></button>
+        </section>
+    </nav>
+    <main>
+        <div class="title-line" id="title-line">
+            <h1 id="title"></h1>
+            <span id="blender-open" class="dim" data-t="blenderOpen" hidden></span>
+            <button id="add" type="button" class="main long" data-t="addTasks" data-icon="plus" hidden></button>
+            <button id="open" type="button" class="main long" data-t="openFile" data-icon="folder"></button>
+        </div>
+        <section id="onedrive" class="card" hidden>
+            <h2 data-t="oneDrive"></h2>
+            <p data-t="oneDriveHelp"></p>
+            <button id="move" type="button" class="long" data-t="moveFolder"></button>
+            <button id="onedrive-later" type="button" class="quiet" data-t="later"></button>
+        </section>
+        <section id="blender" class="card" hidden>
+            <h2 data-t="needBlender"></h2>
+            <p data-t="blenderHelp"></p>
+            <button id="choose" data-icon="folder" type="button" class="main" data-t="choose"></button>
+        </section>
+        <div id="welcome" hidden>
+            <section class="stage">
+                <h2 data-t="nothing"></h2>
+                <p data-t="nothingHelp"></p>
+                <button id="start" type="button" class="main long" data-action="openFile" data-icon="folder">
+                    <span data-t="openFile"></span><kbd>Ctrl+O</kbd>
+                </button>
+            </section>
+            <h2 data-t="learn"></h2>
+            <div class="learn">
+                <button type="button" data-action="practice" data-icon="play">
+                    <span><strong data-t="practice"></strong><span data-t="practiceHelp"></span></span>
+                </button>
+                <button type="button" data-action="guide" data-icon="book">
+                    <span><strong data-t="guide"></strong><span data-t="guideHelp"></span></span>
+                </button>
+            </div>
+        </div>
+        <div id="tools" hidden>
+            <label class="search" data-icon="search"><input id="find" type="search" aria-keyshortcuts="Control+f" autocomplete="off" spellcheck="false"></label>
+            <label><span data-t="sort"></span><select id="sort"></select></label>
+        </div>
+        <div id="list"></div>
+    </main>
+    <aside id="side" hidden>
+        <section class="card" id="invite">
+            <h2 data-icon="join" data-t="invite"></h2>
+            <dl><dt data-t="code"></dt><dd id="code"></dd><dt data-t="address"></dt><dd id="address"></dd></dl>
+            <p class="dim" id="invite-help"></p>
+        </section>
+        <section>
+            <h2 data-icon="team" data-t="members"></h2>
+            <ul id="members"></ul>
+            <p id="no-members" class="dim" data-t="noMembers"></p>
+        </section>
+        <button id="export-all" type="button" class="main long" data-t="exportAll"></button>
+    </aside>
+</div>
+<div id="menu" role="menu" popover></div>
+
+<dialog id="create-box" aria-labelledby="create-title"><form>
+    <h2 id="create-title" data-t="createTitle"></h2>
+    <label><span data-t="yourName"></span><input name="me" maxlength="40" autocomplete="off" spellcheck="false"></label>
+    <label><span data-t="roomName"></span><input name="name" maxlength="60" required autocomplete="off"></label>
+    <p class="dim" data-t="createHelp"></p>
+    <p class="problem" role="alert" hidden></p>
+    <menu><button type="button" class="cancel" data-t="cancel"></button><button class="main" data-t="create"></button></menu>
+</form></dialog>
+<dialog id="join-box" aria-labelledby="join-title"><form>
+    <h2 id="join-title" data-t="joinTitle"></h2>
+    <label><span data-t="yourName"></span><input name="me" maxlength="40" autocomplete="off" spellcheck="false"></label>
+    <div class="line"><span data-t="found"></span><button type="button" id="search" class="quiet" data-t="search"></button></div>
+    <div id="found" role="radiogroup" aria-live="polite"></div>
+    <label><span data-t="orAddress"></span><input name="address" maxlength="110" placeholder="192.168.1.5" autocomplete="off" spellcheck="false"></label>
+    <label><span data-t="code"></span><input name="code" maxlength="12" required autocomplete="off" spellcheck="false"></label>
+    <p class="problem" role="alert" hidden></p>
+    <menu><button type="button" class="cancel" data-t="cancel"></button><button class="main" data-t="join"></button></menu>
+</form></dialog>
+<dialog id="notes-box" aria-labelledby="notes-title"><form>
+    <h2 id="notes-title"></h2>
+    <label><span data-t="notesAsk"></span><textarea name="notes" rows="5" maxlength="5000" required></textarea></label>
+    <p class="problem" role="alert" hidden></p>
+    <menu><button type="button" class="cancel" data-t="cancel"></button><button class="main" data-t="giveBack"></button></menu>
+</form></dialog>
+<dialog id="task-box" aria-labelledby="task-title"><form>
+    <h2 id="task-title" data-t="editTitle"></h2>
+    <label><span data-t="taskTitle"></span><input name="title" maxlength="100" required autocomplete="off" spellcheck="false"></label>
+    <label><span data-t="taskFor"></span><select name="for"></select></label>
+    <label><span data-t="taskDue"></span><input name="due" type="date"></label>
+    <label class="pick"><input name="urgent" type="checkbox"><span data-t="taskFirst"></span></label>
+    <p class="problem" role="alert" hidden></p>
+    <menu><button type="button" class="cancel" data-t="cancel"></button><button class="main" data-t="save"></button></menu>
+</form></dialog>
+<dialog id="kind-box" aria-labelledby="kind-title"><form>
+    <h2 id="kind-title"></h2>
+    <div id="kinds" role="radiogroup" aria-labelledby="kind-title"></div>
+    <p class="dim" id="maya-help" data-t="mayaHelp"></p>
+    <menu><button type="button" class="cancel" data-t="cancel"></button><button class="main" data-t="next"></button></menu>
+</form></dialog>
+<dialog id="space-box" class="wide" aria-labelledby="space-title"><form>
+    <h2 id="space-title" data-t="space"></h2>
+    <p class="problem" role="alert" hidden></p>
+    <div id="space-list" aria-live="polite"></div>
+    <menu><button type="button" class="cancel" data-t="close"></button></menu>
+</form></dialog>
+<script src="icons.js"></script>
+<script src="words.js"></script>
+<script src="ui/page.js"></script>
+<script src="ui/actions.js"></script>
+<script src="ui/dialogs.js"></script>
+<script src="ui/files.js"></script>
+<script src="ui/space.js"></script>
+<script src="ui/workspace.js"></script>
+<script src="ui/list.js"></script>
+<script src="ui/draw.js"></script>
+<script src="ui/start.js"></script>
+</body>
+</html>

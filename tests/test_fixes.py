@@ -3,22 +3,14 @@ frames named in the preview may move, and a preview thrown away must leave nothi
 
 import json
 from pathlib import Path
-from built_tool import TOOL as BUILT_TOOL
-import subprocess
 import tempfile
 from types import SimpleNamespace
 import unittest
 
+from blender_runs import BUNDLE, PRACTICE, cases
 from model3d_studio import cards
-import model3d_studio
-from model3d_studio.bundle import Bundle
 from model3d_studio.quick import quick_check
 
-HERE = Path(__file__).resolve().parent
-BUNDLE = Bundle(BUILT_TOOL)
-ADDON = (
-    Path(model3d_studio.__file__).resolve().parents[1]
-)  # Blender runs the add-on these tests import: built, or the source (run.py --source)
 # fault -> the finding it must give
 WANT = {
     'floating': 'contact',
@@ -33,30 +25,6 @@ WANT = {
 }
 
 
-def blender(*args):
-    done = subprocess.run(
-        [
-            BUNDLE.blender,
-            '-b',
-            '--factory-startup',
-            '--disable-autoexec',
-            '--python-exit-code',
-            '3',
-            '--python-expr',
-            f'import sys; sys.path.insert(0, {str(ADDON)!r})',
-            '--python',
-            HERE / 'fixes_in_blender.py',
-            '--',
-            *args,
-        ],
-        capture_output=True,
-        timeout=600,
-    )
-    said = (done.stdout + done.stderr).decode('utf-8', 'replace')
-    assert done.returncode == 0, said[-3000:]
-    return [json.loads(x[5:]) for x in said.splitlines() if x.startswith('CASE ')]
-
-
 def look(blend):
     return cards.cards(
         quick_check(BUNDLE, SimpleNamespace(package='ptest0001_t001-1', blend=blend), None, [1920, 1080])
@@ -69,7 +37,7 @@ class Fixes(unittest.TestCase):
         cls.folder = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls.folder.cleanup)
         folder = Path(cls.folder.name)
-        blender(BUNDLE.app / 'sample/start.blend', folder)
+        cases('fixes_in_blender.py', PRACTICE, folder)
         cls.before = {name: look(folder / f'{name}.blend') for name in WANT}
         found = {name: next((c for c in cls.before[name] if c.id == WANT[name]), None) for name in WANT}
         cls.found = found
@@ -79,7 +47,7 @@ class Fixes(unittest.TestCase):
             ),
             'utf-8',
         )
-        cls.case = {c['case']: c for c in blender(BUNDLE.app / 'sample/start.blend', folder, folder / 'cards.json')}
+        cls.case = cases('fixes_in_blender.py', PRACTICE, folder, folder / 'cards.json')
         cls.after = {name: look(folder / f'{name}-fixed.blend') for name in cls.case}
 
     def test_the_checker_names_each_fault(self):

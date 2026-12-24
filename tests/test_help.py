@@ -9,15 +9,14 @@ import unittest
 from unittest import mock
 import zipfile
 
+from folders import fresh
 from model3d_studio import helpfile
 from model3d_studio.bundle import Bundle
 
 
 class Scrubbing(unittest.TestCase):
     def setUp(self):
-        holder = tempfile.TemporaryDirectory(prefix='工具 ')
-        self.addCleanup(holder.cleanup)
-        self.root = Path(holder.name)
+        self.root = fresh(self)
         self.bundle = Bundle(self.root)
         (self.root / 'app/settings').mkdir(parents=True)
         (self.root / 'app/version.json').write_text(json.dumps({'tool': '0.4.0', 'blender': '5.3.0'}))
@@ -52,6 +51,19 @@ class Scrubbing(unittest.TestCase):
     def test_common_names_are_not_replaced_everywhere(self):
         scrub = self.scrub(user='Administrator', computer='PC')
         self.assertEqual(scrub('Administrator mode on PC'), 'Administrator mode on PC')
+
+    def test_the_window_s_own_log_goes_in(self):
+        self.bundle.temp.mkdir(parents=True, exist_ok=True)
+        (self.bundle.temp / 'window.log').write_text(f'opened {self.bundle.root}', 'utf-8')
+        with zipfile.ZipFile(helpfile.make(self.bundle)) as z:
+            text = z.read('logs/window.log').decode()
+        self.assertEqual(text, 'opened <tool folder>')
+
+    def test_a_folder_that_cannot_be_written_still_gives_a_help_file(self):
+        (self.bundle.root / 'help').write_text('a file in its place')
+        made = helpfile.make(self.bundle)
+        self.addCleanup(made.unlink, True)
+        self.assertTrue(zipfile.is_zipfile(made))
 
 
 class LatestChecks(unittest.TestCase):

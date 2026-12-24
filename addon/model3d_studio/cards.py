@@ -12,6 +12,7 @@ from pathlib import Path
 DATA = json.loads((Path(__file__).parent / 'cards.json').read_text('utf-8'))
 GROUPS = ('you', 'tool', 'eyes', 'video')  # the order on screen
 SECTIONS = ('fix', 'look', 'other')  # see section()
+LISTED = 10  # the checker's lists stop here
 PARTS_OF_SCORE = ('D1', 'D2', 'D3', 'D4')
 
 
@@ -32,6 +33,10 @@ class Card:
     frames: list = field(default_factory=list)
     frame: int | None = None  # where Show me goes
     score_part: str | None = None
+    spots: dict = field(
+        default_factory=dict
+    )  # {(part, object): how bad, or None}: every place the report lists, see _spots
+    complete: bool = True  # False when the report may leave places out of spots
 
 
 def frames_text(frames):
@@ -129,6 +134,31 @@ def _spot(kind, person, geometry, manifest):
     return {}, [], None, None
 
 
+def _spots(kind, person, geometry):
+    """(every place the report lists for a finding, all of them listed): the card itself is about the worst one only"""
+    motion, camera = person.get('motion') or {}, geometry.get('camera') or {}
+    if kind in ('snap', 'turn'):
+        rows = motion[kind + 's']
+        return {(r.get('part'), None): None for r in rows}, motion.get(kind + '_count', len(rows)) <= len(rows)
+    if kind == 'teleport':
+        rows = person['teleport']['offenders']
+        return {(r['part'], None): None for r in rows}, len(rows) < LISTED
+    if kind == 'joint':
+        joints = person['joints'].get('joints')
+        return {(k, None): v['max_excess_m'] for k, v in (joints or {}).items()}, joints is not None
+    if kind == 'object':
+        rows = geometry['static_objects']['floating']
+        return {(None, r['object']): None for r in rows}, len(rows) < LISTED
+    if kind in ('camera_jump', 'camera_zoom'):
+        name = kind.removeprefix('camera_')
+        rows = camera[name + 's']
+        return {(None, r['camera']): None for r in rows}, camera.get(name + '_count', len(rows)) <= len(rows)
+    if kind == 'visibility':
+        rows = person['visibility']['mid_clip_switches']
+        return {(r['part'], None): None for r in rows}, len(rows) < LISTED
+    return {}, kind not in ('slide', 'penetration', 'scale')  # these name the worst place only
+
+
 def _part_names(parts):
     """[zh, en] of the checker's part names; unknown ones stay as they are"""
     known = [DATA['parts'].get(p, [p, p]) for p in parts]
@@ -158,6 +188,10 @@ def card(finding, raw, names=None):
             ]
     except (KeyError, IndexError, TypeError, ValueError):
         pass  # another report layout: the checker's own message is shown instead
+    try:
+        spots, complete = _spots(words.get('show'), people.get(who) or {}, geometry)
+    except (KeyError, TypeError, AttributeError):
+        spots, complete = {}, True
     score_part = next(
         (
             d
@@ -184,6 +218,8 @@ def card(finding, raw, names=None):
         frames=sorted(frames),
         frame=frames[0] if frames else None,
         score_part=score_part,
+        spots=spots,
+        complete=complete,
     )
 
 
@@ -222,17 +258,49 @@ def identity(card):
     return card.id, card.who, card.part, card.object
 
 
+def _place(card):
+    return card.part, card.object
+
+
+def same_problem(card, others):
+    """The card in others that is about the same problem, or None: the same place, or one that lists this place while another is worse"""
+    exact = next((c for c in others if identity(c) == identity(card)), None)
+    return exact or next(
+        (
+            c
+            for c in others
+            if (c.id, c.who) == (card.id, card.who) and _place(card) in c.spots and c.spots[_place(card)] is None
+        ),
+        None,
+    )
+
+
+def _was_there(old, new):
+    """The earlier report already had the place new is about, behind a worse one that is fixed now"""
+    if _place(new) in old.spots:
+        before, now = old.spots[_place(new)], new.spots.get(_place(new))
+        return before is None or now is None or now <= before * 1.01 + 0.0005
+    return not old.complete  # the report did not say; a repair is not blamed for it
+
+
 def new_findings(before, after):
-    """A warning becoming a failure counts as new, even when the count stays flat."""
+    """The cards of after that were not there before. A warning becoming a failure counts as new, even when the count stays flat; an older
+    place that only came to the front because a worse one was fixed does not. A new place behind the worst one does"""
     from collections import Counter
 
     counts = Counter((identity(c), c.level) for c in before)
     added = []
     for c in after:
         key = identity(c), c.level
+        alike = [b for b in before if (b.id, b.who, b.level) == (c.id, c.who, c.level)]
         if counts[key]:
             counts[key] -= 1
-        else:
+            behind = {place for place, amount in c.spots.items() if amount is None}
+            for b in alike:
+                behind -= {*b.spots, _place(b)} if b.complete else behind
+            if behind:
+                added.append(c)
+        elif not any(identity(b) != identity(c) and _was_there(b, c) for b in alike):
             added.append(c)
     return added
 

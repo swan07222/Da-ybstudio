@@ -5,6 +5,7 @@ import traceback
 
 import bpy
 
+from blender_side import paint, window
 from model3d_studio import look, model, sample, texts, ui
 
 out, only = os.environ['SCREENS_OUT'], os.environ['SCREENS_ONLY']
@@ -13,7 +14,7 @@ look.EXTRA = float(os.environ['SCREENS_SCALE'])
 
 def shot(name):
     if name and only in name:
-        with bpy.context.temp_override(window=bpy.context.window_manager.windows[0]):
+        with window():
             bpy.ops.screen.screenshot(filepath=os.path.join(out, name + '.png'))
 
 
@@ -73,17 +74,20 @@ def screens():
         yield f'{lang}-3-room'
         wm.m3ds_tab = 'camera'
         yield f'{lang}-3-camera'
-        from model3d_studio import ui_work
+        from model3d_studio.ui import ui_work
 
         for page in ui_work.PAGES:
             wm.m3ds_tab = {
                 'lines': 'camera',
                 'move_camera': 'camera',
-                'camera_move': 'camera',
+                'cameras': 'camera',
                 'make_room': 'room',
-                'more_things': 'room',
+                'models': 'room',
+                'more': 'room',
             }.get(page, 'people')
             m.page = page
+            if page in ('feet', 'pin', 'walk', 'hold', 'smooth'):
+                wm.m3ds_from, wm.m3ds_to = 24, 36
             if page == 'clip':  # a cabinet the person stands in, so that the page has something to show
                 from model3d_studio import work
 
@@ -98,6 +102,9 @@ def screens():
                 bpy.context.view_layer.update()
                 m.thing = 'cabinet'
                 work.clip_measure()
+                # The measurement runs on Blender's timer. Keep its cabinet alive until it finishes.
+                while flow.working():
+                    yield ''
             ui.redraw()
             yield f'{lang}-5-{page}'
             if page == 'clip':
@@ -136,6 +143,7 @@ steps, waiting = None, None
 def go():
     global steps, waiting
     try:
+        paint()
         if look.building():
             return 0.3
         if steps is None:

@@ -15,7 +15,7 @@ from mathutils import Matrix, Vector
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / 'library'
 sys.path.insert(0, str(HERE.parent / 'addon'))
-from model3d_studio import models  # noqa: E402  (the same picture maker as for added models)
+from model3d_studio.scene import models  # noqa: E402  (the same picture maker as for added models)
 
 sys.path.insert(0, str(HERE))
 import catalog_more  # noqa: E402  (most of the models, as lists of solids)
@@ -290,20 +290,8 @@ def staircase():
         for i in range(0, steps, 3):
             y = -steps * run / 2 + i * run + run / 2
             m.cyl(x, y, (i + 1) * rise, (i + 1) * rise + 0.9, 0.015, seg=10)
-        a, b = (
-            Vector((x, -steps * run / 2 + run / 2, rise + 0.9)),
-            Vector((x, steps * run / 2 - run / 2, steps * rise + 0.9)),
-        )
-        mid, way = (a + b) / 2, b - a
-        bmesh.ops.create_cone(
-            m.bm,
-            cap_ends=True,
-            segments=10,
-            radius1=0.02,
-            radius2=0.02,
-            depth=way.length,
-            matrix=Matrix.LocRotScale(mid, way.to_track_quat('Z', 'Y'), None),
-        )
+        low, high = -steps * run / 2 + run / 2, steps * run / 2 - run / 2
+        m.rod((x, low, rise + 0.9), (x, high, steps * rise + 0.9), 0.02)
     return m, ('带扶手的楼梯', 'Staircase'), 'room'
 
 
@@ -412,16 +400,7 @@ def bicycle():
         ((0, 0.45, 0.85), (0, 0.52, 0.35)),
         ((0, -0.52, 0.35), (0, -0.1, 0.85)),
     ):
-        a, b = Vector(a), Vector(b)
-        bmesh.ops.create_cone(
-            m.bm,
-            cap_ends=True,
-            segments=8,
-            radius1=0.018,
-            radius2=0.018,
-            depth=(b - a).length,
-            matrix=Matrix.LocRotScale((a + b) / 2, (b - a).to_track_quat('Z', 'Y'), None),
-        )
+        m.rod(a, b, 0.018, seg=8)
     m.box(-0.1, 0.1, -0.2, 0.0, 0.88, 0.92)
     m.box(-0.3, 0.3, 0.42, 0.48, 0.95, 0.98)
     return m, ('自行车', 'Bicycle'), 'outside'

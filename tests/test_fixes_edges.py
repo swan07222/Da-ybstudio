@@ -2,38 +2,15 @@
 frames, and with the playhead outside the shot. A fix either works or says why it cannot; nothing outside the frames it names moves, the
 numbers stay numbers, and a fix thrown away leaves the shot as it was."""
 
-import json
-import subprocess
 import unittest
 
-from test_fixes import ADDON, BUNDLE, HERE
+from blender_runs import PRACTICE, cases
 
 FIXES = ('hold', 'pin', 'smooth_range', 'jitter', 'feet', 'walk')
 
 
 def edges(group):
-    done = subprocess.run(
-        [
-            BUNDLE.blender,
-            '-b',
-            '--factory-startup',
-            '--disable-autoexec',
-            '--python-exit-code',
-            '3',
-            '--python-expr',
-            f'import sys; sys.path.insert(0, {str(ADDON)!r})',
-            '--python',
-            HERE / 'edges_in_blender.py',
-            '--',
-            BUNDLE.app / 'sample/start.blend',
-            group,
-        ],
-        capture_output=True,
-        timeout=900,
-    )
-    said = done.stdout.decode('utf-8', 'replace') + done.stderr.decode('utf-8', 'replace')
-    assert done.returncode == 0, said[-3000:]
-    return {c['case']: c for c in (json.loads(x[5:]) for x in said.splitlines() if x.startswith('CASE '))}
+    return cases('edges_in_blender.py', PRACTICE, group)
 
 
 class Batch(unittest.TestCase):
@@ -81,7 +58,7 @@ class Edges(unittest.TestCase):
                 with self.subTest(f'{length} frames: {name}'):
                     c = self.made(f'short{length}_{name}')
                     if c['result'] == 'stuck':
-                        self.assertIn(c['why'], ('range_short', 'walk_short', 'nothing_off'))
+                        self.assertIn(c['why'], ('range_short', 'walk_short', 'nothing_off', 'no_room'))
         # a range of two frames has nothing between them to smooth; a walk needs room for steps
         self.assertEqual(self.case['short2_smooth_range']['why'], 'range_short')
         self.assertEqual(self.case['short3_walk']['why'], 'walk_short')

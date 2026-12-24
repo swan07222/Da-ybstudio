@@ -104,12 +104,6 @@ def read_request(folder):
     }
 
 
-def read_open(folder):
-    """The shot the app asked to open (and the request taken away), or ''"""
-    asked = read_request(folder)
-    return asked['package'] if asked else ''
-
-
 class Now:
     """The state that is shared, kept here; write() happens only when it changed or a beat is due"""
 

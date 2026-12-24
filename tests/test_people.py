@@ -1,20 +1,10 @@
 """People of older files on the standard rig, in real Blender. Uses the website's old base model when that project lies beside this one"""
 
-import json
-from pathlib import Path
-from built_tool import TOOL as BUILT_TOOL
-import subprocess
 import unittest
 
-from model3d_studio import people_limits
-import model3d_studio
-from model3d_studio.bundle import Bundle
+from blender_runs import BUNDLE, HERE, cases
+from model3d_studio.scene import people_limits
 
-HERE = Path(__file__).resolve().parent
-BUNDLE = Bundle(BUILT_TOOL)
-ADDON = (
-    Path(model3d_studio.__file__).resolve().parents[1]
-)  # Blender runs the add-on these tests import: built, or the source (run.py --source)
 OLD = next(
     (
         p / 'website/frontend/public/models/character-base.blend'
@@ -29,29 +19,7 @@ OLD = next(
 class People(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        done = subprocess.run(
-            [
-                BUNDLE.blender,
-                '-b',
-                '--factory-startup',
-                '--disable-autoexec',
-                '--python-exit-code',
-                '3',
-                '--python-expr',
-                f'import sys; sys.path.insert(0, {str(ADDON)!r})',
-                '--python',
-                HERE / 'people_in_blender.py',
-                '--',
-                OLD,
-                HERE / 'sample/start.blend',
-                BUNDLE.skills,
-            ],
-            capture_output=True,
-            timeout=300,
-        )
-        said = (done.stdout + done.stderr).decode('utf-8', 'replace')
-        assert done.returncode == 0, said[-3000:]
-        cls.case = {c['case']: c for c in (json.loads(x[5:]) for x in said.splitlines() if x.startswith('CASE '))}
+        cls.case = cases('people_in_blender.py', OLD, HERE / 'sample/start.blend', BUNDLE.skills)
 
     def test_old_people_are_rebuilt_close_to_the_original(self):
         c = self.case['old']

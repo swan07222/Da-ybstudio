@@ -54,11 +54,10 @@ def files(bundle, _, full=False):
     for rel, want in version['sha256'].items():
         path = bundle.app / rel
         try:
-            info = path.stat()
+            key = fsutil.stamp(path)
         except OSError:
             bad.append(rel)
             continue
-        key = [info.st_size, info.st_mtime_ns]
         seen = known.get(rel)
         if isinstance(seen, list) and len(seen) == 3 and seen[:2] == key and seen[2] == want:
             fresh[rel] = seen
@@ -82,18 +81,34 @@ def files(bundle, _, full=False):
 
 
 def path(bundle, _):
-    if len(str(bundle.root)) > LONGEST_ROOT:
+    longest = max((bundle.root, bundle.scratch.parent), key=lambda p: len(str(p)))
+    if len(str(longest)) > LONGEST_ROOT:
         return (
             '工具文件夹的路径太长。',
             'The path of the tool folder is too long.',
             ('请把它移到较短的位置，例如 D:\\Ybtianke。', 'Move it somewhere shorter, for example D:\\Ybtianke.'),
-            str(len(str(bundle.root))),
+            f'{len(str(longest))}: {longest}',
+        )
+    return None
+
+
+def onedrive(bundle, _):
+    """Advice, never a failure (ADVICE): Studio works there, but OneDrive holds files while it copies them"""
+    if any(part.casefold().startswith('onedrive') for part in bundle.root.parts):
+        return (
+            'Studio 的文件夹在 OneDrive 里。',
+            'The Studio folder is inside OneDrive.',
+            (
+                '镜头文件很大，会占满 OneDrive，同步时文件也可能暂时打不开。建议把它移到 OneDrive 以外的位置。',
+                'Shots are large: they fill OneDrive, and files may be locked while it copies them. Better move the folder outside OneDrive.',
+            ),
+            str(bundle.root),
         )
     return None
 
 
 def write(bundle, _):
-    for folder in (bundle.jobs, bundle.finished, bundle.temp, bundle.settings):
+    for folder in dict.fromkeys((bundle.jobs, bundle.finished, bundle.temp, bundle.settings, bundle.scratch)):
         test = folder / f'.{uuid.uuid4().hex}'
         try:
             folder.mkdir(parents=True, exist_ok=True)
@@ -113,7 +128,7 @@ def write(bundle, _):
 
 
 def space(bundle, _):
-    free = shutil.disk_usage(bundle.root).free
+    free = min(shutil.disk_usage(p if p.exists() else bundle.root).free for p in (bundle.root, bundle.scratch))
     if free < NEED_FREE:
         return (
             f'磁盘只剩 {free / 1024**3:.1f} GB。',
@@ -229,24 +244,27 @@ CHECKS = {
     'ffmpeg': ffmpeg,
     'blender': blender,
     'render': render,
+    'onedrive': onedrive,
 }
+ADVICE = {'onedrive'}
 
 
 def run(bundle, only=None, full=False):
-    """[{id, ok, zh, en, do_zh, do_en, details}], one per test. full: hash every tool file again, also those hashed at an earlier start"""
+    """[{id, ok, zh, en, do_zh, do_en, details, warn?}], one per test. warn: ok, with advice to show. full: hash every tool file again, also those hashed at an earlier start"""
     out = []
     for name, test in CHECKS.items():
         if only and name not in only:
             continue
         try:
-            bad = files(bundle, bundle.temp, full) if test is files else test(bundle, bundle.temp)
+            bad = files(bundle, bundle.scratch, full) if test is files else test(bundle, bundle.scratch)
         except Exception as exc:  # a damaged folder may break a test itself: that is a failure too, never a pass
-            bad = ('工具文件夹不完整。', 'The tool folder is not complete.', COPY_AGAIN, f'{type(exc).__name__}: {exc}')
+            bad = ('工具文件夹不完整。', 'The tool folder is not complete.', COPY_AGAIN, fsutil.described(exc))
         if bad:
             out.append(
                 {
                     'id': name,
-                    'ok': False,
+                    'ok': name in ADVICE,
+                    **({'warn': True} if name in ADVICE else {}),
                     'zh': bad[0],
                     'en': bad[1],
                     'do_zh': bad[2][0],

@@ -5,12 +5,9 @@ The add-on, the Blender template and the sample are the SOURCE's (use.py use_sou
 the built folder as it is. The built folder is still needed for Blender itself."""
 
 import argparse
-import os
 from pathlib import Path
-import subprocess
 import sys
-import tempfile
-from use import prepare
+from use import run
 
 here = Path(__file__).resolve().parent
 SIZES = (
@@ -27,42 +24,18 @@ def label(size, scale):
 def render(out, size, scale, only='', built=False):
     """One Blender run: the pictures of every screen (or those whose name has `only` in it) into out. -> (ok, what Blender said)"""
     out.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix='m3ds-') as tmp:
-        tool = Path(tmp) / 'Studio'
-        prepare(tool, argparse.Namespace(lang='en', shot='practice', stop='', built=built))
-        env = {
-            **os.environ,
-            'TEMP': tmp,
-            'TMP': tmp,
-            'BLENDER_SYSTEM_SCRIPTS': str(tool / 'app/scripts'),
-            'BLENDER_USER_RESOURCES': str(tool / 'app/settings/blender'),
+    said = run(
+        'screens_in_blender.py',
+        argparse.Namespace(lang='en', shot='practice', stop='', built=built),
+        size,
+        {
             'MODEL3D_SAMPLE': str(here / 'sample'),
             'SCREENS_OUT': str(out),
             'SCREENS_SCALE': str(scale),
             'SCREENS_ONLY': only,
-        }
-        done = subprocess.run(
-            [
-                tool / 'app/blender/blender.exe',
-                '--app-template',
-                'Model3D',
-                '--offline-mode',
-                '--disable-autoexec',
-                '--window-geometry',
-                '0',
-                '0',
-                *size.split('x'),
-                '--python',
-                here / 'screens_in_blender.py',
-            ],
-            env=env,
-            capture_output=True,
-            text=True,
-            encoding='utf-8',
-            errors='replace',
-            timeout=300,
-        )
-    said = (done.stdout + done.stderr).strip()
+        },
+        timeout=300,
+    ).strip()
     return 'SCREENS done' in said and 'Traceback' not in said and 'Error' not in said, said
 
 

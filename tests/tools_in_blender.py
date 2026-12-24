@@ -2,34 +2,22 @@
 
 import os
 from pathlib import Path
+import shutil
 import time
-import traceback
 
 import bpy
 from bpy_extras.view3d_utils import location_3d_to_region_2d
 from mathutils import Vector
 
-from model3d_studio import flow, look, model, picture, pose_tools as P, scene_tools as S, texts, ui, versions, work
+from blender_side import expect, picture as picture_of, play, ready, say, window
+from model3d_studio import flow, look, model, picture, texts, ui, versions, work
+from model3d_studio.scene import pose_tools as P, scene_tools as S
 
 out, short = Path(os.environ['USE_OUT']), os.environ.get('USE_STOP') == 'short'
-began = time.monotonic()
-
-
-def say(*what):
-    print('USE', f'{time.monotonic() - began:.1f}', *what, flush=True)
-
-
-def expect(name, ok, *more):
-    say('ok  ' if ok else 'FAIL', name, *more)
-
-
-def picture_of(name):
-    with bpy.context.temp_override(window=bpy.context.window_manager.windows[0]):
-        bpy.ops.screen.screenshot(filepath=str(out / f'{name}.png'))
 
 
 def press(what, arg=''):
-    with bpy.context.temp_override(window=bpy.context.window_manager.windows[0]):
+    with window():
         bpy.ops.m3ds.work(what=what, arg=str(arg))
 
 
@@ -41,11 +29,6 @@ def undo():
     area = look.areas()['view']
     with bpy.context.temp_override(window=bpy.context.window_manager.windows[0], area=area, region=area.regions[-1]):
         bpy.ops.ed.undo()
-
-
-def ready():
-    while model.now.progress is not None or look.building():
-        yield 0.1
 
 
 def view():
@@ -247,7 +230,6 @@ def posing(wm, s, m):
         ('shin.R', 'move'),
         ('master', 'turn'),
     ):
-        wm.m3ds_how = how
         s.frame_set(20)
         yield 0.25
         before = P.values(rig())
@@ -259,7 +241,6 @@ def posing(wm, s, m):
         expect(f'drag {bone} {how}', not steady(before), said())
         undo()
         yield 0.2
-    wm.m3ds_how = 'move'
     s.frame_set(20)
     # a click on a thing of the room, from People, opens Room on it (as every wall and chair of a starter file can be moved)
     yield from click(on_screen(Vector((1.35, 0.9, 0.74))))
@@ -447,8 +428,9 @@ def room(wm, s, m):
     yield 0.3
     picture_of('08-make-room')
     press('make_room')
+    yield from ready()
     yield 0.4
-    expect('room made', said() == 'room_made')
+    expect('room made', said() == 'room_made', said(), m.trouble)
     picture_of('08-made')
     for _ in range(7):
         undo()
@@ -459,7 +441,7 @@ def room(wm, s, m):
         [o.name for o in bpy.context.scene.objects if o.get(S.KIND)],
     )
     # ready-made models: one from the library, and one added from a model file
-    from model3d_studio import models
+    from model3d_studio.scene import models
 
     press('page', 'models')
     yield 0.4
@@ -531,12 +513,28 @@ def room(wm, s, m):
         'my model is put on the floor',
         o is not None and o.get(models.MODEL) == made and abs(S.bottom(o)) < 0.01 and not S.outside(flow.bundle),
     )
-    models.remove_own(flow.bundle, made)
+    token = models.remove_own(flow.bundle, made)
     expect('my model is taken out of the list', models.by_id(flow.bundle, made) is None and o.name in bpy.data.objects)
+    expect(
+        'and put back', models.undo_remove(flow.bundle, token) == made and models.by_id(flow.bundle, made) is not None
+    )
+    token = models.remove_own(flow.bundle, made)
     own_folder = flow.bundle.root / 'models'
+    shutil.rmtree(own_folder / models.TRASH / token)  # only this test's: others there are a person's
+    listed = (own_folder / 'models.json').read_bytes()
+    try:
+        for bad in ('[]', '{"x": 5}', '{'):
+            (own_folder / 'models.json').write_text(bad, 'utf-8')
+            models.refresh(flow.bundle)
+            expect('a damaged list of models leaves the library', len(models.found(flow.bundle)) > 100, bad)
+    finally:
+        (own_folder / 'models.json').write_bytes(listed)
+        models.refresh(flow.bundle)
     if (own_folder / 'models.json').read_text('utf-8').strip() == '{}':  # leave no trace of the test
         (own_folder / 'models.json').unlink()
-        own_folder.rmdir()
+        for folder in (own_folder / models.TRASH, own_folder):
+            if not any(folder.iterdir()):
+                folder.rmdir()
     wm.m3ds_models = 'furniture'
     for _ in range(2):
         undo()
@@ -748,6 +746,7 @@ def fixing(wm, s, m):
     expect('on the floor in every frame', worst < 0.03, round(worst, 4))
     bpy.ops.m3ds.do(what='check')
     yield 0.6
+    yield from ready()  # the poses are looked at in the background: longer on a busy PC
     expect('asked to compare first', m.compare is not None, m.compare and m.compare['frames'])
     picture_of('14-compare')
     for how in ('beside', 'lines', 'over'):
@@ -799,19 +798,4 @@ def fixing(wm, s, m):
     yield from ready()
 
 
-_story = story()
-
-
-def go():
-    try:
-        wait = next(_story)
-        ui.redraw()
-        return wait
-    except StopIteration:
-        say('done')
-    except Exception:
-        traceback.print_exc()
-    bpy.ops.wm.quit_blender()
-
-
-bpy.app.timers.register(go, first_interval=1, persistent=True)
+play(story(), after=ui.redraw)

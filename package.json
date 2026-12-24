@@ -1,21 +1,22 @@
 {
   "name": "model3d-offline-studio",
   "version": "0.8.4",
-  "bundleRevision": 3,
+  "bundleRevision": 7,
   "private": true,
   "scripts": {
     "start": "electron .",
     "dist": "python build.py --installer && electron-builder --win --publish never",
     "offline-studio": "python build.py --zip",
     "test": "python tests/run.py",
-    "test:app": "node --test tests/app.test.js",
+    "test:ui": "electron tests/renderer.cjs && electron tests/main.cjs",
+    "test:app": "node --test \"tests/*.test.js\"",
     "test:full": "python tests/run.py --full",
     "test:screens": "python tests/screens.py spike-out/screens",
     "test:use": "python tests/use.py spike-out/use"
   },
   "description": "Ybtianke Studio: fix and check white-model shots offline",
   "author": "Ybtianke",
-  "main": "app/main.js",
+  "main": "app/main/index.js",
   "devDependencies": {
     "electron": "45.8.1",
     "electron-builder": "^26.18.0"
@@ -69,7 +70,7 @@
         }
       ],
       "artifactName": "Ybtianke-Studio-Setup-${version}.${ext}",
-      "icon": "app/icon.ico"
+      "icon": "app/window/icon.ico"
     },
     "nsis": {
       "oneClick": false,

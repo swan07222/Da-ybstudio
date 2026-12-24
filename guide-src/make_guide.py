@@ -1,13 +1,15 @@
-"""Make the guide: python guide-src/make_guide.py SCREENS --tools zh=DIR en=DIR --ux zh=DIR en=DIR
+"""Make the guide: python guide-src/make_guide.py [SCREENS --tools zh=DIR en=DIR --ux zh=DIR en=DIR]
 SCREENS: the folder tests/screens.py wrote; --tools: the folders of `tests/use.py OUT --tools --lang L`;
---ux: the folders of `tests/use.py OUT --stop work --lang L` (the practice shot).
+--ux: the folders of `tests/use.py OUT --stop work --lang L` (the practice shot). Without them only the text is made again, with
+the pictures that are there.
+Refresh the desktop examples separately with npm run test:ui -- --pictures.
 Writes guide/guide-zh.html, guide/guide-en.html and guide/pics/*.jpg. The pages use nothing from the internet. Pictures are of
-the practice shot only, never of a real one."""
+the practice shot only, never of a real one. Words in quotes are names on the screen: tests/test_guide.py looks them up."""
 
+import argparse
 import html
+import json
 from pathlib import Path
-
-from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / 'guide'
@@ -20,60 +22,80 @@ SECTIONS = [
         [
             (
                 None,
-                '把整个工具文件夹放在短路径，例如 D:\\Ybtianke，至少留 5 GB 空间。不需要联网，也不需要管理员权限。',
-                'Keep the whole tool folder in a short path such as D:\\Ybtianke, with 5 GB free. No internet and no admin rights are needed.',
+                '先安装 Blender 5.3，再安装 Ybtianke Studio。Studio 不需要互联网。Studio 会自己找到 Blender；装在别的位置时，点“选择 blender.exe”。',
+                'Install Blender 5.3 first, then Ybtianke Studio. Studio works offline and detects Blender automatically. For a custom installation, select “Choose blender.exe”.',
+            ),
+            (
+                ('window', 'studio'),
+                '从开始菜单打开 Ybtianke Studio。这个窗口管理你的文件和工作区；修改在 Blender 里进行，由 Studio 打开。第一次打开时 Studio 要做准备，请等它完成。',
+                'Open Ybtianke Studio from the Start menu. Manage files and tasks here. Studio opens Blender for editing. Setup may take a moment the first time.',
             ),
             (
                 None,
-                '把分发人员给你的镜头文件夹或批量 ZIP 放进 jobs 文件夹，然后双击 Start Ybtianke.bat。',
-                'Put the shot folders or batch ZIPs from your coordinator into the jobs folder, then double-click Start Ybtianke.bat.',
+                '你的镜头放在文档里的 Ybtianke Studio 文件夹，请至少留出 5 GB 空间。这个文件夹最好不要放在 OneDrive 里：同步会锁住文件。可以用“帮助 > 移动 Studio 文件夹…”换到别的磁盘；旧文件夹会留着，确认没问题后再自己删除。如果你也用 Ybtianke 桌面应用，请不要移动。',
+                'Your shots are kept in the Ybtianke Studio folder in Documents. Keep at least 5 GB free. That folder is better not in OneDrive, because syncing locks files. Use “Help > Move the Studio folder…” to put it on another disk; the old folder is left for you to delete once all is well. If you also use the Ybtianke desktop app, do not move it.',
             ),
             (
                 None,
-                '每次打开时工具会先检查自己（第一次大约 20 秒）。如果有问题，它会说该怎么做。',
-                'Each time it starts, the tool tests itself (about 20 seconds the first time). If something is wrong, it says what to do.',
+                '第一次使用？做“五分钟练习”：改好一个悬空的人，再检查。练习不会影响真正的镜头。',
+                'Try the “Five-minute practice” to correct a floating pose and check the sample shot. Your own shots stay untouched.',
             ),
             (
                 None,
-                '同一镜头有两个版本时，先查看新版本。选择“备份并换用新版本”后，原镜头保存在 jobs/.previous。选择镜头可恢复最近的备份。桌面应用关联的任务请在桌面应用中更新。',
-                'Inspect a conflicting shot before choosing Back up and use this revision. Select the shot to restore a recent backup from jobs/.previous. Update a linked assignment through the desktop app.',
-            ),
-            (
-                None,
-                '点击问题帧按钮跳到对应画面。感叹号表示未通过。在帮助的设置中可开启快捷键。多人的脚部修正可一起预览，保留前请比较修改前后的动作。',
-                'Click a QC frame to inspect it. An exclamation mark indicates a failure. Enable shortcuts in Help under Settings. For several people, compare the floor correction preview with the original before keeping the batch.',
-            ),
-            (
-                None,
-                '在人物的高级工具中分析动作，点击标出的区间检查脚是否滑动或穿入地面。选择实体物体后还可检查松手以及手、胸或胯可能穿入物体的位置。结果仅供参考，请对照原片判断，修改后重新分析。在相机面板中核对高亮的地标，如有错误可单独移除。',
-                'In People → Advanced, use Inspect motion. Select a flagged range to review sliding or sunken feet. Choose a solid target to check hand releases and possible hand, chest or hip intersections. These are estimates. Compare against the video and rescan after edits. In Camera, check the highlighted landmark and remove just that point if it is wrong.',
-            ),
-            (
-                None,
-                '保存修改后请重新进行最终检查。备份失败时，先清理磁盘，再到以前的版本中选择“立即备份”。交接期间若 ZIP 改变，请核对最新版本并重新交接。',
-                'Run Final check after saving edits. If a backup fails, free disk space and use Back up now in earlier saves. If a ZIP changes during handoff, verify the latest version and repeat the handoff.',
+                'Studio 窗口和 Blender 都有中文和英文。在窗口的“帮助”菜单里换语言，在 Blender 里点上方的地球图标。',
+                'Studio and Blender both work in Chinese and English. Change the language in the “Help” menu of the window, or with the globe at the top of Blender.',
             ),
         ],
     ),
     (
-        '1 选择',
-        '1 Choose',
+        '打开文件',
+        'Open a file',
         [
             (
+                None,
+                '在 Studio 窗口点“打开文件”，选择 Blender（.blend）、FBX 或 Maya（.ma、.mb）文件或镜头 ZIP。也可以在 Windows 里右键点文件，选“用 Ybtianke Studio 打开”（Windows 11 在“显示更多选项”里）。原文件不会被改动：你改的是副本。',
+                'Press “Open file” in the Studio window and choose a Blender (.blend), FBX or Maya (.ma, .mb) file or a shot ZIP. You can also right-click the file in Windows and choose “Open with Ybtianke Studio” (on Windows 11 under “Show more options”). Studio creates a working copy and keeps your original intact.',
+            ),
+            (
                 ('screens', '{L}-1-choose'),
-                '右边列出你的镜头和进度。最上面的彩色横条总是告诉你现在该做什么。第一次使用时可以先做五分钟练习：要按的按钮会变成蓝色，带一只小手。返修的镜头会显示审核员的要求。',
-                'Your shots and how far you are are listed on the right. The coloured bar at the top always says what to do now. The first time, try the five-minute practice: the button to press turns blue, with a small hand. A shot sent back shows what the reviewer asked for.',
+                '在 Blender 里也可以用“文件”菜单打开、导出和关闭文件，“最近的文件”列在右边。顶部蓝色栏会提示下一步操作，或显示当前工具名称。',
+                'In Blender, the “File” menu opens, exports and closes files too, and “Recent files” are on the right. The blue bar shows the next step or the name of the current tool.',
+            ),
+            (
+                None,
+                'Studio 会在文件旁边找原片视频（.mp4、.mov、.mkv、.avi、.m4v）。名字不一样时，它只会问你是不是那一个，不会自己决定。没有原片也可以修改和导出，但不能做最终检查，会显示“未检查”。以后可以点“添加原片视频…”补上。',
+                'Studio looks for the original video beside the file (.mp4, .mov, .mkv, .avi, .m4v). If its name is different, Studio only asks whether it is the right one and never decides by itself. Without a video you can still fix and export, but there is no final check and the work shows as “Not checked”. Add it later with “Add the original video…”.',
+            ),
+            (
+                ('window', 'library'),
+                '按 Ctrl+F 搜索文件或任务，输入名称即可筛选。使用“排序”调整顺序。“更多”菜单里可以更换原片或移除镜头。',
+                'Press Ctrl+F to find files or tasks by name. Use “Sort” to change their order. Open “More” to replace an existing video or remove a shot.',
+            ),
+            (
+                None,
+                '同一个文件再打开一次时，Studio 会问你：接着做，还是另外新建一份。原来的工作不会丢。',
+                'If Studio recognizes a file, choose whether to resume your edits or start a new copy. Studio keeps your earlier work.',
+            ),
+            (
+                None,
+                '同一镜头来了另一个版本时，列表里会显示。点“备份并换用”后，你原来的镜头会留一份备份，可以恢复。',
+                'When another version of a shot comes, the list shows it. “Back up mine and use it” keeps your present shot as a copy that you can restore.',
+            ),
+            (
+                None,
+                '直接打开 .ma 和 .mb 需要这台电脑装有 Maya。没有 Maya 时，请在 Maya 里导出 FBX，再打开 FBX。骨架、动作、网格和相机会保留；Maya 自己的控制器、约束和材质不一定能保留。',
+                "Opening .ma and .mb directly needs Maya on this PC. Without it, export FBX from Maya and open that. Skeletons, motion, meshes and cameras come across; Maya's own controls, constraints and materials may not.",
             ),
         ],
     ),
     (
-        '2 识别',
-        '2 Identify',
+        '1 识别',
+        '1 Identify',
         [
             (
                 ('screens', '{L}-2-question'),
-                '工具自动检查画面尺寸和速度、原片、相机、地面和人物。描边的人是谁？在下面写出他在原片里的样子，例如“穿红大衣的男人”。',
-                'The tool checks the picture size and speed, the video, the camera, the floor and the people by itself. Who is the outlined person? Describe them as seen in the video, for example “man in the red coat”.',
+                '工具自动检查画面尺寸和速度、原片、相机、地面和人物。描边的人是谁？在下面写出他在原片里的样子，例如：穿红大衣的男人。',
+                'Studio checks the resolution, frame rate, video, camera, floor and people automatically. Who is the outlined person? Describe them as seen in the video, for example: man in the red coat.',
             ),
             (
                 ('screens', '{L}-2-answered'),
@@ -88,64 +110,49 @@ SECTIONS = [
         [
             (
                 ('ux', '3-found-first'),
-                '镜头大部分已经做好，所以工具先在几秒钟内找出还要改的地方。每个问题一张卡片：蓝色按钮是安全的修改，会先给你预览；“带我去看”跳到那一帧并放大问题的位置，那里会闪黄色的圈（“看整个画面”可以缩回）。同一处的其他提醒写在同一张卡片里。返修的镜头，审核员的要求也显示在这里。',
-                'The shot is mostly done already, so the tool first finds what is left to fix, in seconds. Each problem is a card: the blue button is a safe fix that shows a preview first; “Show me” jumps to the frame and zooms in on the problem, which flashes yellow (“Whole picture” zooms out). Other notes about the same place are in the same card. For a shot sent back, the reviewer’s notes are shown here too.',
+                '镜头大部分已经做好，所以工具先在几秒钟内找出还要改的地方。每个问题一张卡片：蓝色按钮是安全的修改，会先给你预览；“带我去看”跳到那一帧并放大问题的位置，那里会闪黄色的圈（“看整个画面”可以缩回）。返修的镜头，审核员的要求也显示在这里。',
+                'Each problem has a card. Press the blue button to preview a fix. “Show me” jumps to the frame and highlights the problem in yellow. Use “Whole picture” to zoom out. If a reviewer sent the shot back, their notes appear here too.',
+            ),
+            (
+                None,
+                '改过以后点“查找问题”再找一次。它不渲染画面，也不生成 ZIP，所以很快；它不能代替最终检查。',
+                'After each change, press “Find problems” to scan the shot again. You still need to run the final check before submitting.',
+            ),
+            (
+                None,
+                '点问题帧的数字跳到那一帧，感叹号表示没有通过。快捷键在“帮助”的“设置”里打开。',
+                'Click a number under QC frames to go to that frame; an exclamation mark means it failed. Keys for this are turned on in “Help” under “Settings”.',
             ),
         ],
     ),
     (
-        '3 修改',
-        '3 Fix',
+        '2 修改',
+        '2 Fix',
         [
             (
+                ('ux', '3-work'),
+                '先选择要修改的内容。点“人物”调整姿势，点“场景”移动物体，点“相机”调整取景。时间线上标出了需要检查的帧。',
+                'Choose “People” to adjust a pose, “Room” to move objects or “Camera” to change the framing. The timeline highlights the frames to check.',
+            ),
+            (
                 ('ux', '3-guided-preview'),
-                '点“带我去看”查看问题。预览时，时间线上会标出整段修改范围。点第一帧、问题帧或最后一帧，在同一帧切换“改之前”和“改之后”。确认后点“保留并重新检查”，查看是否出现新问题。若要放弃，点“不要”。',
-                'Press “Show me” to locate the issue. The timeline highlights the full proposed edit. Jump to First, Issue or Last and switch between Before and After on the same frame. Choose “Keep and recheck” to apply the fix and look for new problems, or “Do not keep it” to discard it.',
+                '每个自动修改都先预览。时间线上标出要改的整段。点第一帧、问题帧或最后一帧，在同一帧切换“改之前”和“改之后”。满意就点“保留并重新检查”，不满意点“不要”。',
+                'Automatic fixes start with a preview. Check the highlighted frames on the timeline and switch between “Before” and “After”. Choose “Keep and recheck” to apply the change or “Do not keep it” to discard it.',
             ),
             (
                 ('ux', '3-side-by-side'),
-                '上方“并排对比”：左边是原片，右边是相机画面，始终是同一帧。拖动时间线或播放，就能逐帧对比动作和位置。再点一次回到一个画面。',
-                '“Side by side” at the top: the original video on the left, the camera view on the right, always on the same frame. Drag the timeline or play to compare movement and position frame by frame. Press it again for one view.',
+                '上方“并排对比”：左边是原片，右边是相机画面，始终是同一帧。拖动时间线或播放，就能逐帧对比。再点一次回到一个画面。',
+                '“Side by side” at the top: the original video on the left, the camera view on the right, always on the same frame. Drag the timeline or play to compare frame by frame. Press it again for one view.',
             ),
             (
                 ('ux', '3-free-camera'),
-                '“自由查看”可以从旁边看场景。黄色的锥形是相机：尖端是相机所在的位置，开口朝向它拍的方向，虚线是它在镜头里的移动路线。',
-                '“Free view” shows the scene from the side. The yellow pyramid is the camera: the tip is where it stands, the open end points where it looks, and the dashed line is its path during the shot.',
+                '“自由查看”可以从旁边看场景。黄色的锥形是相机：尖端是相机所在的位置，开口朝向它拍的方向，虚线是它的移动路线。点“回到相机画面”返回。',
+                '“Free view” shows the scene from the side. The yellow pyramid is the camera: the tip is where it stands, the open end points where it looks, and the dashed line is its path. “Back to camera view” returns.',
             ),
             (
                 ('tools', '02-dragged'),
-                '需要自己动手时到“修改”：上面的按钮可以回到问题列表。在画面里拖动蓝色圆圈，让人物的姿势和原片一样，然后点“保存这个姿势”。下面的时间条上，菱形是保存过的姿势；上下键跳到下一个姿势。按 Ctrl+Z 可以撤销。',
-                'Press “Edit manually” under Fix. Drag the blue circles until the pose matches the video, then press “Save this pose”. The diamonds on the timeline mark saved poses. Use Up and Down to jump between them and Ctrl+Z to undo. The button at the top leads back to the issue list.',
-            ),
-            (
-                ('ux', 'tools-precision'),
-                '在“精调”里选身体部位和方向，输入厘米数，用加减按钮微调。拖动身体前可以固定手脚。调整常用姿势时，可以只改上半身或下半身。',
-                'Open Precision and choose a body part, direction and step in centimeters. Use the minus and plus buttons for small changes. Pin a hand or foot before moving the body. Apply a ready pose to just the upper or lower body.',
-            ),
-            (
-                ('ux', 'tools-neighbors'),
-                '在“更多姿势”中打开前后姿势显示。选择一个控制点后，橙色和绿色轮廓分别显示前后两个关键姿势。手肘或膝盖弯曲方向不对时，勾选“弯曲方向有误”再微调。',
-                'Turn on neighboring poses under More poses. Select a handle to compare the previous and next key poses in orange and green. If a knee or elbow bends the wrong way, enable Wrong bend before adjusting its direction.',
-            ),
-            (
-                ('ux', 'tools-wipe'),
-                '在“相机”中打开当前帧划像，拖动分隔位置，比较模型与原片边缘。关闭划像后再切换到其他帧。',
-                'In Camera, enable the frame wipe and move the divider across the subject to compare outlines. Turn the wipe off before changing frames.',
-            ),
-            (
-                ('ux', 'tools-contact'),
-                '在“接触”里分别选择左右脚的支撑物。测量间隙，选择站立区间，预览需要落地的脚。跟随移动物体时，选手或脚、目标物和接触点。',
-                'In Contact, select each foot’s support and measure the two gaps. Choose the stance interval and preview the planted foot. To follow a moving prop, select a hand or foot, a target and a contact point.',
-            ),
-            (
-                ('ux', 'tools-time'),
-                '在“时间”里标记场景事件，再找到原片里的同一事件。检查帧差后预览移动关键姿势。先保护正确的姿势。用慢放检查变化。',
-                'In Timing, mark a scene event and find the same event in the video. Check the frame offset before previewing a shift. Protect correct poses first. Use slow playback to check the change.',
-            ),
-            (
-                ('ux', 'tools-framing'),
-                '先锁定相机，检查多个人物是否偏向同一方向。用划像查看当前帧。匹配相机时要先解锁并检查开头、当前帧和结尾。',
-                'Lock the camera while checking whether several people appear displaced in the same direction. Wipe across the current frame to inspect edges. Unlock before camera matching and check the start, current frame and end.',
+                '需要自己动手时，在问题卡上点“手动修改”。在画面里拖动蓝色圆圈，让人物的姿势和原片一样，然后点“保存这个姿势”。时间线上的菱形是保存过的姿势；上下键跳到下一个。Ctrl+Z 撤销。',
+                'To work by hand, press “Edit manually” on the problem card. Drag the blue circles until the pose matches the video, then press “Save this pose”. The diamonds on the timeline are saved poses; Up and Down jump between them. Ctrl+Z undoes.',
             ),
             (
                 ('tools', '04-pose-sit'),
@@ -154,84 +161,181 @@ SECTIONS = [
             ),
             (
                 ('tools', '06-preview'),
-                '“脚贴地面”等改动会先给你预览：对照原片，满意就点“保留”，不满意点“不要”。只改说明里写的帧。',
-                'Changes such as “Feet on floor” show a preview first. Compare with the video, then press Keep or Don’t keep. Only the frames it names are changed.',
-            ),
-            (
-                ('tools', '08-room'),
-                '在“场景”里选一个物体，再点地面放下。“做一个房间”可以一次做好地面和墙。',
-                'Under Room, choose a thing, then click on the floor to put it there. “Make a room” makes the floor and walls at once.',
-            ),
-            (
-                ('screens', '{L}-5-models'),
-                '“现成模型”有家具、家居、户外、车辆和建筑部件五类，每个都写了大小（米）。点名字，再点地面或桌面放下，不会悬空。用圆圈移动、转动、放大缩小。',
-                '“Ready-made models” has five shelves: furniture, home, outdoor, vehicles and building parts, each with its size in metres. Click a name, then the floor or a table top: it stands on it, never in the air. Use the circles to move, turn and scale it.',
+                '“更多工具”里还有去掉抖动、固定脚、沿线行走等。它们也先预览，只改说明里写的帧。对照原片，再点“保留”或“不要”。',
+                'Open “More tools” to remove jitter, hold a foot still or walk along a line. The preview shows which frames will change. Compare with the video, then press “Keep it” or “Do not keep it”.',
             ),
             (
                 ('screens', '{L}-5-clip'),
-                '身体穿进桌子、墙或别人时，在问题卡上点“把穿模移开”。这里写着哪几帧穿模、最深几厘米。东西不动时点“把东西移开”；否则点“在这些帧把人物移开”，前后几帧会慢慢过渡，不会跳。',
-                'If a body goes into a table, a wall or another person, press “Move out of the thing” on the problem card. The page says on which frames and how deep. If the thing stands still, press “Move the thing out”; otherwise “Move the person out on these frames”, which eases in and out so nothing jumps.',
+                '身体穿进桌子、墙或别人时，在问题卡上点“把穿模移开”。这里写着哪几帧穿模、最深几厘米。东西不动时点“把东西移开”；否则在这些帧把人物移开，前后几帧会慢慢过渡，不会跳。',
+                'If a body goes into a table, a wall or another person, press “Fix clipping” on the problem card. The page says on which frames and how deep. If the object is stationary, press “Move object aside”; otherwise move the person out on these frames, which eases in and out so nothing jumps.',
             ),
             (
                 ('screens', '{L}-5-place'),
-                '人物位置和原片对不上时，打开原片重叠，点“点原片里人物的脚”，再点原片里两脚中间的地面。也可以用箭头一点点移动。选“整个镜头”或“从这一帧开始”。',
-                'If a person is not where the video shows them, turn the video overlay on, press “Click the feet in the video” and click the floor between the feet in the video. The arrows nudge the person too. Choose “Whole shot” or “From this frame on”.',
+                '人物位置和原片对不上时，打开“叠加原片”，点“点原片里人物的脚”，再点原片里两脚中间的地面。也可以用箭头一点点移动。选“整个镜头”或“从这一帧开始”。',
+                'If a person is not where the video shows them, turn on “Video overlay”, press “Click the feet in the video” and click the floor between the feet. The arrows nudge the person too. Choose “Whole shot” or “From this frame on”.',
+            ),
+            (
+                ('tools', '08-room'),
+                '在“场景”里可以添加物体：选一个，再点地面放下。“做一个房间”可以一次做好地面和墙。',
+                'Under “Room”, choose an object and click the floor to place it. “Make a room” makes the floor and walls at once.',
+            ),
+            (
+                ('screens', '{L}-5-models'),
+                '“现成模型”按类别分好，从家具、厨房餐具到街道和车辆，每个都写了大小（米）。也可以搜索。点名字，再点地面或桌面放下，不会悬空。用圆圈移动、转动、放大缩小。自己的模型放在“我的模型”里；删掉的模型会先移到 models/.trash。',
+                '“Ready-made models” is sorted by kind, from furniture and kitchen to street and vehicles, each with its size in metres. You can search too. Click a name, then the floor or a table top: it stands on it, never in the air. Use the circles to move, turn and scale it. Your own models are under “My models”; one you remove goes to models/.trash first.',
             ),
             (
                 ('tools', '09-lines'),
-                '在“相机”里用线对齐：把黄线、蓝线和圆点拖到原片里对应的位置，再点“按这些线放相机”。',
-                'Under Camera, match with lines: drag the yellow and blue lines and the dots onto the matching places in the video, then press the button to place the camera.',
+                '在“相机”里“用线对齐”：把黄线、蓝线和圆点拖到原片里对应的位置，再点“预览相机匹配”。先看开头、中间和结尾，再决定保留。',
+                'Under “Camera”, “Match with lines”: drag the yellow and blue lines and the dots onto the matching places in the video, then press “Preview camera match”. Look at the start, middle and end before you keep it.',
+            ),
+            (
+                ('ux', 'tools-wipe'),
+                '在“相机”的“高级工具”里，“左右分开对比这一帧”用一条分界线比较模型和原片的边缘。关掉它再换到别的帧。',
+                'Under “Camera”, in “Advanced tools”, “Split this frame: scene and video” compares the outlines on both sides of a divider. Turn it off before you go to another frame.',
+            ),
+            (
+                ('ux', 'tools-neighbors'),
+                '“显示前后两个姿势”用橙色和绿色轮廓显示前一个和后一个保存过的姿势。手肘或膝盖弯错方向时，勾选“调整弯曲方向”。',
+                '“Show the poses before and after” outlines the previous and next saved poses in orange and green. If an elbow or knee bends the wrong way, select “Adjust bend”.',
+            ),
+            (
+                ('ux', 'tools-precision'),
+                '如果拖动不够准确，打开“高级工具”里的“精调”。选好部位和方向，输入厘米数，再点加号或减号。需要保持不动的手脚可以先固定。',
+                'For small corrections, open “Advanced tools” and choose “Fine moves”. Select a body part and direction, enter a distance in centimetres and press plus or minus. Pin any hands or feet that should stay still first.',
+            ),
+            (
+                ('ux', 'tools-contact'),
+                '用“接触”测量脚与地面的间隙，也可以让手脚跟着物体移动。',
+                'Use “Contact” to measure the gap under the feet or keep a hand or foot on a moving object.',
+            ),
+            (
+                ('ux', 'tools-time'),
+                '如果动作过早或过晚，先保护时间正确的姿势，再用“时间”把其他姿势移到与原片相同的时刻。',
+                'If an action happens too early or too late, protect the poses that already match. Use “Timing” to move the others to the right moment in the video.',
+            ),
+            (
+                ('ux', 'tools-framing'),
+                '打开“对齐与切镜”检查切镜。调整场景时可以锁定相机，保持取景不变。',
+                'Open “Camera and cuts” to review cuts. Lock the camera to keep the framing steady while you edit the scene.',
+            ),
+            (
+                None,
+                '动作分析会标出脚滑动、穿入地面、松手，以及手、胸或胯可能穿入物体的区间。结果只是估计，请对照原片，改完再分析一次。',
+                'Inspect motion marks where a foot slides or sinks, a hand lets go, or a hand, the chest or the hips may be inside an object. These are estimates: compare with the video, and scan again after a change.',
             ),
             (
                 ('tools', '10-earlier'),
-                '“以前的版本”可以回到较早保存的工作。现在的工作会先存成一个版本，不会丢。',
-                '“Earlier versions” takes you back to work saved before. The work as it is now is kept as a version first, so nothing is lost.',
-            ),
-            (
-                ('ux', '3-work'),
-                '“快速检查”几秒钟就能找出悬空、穿地面和跳动，不用渲染。完整检查前先用它。',
-                '“Quick check” finds floating feet, sinking and jumps in seconds, without drawing the frames. Use it before the full check.',
+                '工作会自动保存。“更早的保存”保留最近 10 次、今天每小时一次和之前每天一次。选一个就能回去；现在的工作会先存好，不会丢。“立即备份”马上存一份。',
+                'Studio saves your work automatically. “Earlier saves” keeps the last 10, one for each hour of the last day and one for each day before. Choose one to go back; the work as it is now is saved first, so nothing is lost. “Back up now” makes one at once.',
             ),
         ],
     ),
     (
-        '4 完成',
-        '4 Finish',
+        '3 完成',
+        '3 Finish',
         [
             (
                 None,
-                '对照原片检查每个关键姿势。改动工程、原片或人物名称后，请重新检查。只交出当前通过检查的 ZIP，练习文件无需交出。',
-                'Compare each key pose with the source video. Run the check again after changing the scene, video or names. Hand in only the verified ZIP for the current shot. Practice files stay separate.',
-            ),
-            (
-                ('screens', '{L}-4-checking'),
-                '点“检查我的工作”。检查会渲染每一帧，需要几分钟。可以随时取消，你的工作不会丢。',
-                'Press “Check my work”. The check draws every frame and takes a few minutes. You can cancel at any time; your work is safe.',
-            ),
-            (
-                ('screens', '{L}-4-problem'),
-                '每个问题是一张卡片：哪里不对、为什么、在第几帧。“带我去看”跳到那一帧并放大问题的位置，那里会闪黄色的圈（“看整个画面”可以缩回），蓝色按钮是安全的修改。',
-                'Each problem is a card: what is wrong, why it matters, and where. “Show me” jumps to the frame and zooms in on the problem, which flashes yellow (“Whole picture” zooms out); the blue button is a safe fix.',
-            ),
-            (
-                ('screens', '{L}-4-how-to'),
-                '“怎么改”给出几步做法。改完后点“再检查一次”。',
-                '“How to” gives short steps. After fixing, press “Check again”.',
+                '改好后点“最终检查”。检查前，工具会请你对照原片看几个姿势，并先写明要看几个。有些问题只有眼睛能看出来：高分不能证明人物和原片对齐。',
+                'When it is fixed, press “Final check”. Before it, the tool asks you to compare some poses with the video and says how many. Only your eyes can judge this: a high score does not prove that people line up with the video.',
             ),
             (
                 ('tools', '14-compare-over'),
-                '“对照原片”可以叠在原片上、并排或只看线来比较。工具不能检查人物是否和原片对齐，高分不能证明画面一致，请自己看。',
-                '“Compare with video” lays the work over the video, beside it, or as lines. The tool cannot check that people line up with the video; a high score does not prove a match, so look yourself.',
+                '每个姿势可以重叠、并排或只看线条来比较，然后点“一样，下一处”或“不一样，去修改”。“停止对照，返回”可以随时停下，已经回答的会保留。',
+                'Compare each pose over the video, beside it, or as lines, then press “It matches, go on” or “It does not match”. “Stop and go back” stops at any time; your answers are kept.',
             ),
             (
-                ('ux', '1-to-hand-in'),
-                '通过后 ZIP 会放在 finished 文件夹，“1 选择”里的“要交出”会列出它。插上 U 盘，点“复制到 U 盘”。工具不会联网：组长会把 U 盘里的文件上传到网站。',
-                'A passed ZIP goes into the finished folder and is listed under “To hand in” on 1 Choose. Plug in a USB stick and press “Copy to USB”. The tool never goes online: your team leader uploads what is on the stick.',
+                ('screens', '{L}-4-checking'),
+                '检查会渲染每一帧，需要几分钟。可以随时点“取消”，你的工作不会丢。',
+                'The check draws every frame and takes a few minutes. You can press “Cancel” at any time; your work is safe.',
             ),
             (
-                ('ux', '1-handed-in'),
-                '工具把 ZIP 复制到 U 盘的 Ybtianke-hand-in 文件夹，再读一遍核对文件完整，然后标记为“已交出”。先在 Windows 里“安全弹出”U 盘再拔出，然后交给组长。U 盘满了、写保护或被拔出时，工具会告诉你，镜头不会被标记。',
-                'Studio copies the ZIP into the Ybtianke-hand-in folder on the stick, reads it back to check it is whole, then marks the shot Handed in. Use “Safely remove” in Windows before pulling the stick out, then give it to your team leader. If the stick is full, write-protected or pulled out, Studio says so and the shot is not marked.',
+                ('screens', '{L}-4-problem'),
+                '没有通过时，每个问题是一张卡片：哪里不对、为什么、在第几帧。用法和修改时的卡片一样。',
+                'If it does not pass, each problem is a card: what is wrong, why it matters, and where. The cards work like the ones in Fix.',
+            ),
+            (
+                ('screens', '{L}-4-how-to'),
+                '“怎么改”给出几步做法。改完后点“再做一次最终检查”。通过后又改了，也要重新检查。',
+                '“How to” gives short steps. After fixing, press “Final check again”. If you change the work after a pass, check it again too.',
+            ),
+            (
+                None,
+                '通过后，点“显示 ZIP”打开检查通过的 ZIP 所在的文件夹（finished）。要存成 Blender、FBX 或 Maya 文件，打开“导出为文件”。存成 .ma 和 .mb 需要这台电脑装有 Maya。',
+                'After it passes, “Show the ZIP” opens the folder with the checked ZIP (finished). To save a Blender, FBX or Maya file, open “Export as a file”. Saving .ma and .mb needs Maya on this PC.',
+            ),
+            (
+                None,
+                '工作区的任务：点“完成并提交”。见下面的“工作区”。',
+                'For a task of a workspace, press “Finish and submit”. See “Workspace” below.',
+            ),
+            (
+                None,
+                '要做下一个，用“关闭这个文件”或“打开另一个文件”。你的工作会先保存。要一次导出全部已完成的，请在 Studio 窗口点“导出全部已完成的”。',
+                'For the next one, use “Close this file” or “Open another file”; your work is saved first. To export everything finished at once, press “Export all finished” in the Studio window.',
+            ),
+        ],
+    ),
+    (
+        '工作区',
+        'Workspace',
+        [
+            (
+                ('window', 'workspace'),
+                '工作区让同一个局域网里的人一起分任务，不需要互联网。在 Studio 窗口点“创建工作区”，写上你的名字。你就是负责人：把加入码告诉大家，再点“添加任务”，添加 Blender、FBX 或 Maya 文件。',
+                'A workspace lets your team share tasks on the same local network. Select “Create workspace” and enter your name. Share the join code with your team, then select “Add tasks” to choose Blender, FBX or Maya files.',
+            ),
+            (
+                None,
+                '其他人点“加入工作区”，选择找到的工作区并输入加入码。找不到时，输入负责人窗口里显示的地址。第一次使用时，负责人电脑上的 Windows 防火墙会询问，请选择允许；可能需要管理员。',
+                "The others press “Join workspace”, pick the workspace that was found and type the join code. If it is not found, type the address shown in the owner's window. The first time, Windows Firewall asks on the owner's PC: choose Allow. It may need an administrator.",
+            ),
+            (
+                None,
+                '文件和加入码在网络上都是加密的，没有加入码的电脑看不到内容，冒充负责人的电脑也得不到加入码。请只把加入码告诉一起工作的人。',
+                'Files and messages are encrypted on the network. A PC without the join code cannot read them, and a PC that pretends to be the owner does not learn the code. Give the join code only to the people you work with.',
+            ),
+            (
+                None,
+                '负责人可以把任务留给一个人、写上截止日期、标为急件或改标题。没有留给别人的任务，谁都可以点“领取”。领取后任务只属于你；文件会下载到你的电脑，断线后会从断开的地方继续。',
+                'The owner can reserve tasks for individual members, set deadlines, mark tasks as urgent or edit their titles. Select “Claim” on an available task to download it and start work. Interrupted downloads resume automatically.',
+            ),
+            (
+                None,
+                '在 Blender 里改好并通过最终检查后，点“完成并提交”。作品由 Studio 窗口发送，请让它开着。Blender 会显示进度：等待 Studio 窗口发送、正在发送、还没有发出、已提交给负责人，或没有提交成功。有没保存的改动时不能提交，请先保存。',
+                'Save your changes and pass the final check in Blender, then press “Finish and submit”. Keep the Studio window open while it sends your work. Blender displays the submission status.',
+            ),
+            (
+                None,
+                '负责人的电脑连不上时，作品留在你的电脑里，连上后自动发送。一个任务发送失败，不会挡住其他任务。没有连接时你仍然可以看到自己的任务并继续修改。',
+                "Keep editing while offline. Studio stores submissions locally and retries when the owner reconnects. If one submission fails, the rest can still go through.",
+            ),
+            (
+                None,
+                '负责人点“看对比视频”，然后点“接受”，或写上要改的地方点“退回”。每个任务都有记录：谁在什么时候领取、提交、退回。负责人也可以看到谁在线、在做什么，并点“释放”把任务让给别人。最后点“导出全部已完成的”。',
+                'As the owner, select “Watch comparison” to review a submission. Select “Accept” to approve it, or write revision notes and select “Return”. Task history shows who claimed, submitted or returned work. Use “Release task” to make it available again. To export approved shots, select “Export all finished”.',
+            ),
+            (
+                None,
+                '工作区只在负责人的 Studio 开着时才能领取和提交，所以那台电脑在工作区打开时不会自动睡眠。移除一个人以后，加入码会更换；那个人会看到通知，拿到新的加入码才能再加入。在工作区里，你自己的文件仍在“我的文件”里。',
+                "Tasks can be claimed and submitted only while the owner's Studio is open, so that PC does not go to sleep by itself while the workspace is open. Removing a member changes the join code; that person is told, and needs the new code to join again. Your own files stay under “My files” in a workspace too.",
+            ),
+        ],
+    ),
+    (
+        '磁盘空间',
+        'Disk space',
+        [
+            (
+                None,
+                '窗口里的“帮助 > 磁盘空间…”显示每个镜头多大、留着哪些旧的备份。可以恢复一份备份，或永久删除它（会先问你），也可以清理中断的导入留下的文件。',
+                '“Help > Disk space…” in the window shows how big each shot is and which earlier copies are kept. You can restore a copy, delete it for good (it asks first), or clear what a cut-off import left behind.',
+            ),
+            (
+                None,
+                '从列表里移走一个镜头时，它会存到 jobs/.previous，可以恢复。只有在磁盘空间里删除备份才是真的删除。',
+                'A shot you remove from the list goes to jobs/.previous and can be restored. Only deleting the copy under Disk space really removes it.',
             ),
         ],
     ),
@@ -241,13 +345,18 @@ SECTIONS = [
         [
             (
                 ('screens', '{L}-6-help'),
-                '在“帮助”里可以调整文字大小、重新练习或生成求助文件。文件含设置、镜头信息、人物名称、备注、检查结果和日志。原片与工程可另行勾选。请在发送前检查内容。操作计时默认关闭，只在本机记录。',
-                'Open Help to resize text, repeat practice or prepare a support ZIP. Review settings, shot details, actor labels, notes, results and logs before sharing. Video and work files are optional. Edit timing stays on this computer and is off by default.',
+                '在“帮助”里可以打开使用指南、再做一次练习，或“生成求助文件”发给分发人员。文件含设置、镜头信息、人物名称、备注、检查结果和日志；原片与工程要另行勾选。发送前请检查内容。“设置”里可以调整文字大小。操作计时默认关闭，只在本机记录。',
+                'Open “Help” for this guide, the practice, or “Make help file” to send to your coordinator. That ZIP holds settings, shot details, names of people, notes, results and logs; the video and your work are optional. Look through it before you share it. “Settings” has the text size. Edit timing is off by default and stays on this PC.',
             ),
             (
                 ('screens', '{L}-6-update'),
-                '更新不需要联网：把分发人员给你的 studio-update-x.y.z.zip 放进工具文件夹，在“帮助”里点“安装更新”，然后关掉工具再打开。签名不对的更新不会被安装。之后还可以“回到”上一个版本。',
-                'Updating needs no internet: put the studio-update-x.y.z.zip from your coordinator into the tool folder, press “Install the update” under Help, then close and start the tool again. An update without a good signature is refused. You can go back to the version before.',
+                '更新不需要联网。分发人员给你新的安装程序时，关闭 Blender 再运行它；镜头和设置会保留。给你的是 studio-update 开头的 ZIP 时，把它放进 Ybtianke Studio 文件夹，再点“安装更新”。签名不对的更新不会被安装。',
+                'Updating needs no internet. If your coordinator gives you a new installer, close Blender and run it; shots and settings are kept. If it is a ZIP that starts with studio-update, put it into the Ybtianke Studio folder and press “Install the update”. An update without a good signature is refused.',
+            ),
+            (
+                None,
+                '更新后不合适，可以回到之前的版本；Studio 不会马上又换成新的那个。更新或回退后 Blender 会关闭，请从 Studio 窗口重新打开镜头。',
+                'If a new version does not suit you, go back to the version before; Studio does not put the new one back by itself. After an update or going back, Blender closes: open the shot again from the Studio window.',
             ),
         ],
     ),
@@ -257,28 +366,38 @@ SECTIONS = [
         [
             (
                 None,
-                '返修包与本地镜头冲突时，请关闭工具，把本地镜头整个文件夹移到 jobs 外备份，再打开工具导入新版本。',
-                'If a returned ZIP conflicts with a local shot, close Studio. Move the entire existing shot folder outside jobs as a backup. Reopen Studio to import the revision.',
+                'Blender 打不开，或意外关闭：已保存的工作还在，请再打开一次。还是不行，点“检查这台电脑”，它会说该怎么做。',
+                'Blender does not open, or closes unexpectedly: saved work is kept, so open it again. If that fails, use “Check this PC”; it says what to do.',
             ),
             (
                 None,
-                '“工具还不能使用”：按屏幕上写的做，例如把文件夹移到短路径、腾出磁盘空间，或重新复制整个文件夹。',
-                '“The tool cannot be used yet”: do what the screen says, for example move the folder to a short path, free disk space, or copy the whole folder again.',
+                '“工具还不能使用”：按屏幕上写的做，例如腾出磁盘空间，或把 Studio 文件夹移到路径更短的地方。',
+                '“The tool cannot be used yet”: do what the screen says, for example free disk space, or move the Studio folder to a shorter path.',
             ),
             (
                 None,
-                '“上次检查被中断”：断电或关掉工具时检查没有完成。工作还在，再检查一次即可。',
-                '“The last check was cut off”: the power went or the tool was closed during a check. Your work is still there; check again.',
+                '检查被中断：断电或关掉工具时检查没有完成。工作还在，再检查一次即可。',
+                'If a power loss or shutdown interrupted the check, open your saved shot and run the check again.',
             ),
             (
                 None,
-                '“这个镜头需要更新的工具”：在离线作业页下载新工具，或向分发人员要更新文件。',
-                '“This shot needs a newer tool”: download the new tool from the offline page, or ask your coordinator for an update file.',
+                '备份失败：先腾出磁盘空间，再到“更早的保存”点“立即备份”。',
+                'A backup failed: free disk space, then press “Back up now” under “Earlier saves”.',
             ),
             (
                 None,
-                '快捷键（可以不用）：空格 播放，左右键 一帧，上下键 下一个姿势，Ctrl+Z 撤销，Ctrl+S 保存。',
-                'Keys (optional): Space play, Left/Right one frame, Up/Down next pose, Ctrl+Z undo, Ctrl+S save.',
+                '太久了：打开、导出和传送都可以点“取消”，不会留下做了一半的文件。',
+                'It takes too long: opening, exporting and sending can all be stopped with “Cancel”. No half-made file is left.',
+            ),
+            (
+                None,
+                '这个镜头需要更新的工具：向分发人员要新的安装程序或更新文件。',
+                'This shot needs a newer tool: ask your coordinator for the new installer or an update file.',
+            ),
+            (
+                None,
+                '快捷键（可以不用）：空格 播放，左右键 一帧，上下键 下一个姿势，V 原片叠加，Ctrl+Z 撤销，Ctrl+S 保存。',
+                'Keys (optional): Space play, Left/Right one frame, Up/Down next pose, V video overlay, Ctrl+Z undo, Ctrl+S save.',
             ),
         ],
     ),
@@ -288,75 +407,110 @@ PAGE = """<!DOCTYPE html>
 <html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
 <style>
-body {{ font: 16px/1.6 "Microsoft YaHei", "Segoe UI", sans-serif; margin: 0; background: #f4f4f2; color: #222; }}
-main {{ max-width: 980px; margin: 0 auto; padding: 24px 20px 60px; }}
-h1 {{ font-size: 28px; margin: 0 0 4px; }} h2 {{ font-size: 22px; margin: 40px 0 12px; border-bottom: 2px solid #2d6fd2; padding-bottom: 4px; }}
-nav a, .other {{ color: #2d6fd2; margin-right: 14px; }} figure {{ margin: 18px 0 26px; }}
-img {{ width: 100%; height: auto; border: 1px solid #ccc; border-radius: 4px; display: block; }}
-figcaption, p {{ margin: 8px 0; max-width: 46em; }}
+* {{ box-sizing: border-box; }}
+body {{ font: 16px/1.65 "Segoe UI", "Microsoft YaHei UI", sans-serif; margin: 0; background: #101319; color: #e5ebf6; }}
+main {{ max-width: 1320px; margin: auto; padding: 32px 4vw 80px; display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 32px 4vw; }}
+header {{ grid-column: 1/-1; border-bottom: 1px solid #374150; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding-bottom: 18px; }}
+h1, h2 {{ line-height: 1.3; color: #fff; }}
+h1 {{ font-size: 28px; margin: 0 auto 0 0; }}
+header span {{ font-size: 14px; color: #b6c0d2; }}
+nav {{ position: sticky; top: 22px; align-self: start; max-height: calc(100vh - 44px); overflow: auto; padding: 4px; }}
+a {{ color: #a3c4ff; text-underline-offset: 4px; }}
+nav a {{ display: block; text-decoration: none; border-radius: 7px; padding: 7px 12px; font-size: 15px; }}
+nav a:hover, nav a:focus-visible {{ background: #273650; color: white; }}
+h2 {{ font-size: 23px; margin: 48px 0 16px; scroll-margin-top: 24px; padding-left: 12px; border-left: 3px solid #ffcf57; }}
+article h2:first-child {{ margin-top: 5px; }}
+figure {{ margin: 22px 0 32px; border: 1px solid #354158; border-radius: 12px; overflow: hidden; background: #1a202b; }}
+figure a {{ display: block; cursor: zoom-in; }}
+figure a:focus-visible {{ outline: 3px solid #a3c4ff; outline-offset: -3px; }}
+img {{ width: 100%; height: auto; display: block; }}
+figcaption {{ padding: 14px 20px; }}
+p {{ margin: 12px 0; max-width: 76ch; }}
+@media (max-width: 840px) {{
+    main {{ display: block; padding-top: 22px; }}
+    nav {{ position: static; max-height: none; display: flex; flex-wrap: wrap; gap: 4px; margin: 16px 0 28px; }}
+    nav a {{ padding: 5px 9px; background: #1e2838; }}
+}}
+@media print {{
+    body, figure {{ background: white; color: black; }}
+    h1, h2, header span {{ color: black; }}
+    main {{ display: block; padding: 0; }}
+    nav, .other {{ display: none; }}
+    figure {{ break-inside: avoid; }}
+}}
 </style></head><body><main>
-<h1>{title}</h1><p>{version} · {others}</p>
+<header><h1>{title}</h1><span>{version}</span>{others}</header>
 <nav>{nav}</nav>
-{body}
+<article>{body}</article>
 </main></body></html>
 """
 
 
 def picture(sources, where, lang):
     kind, name = where
-    source = sources[kind if kind == 'screens' else f'{kind}-{lang}'] / (name.format(L=lang) + '.png')
-    target = OUT / 'pics' / f"{lang}-{name.format(L=lang).replace(f'{lang}-', '')}.jpg"
-    Image.open(source).convert('RGB').save(target, quality=80, optimize=True)
+    name = name.format(L=lang)
+    target = OUT / 'pics' / f"{lang}-{name.replace(f'{lang}-', '')}.jpg"
+    if sources and kind != 'window':
+        from PIL import Image
+
+        source = sources[kind if kind == 'screens' else f'{kind}-{lang}'] / (name + '.png')
+        Image.open(source).convert('RGB').save(target, quality=80, optimize=True)
+    elif not target.is_file():
+        raise SystemExit(f'No picture {target}: give the folders with the screenshots.')
     return f'pics/{target.name}'
 
 
-def main():
-    import argparse
+def page(lang, sources=None):
+    """One language as HTML"""
 
+    def words(zh, en):
+        return zh if lang == 'zh' else en
+
+    names = {'zh': '中文', 'en': 'English'}
+    version = json.loads((HERE.parent / 'package.json').read_text('utf-8'))['version']
+    nav, body = [], []
+    for n, (zh, en, items) in enumerate(SECTIONS):
+        title = html.escape(words(zh, en))
+        nav.append(f'<a href="#s{n}">{title}</a>')
+        body.append(f'<h2 id="s{n}">{title}</h2>')
+        for where, *said in items:
+            text = html.escape(words(*said))
+            if where:
+                src = picture(sources, where, lang)
+                width, height = (1180, 680) if where[0] == 'window' else (1366, 768)
+                zoom = words('查看大图', 'View full-size screenshot')
+                body.append(
+                    f'<figure><a href="{src}" title="{zoom}"><img src="{src}" width="{width}" height="{height}" '
+                    f'alt="{zoom}" loading="lazy"></a><figcaption>{text}</figcaption></figure>'
+                )
+            else:
+                body.append(f'<p>{text}</p>')
+    return PAGE.format(
+        lang=lang,
+        title=words('Ybtianke Studio 使用指南', 'Ybtianke Studio guide'),
+        version=words('工具版本 ', 'Tool version ') + version,
+        others=' '.join(f'<a class="other" href="guide-{c}.html">{n}</a>' for c, n in names.items() if c != lang),
+        nav=''.join(nav),
+        body='\n'.join(body),
+    )
+
+
+def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('screens', type=Path)
-    ap.add_argument('--tools', nargs=2, required=True)
-    ap.add_argument('--ux', nargs=2, required=True)
+    ap.add_argument('screens', type=Path, nargs='?')
+    ap.add_argument('--tools', nargs=2, default=[])
+    ap.add_argument('--ux', nargs=2, default=[])
     ns = ap.parse_args()
-    sources = {'screens': ns.screens}
+    if len({bool(ns.screens), bool(ns.tools), bool(ns.ux)}) > 1:
+        ap.error('give SCREENS, --tools and --ux together, or none of them')
+    sources = {'screens': ns.screens} if ns.screens else {}
     for kind in ('tools', 'ux'):
         for item in getattr(ns, kind):
             lang, folder = item.split('=', 1)
             sources[f'{kind}-{lang}'] = Path(folder)
-    names = {'zh': '中文', 'en': 'English'}
-
-    def words(pair, lang):
-        return pair[0] if lang == 'zh' else pair[1]
-
-    version = __import__('json').loads((HERE.parent / 'package.json').read_text('utf-8'))['version']
     (OUT / 'pics').mkdir(parents=True, exist_ok=True)
-    for lang in names:
-        nav, body = [], []
-        for n, (zh, en, items) in enumerate(SECTIONS):
-            title = words((zh, en), lang)
-            nav.append(f'<a href="#s{n}">{html.escape(title)}</a>')
-            body.append(f'<h2 id="s{n}">{html.escape(title)}</h2>')
-            for where, *said in items:
-                text = html.escape(words(said, lang))
-                if where:
-                    body.append(
-                        f'<figure><img src="{picture(sources, where, lang)}" alt="" loading="lazy"><figcaption>{text}</figcaption></figure>'
-                    )
-                else:
-                    body.append(f'<p>{text}</p>')
-        (OUT / f'guide-{lang}.html').write_text(
-            PAGE.format(
-                lang=lang,
-                title=words(('Ybtianke Studio 使用指南', 'Ybtianke Studio guide'), lang),
-                version=words(('工具版本 ', 'Tool version '), lang) + version,
-                others=' '.join(
-                    f'<a class="other" href="guide-{c}.html">{n}</a>' for c, n in names.items() if c != lang
-                ),
-                nav=''.join(nav),
-                body='\n'.join(body),
-            ),
-            'utf-8',
-        )
+    for lang in ('zh', 'en'):
+        (OUT / f'guide-{lang}.html').write_text(page(lang, sources), 'utf-8')
     size = sum(p.stat().st_size for p in OUT.rglob('*') if p.is_file())
     print(f'Wrote {OUT} ({size / 1e6:.1f} MB)')
 

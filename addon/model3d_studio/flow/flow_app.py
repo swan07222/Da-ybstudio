@@ -1,0 +1,237 @@
+"""flow.py's part for the Ybtianke desktop app (nowfile.py): what the tasker does now, and the app's "Open in Studio"."""
+
+from __future__ import annotations
+
+import contextlib
+from dataclasses import dataclass, field
+import time
+import traceback
+
+import bpy
+
+from .. import jobs, model, nowfile, status, texts
+from ..packcheck import Stop
+from .. import flow
+
+
+# ---------- What the tasker is doing now, for the Ybtianke app (nowfile.py) ----------
+
+
+def tell_now():
+    """The open shot and step, as the app may show them (a practice shot is no shot)"""
+    tracker = nowfile.tracker
+    if tracker is None:
+        return
+    m = model.now
+    package = flow.job.package if flow.job and not m.practice else None
+    changes = {'package': package, 'step': m.step}
+    if package != tracker.state['package']:
+        changes['check'] = nowfile.check_of(m.result) if package else None
+    tracker.set(**changes)
+
+
+WANTED, LISTED, OPENING, LANDING, CHECKING = 'wanted', 'listed', 'opening', 'landing', 'checking'
+PATIENCE = 120  # seconds a request waits for what runs or is shown now
+
+
+@dataclass
+class Going:
+    """The way to a shot, one step after another: wanted (until nothing else runs), listed (the shots are read again), opening, landing
+    (its problems are shown, as Continue does), checking (the quick check for them runs). flow.going is None when nobody is on the way"""
+
+    package: str
+    state: str = WANTED
+    card: str | None = None  # the problem and the frame the app asked for
+    frame: int | None = None
+    since: float = field(default_factory=time.monotonic)
+
+    @property
+    def placed(self):
+        return bool(self.card) or self.frame is not None
+
+
+def go(going):
+    """Set off for a shot; whatever was on the way before is dropped"""
+    flow.going = going
+    if not bpy.app.timers.is_registered(_go):
+        bpy.app.timers.register(_go, first_interval=0.1, persistent=True)  # opening a file drops every other timer
+
+
+def want(package, card=None, frame=None):
+    """Open this shot as soon as nothing else runs"""
+    go(Going(package, card=card, frame=frame))
+
+
+def _take_open_request():
+    """app/settings/open.json: the app's "Open in Studio" for a shot, also while Studio is open already"""
+    asked = nowfile.read_request(flow.bundle.settings)
+    if asked:
+        want(asked['package'], asked['card'], asked['frame'])
+
+
+def _go():
+    try:
+        _go_once()
+    except Exception:  # noqa: BLE001 - a timer that raises is dropped, and going would never end
+        traceback.print_exc()
+        flow.going = None
+    return 0.3 if flow.going else None
+
+
+def _go_once():
+    """One step of the way, unless something else runs or is shown"""
+    going, m = flow.going, model.now
+    if going is None:
+        return
+    if going.state == WANTED and time.monotonic() - going.since > PATIENCE:
+        flow.going = None
+        return flow.say(Stop(*texts.TEXTS[_why_not()], going.package))
+    if flow.working() or not flow.can_change() or m.unfit:
+        if going.state != WANTED and not flow.working():
+            flow.going = None  # the tasker began something else meanwhile
+        return
+    STEPS[going.state](going, m)
+    flow.redraw()
+
+
+def _why_not():
+    """The words for a request that waited too long: what stood in its way"""
+    m = model.now
+    if m.unfit or m.restart:
+        return 'open_waited_restart'
+    if m.peek or m.inspecting:
+        return 'open_waited_copy'
+    return 'open_waited_preview' if m.preview or m.placing else 'open_waited_busy'
+
+
+def _wanted(going, m):
+    if going.package == 'practice':  # the app's "Practice": a fresh practice shot, as the button in Studio does
+        flow.going, m.first = None, False
+        return flow.practise()
+    going.state = LISTED  # the list as it is now: a file just taken in, or a task returned with notes
+    flow.look_again()
+
+
+def _listed(going, m):
+    if flow.job and flow.job.package == going.package:
+        m.help = m.first = False
+        if going.placed:
+            going.state = LANDING
+            return
+        flow.going = None
+        if m.step < 3:
+            m.step = min(3, m.reached)
+        return
+    if (
+        '/' in going.package
+    ):  # the app's "Review": a read-only copy in jobs/.incoming/<folder>/<shot>, never a working shot
+        flow.going = None
+        found = next((j for j in m.incoming if j.folder.parent.name + '/' + j.package == going.package), None)
+        if found is None:
+            return flow.say(Stop(*texts.TEXTS['shot_gone'], going.package))
+        m.help = m.first = False
+        from ..work import desk
+
+        return desk.peek(found)
+    index = next((i for i, s in enumerate(m.shots) if s.name == going.package), None)
+    if index is None:
+        flow.going = None
+        return flow.say(Stop(*texts.TEXTS['shot_gone'], going.package))
+    m.shot, m.help, m.first = index, False, False
+    going.state = OPENING
+    flow.open_shot()
+
+
+def _opening(going, m):
+    """The shot is open (or it was not possible): its problems next, unless Identify has something to ask first"""
+    if not flow.job or flow.job.package != going.package or m.practice or not named(m):
+        flow.going = None
+    elif going.placed or not blocked(m):
+        going.state = LANDING
+    else:
+        flow.going = None
+
+
+def _landing(going, m):
+    from .. import ui
+
+    going.state = CHECKING
+    m.help = m.first = False
+    if not going.placed:
+        m.resume_at = m.local.get('focus')
+    ui.begin_work()  # the first problem: from the last full check while it holds, else a quick check
+
+
+def _checking(going, m):
+    """The problems are there: stand on the card the app named, when Studio has it, and on the frame asked for"""
+    from .. import ui
+
+    flow.going = None
+    index = next((i for i, c in enumerate(m.cards) if c.id == going.card), None) if going.card else None
+    if index is not None and m.showing_cards and index != m.card:
+        m.card = index
+        ui.show_card()
+    if going.frame is not None:
+        scene = bpy.context.scene
+        scene.frame_set(min(max(going.frame, scene.frame_start), scene.frame_end))
+
+
+STEPS = {WANTED: _wanted, LISTED: _listed, OPENING: _opening, LANDING: _landing, CHECKING: _checking}
+
+
+def named(m):
+    """Every person has a name that somebody, or the colour of the character, gave them ("person 1" is only a guess)"""
+    return bool(m.people) and m.all_named() and not m.guessed
+
+
+def blocked(m):
+    """Something is missing that Identify shows: people, a camera or a floor, or a person the tool cannot read"""
+    return bool({'no_people', 'no_camera', 'no_floor', 'kept'} & set(m.lacks) or m.unknown_people)
+
+
+def goes_on(shot):
+    """A shot that was begun and whose people all have different names: opening it goes on at its problems (the names are kept in its state)"""
+    j = shot.job
+    if not j or j.problem or shot.status not in (jobs.WORKING, jobs.PROBLEMS, jobs.READY):
+        return False
+    state = j.state
+    links = state.get('links') or {}
+    names = [
+        str(links.get(p.get('object'), '')).strip().casefold() for p in state.get('people') or [] if isinstance(p, dict)
+    ]
+    return bool(names) and all(names) and len(set(names)) == len(names) and not state.get('guessed')
+
+
+def _now_tick():
+    """Every two seconds: a request to open a shot, input in Studio, and now.json. It must never stop"""
+    try:
+        _take_open_request()
+        tracker = nowfile.tracker
+        if tracker is not None:
+            if nowfile.input_seen() or _operator_ran():
+                tracker.touch()
+            tell_now()
+            tracker.beat()
+    except Exception:  # noqa: BLE001 - the timer has to live on
+        traceback.print_exc()
+    return 2.0
+
+
+def _operator_ran():
+    """Did the tasker run a Blender operator since the last call? A playing animation runs none, so it is not input"""
+    with contextlib.suppress(Exception):
+        done = bpy.context.window_manager.operators
+        last = done[-1].as_pointer() if len(done) else None
+        ran = last is not None and last != flow._operator and flow._operator is not None
+        flow._operator = last
+        return ran
+    return False
+
+
+def _status_tick():
+    """Every few seconds: tmp/studio-status.json, Studio's heartbeat for the desktop app (status.py). It must never stop"""
+    with contextlib.suppress(Exception):  # status.write never raises; this is for reading model.now while it changes
+        m = model.now
+        shot = flow.job.package if flow.job and not m.practice else None
+        status.write(flow.bundle.temp, status.value(m, shot, flow.bundle.version.get('tool'), unsaved=flow.unsaved()))
+    return status.EVERY

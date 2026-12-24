@@ -1,18 +1,31 @@
 """Inspect batch and nested shot ZIPs before any job folder is published."""
 
 import json
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 import re
 import shutil
 import stat
-import tempfile
 import zipfile
 
+from . import fsutil
 from .packcheck import NAME_RE, Stop, split_name
 
 DISK_RESERVE = 512 * 1024**2
 MAX_FILES, MAX_BYTES = 20000, 60 * 1024**3
+# launcher.add() puts this into the name of a ZIP that came under a name already taken by another one; it is no part of the name
+ANOTHER = re.compile(r'~[0-9a-f]{12}(?=\.zip$)', re.I)
 RESERVED = re.compile(r'(?:CON|PRN|AUX|NUL|COM\d|LPT\d)(?:\.|$)', re.I)
+
+
+# what lies at the top of a ZIP that is one shot itself
+OF_A_SHOT = ('start.blend', 'job.json', 'target', 'model_3d', 'meta')
+
+
+def no_space(details=''):
+    """The Stop for a full disk. passing: another time it may work, so the ZIP is tried again (jobs._unpack)"""
+    stop = Stop('磁盘空间不够，请清理后重试。', 'Free some disk space and try again.', details)
+    stop.passing = True
+    return stop
 
 
 def safe_parts(name):
@@ -99,10 +112,31 @@ def _single_name(archive, name):
     return name if NAME_RE.fullmatch(name) else None
 
 
+def _open_inner(stack, archive, item, index, jobs_dir, holder):
+    """A ZIP inside a ZIP, kept open by stack; None when it is no ZIP. holder: [folder for unpacked ones], made when first needed"""
+    if item.compress_type == zipfile.ZIP_STORED:
+        # ZipExtFile is seekable, and a stored entry seeks without decompressing. Keep both archives open until extraction.
+        stream = stack.enter_context(archive.open(item))
+    else:
+        # a compressed inner ZIP would be decompressed again from its start at every seek: unpack it once to a file
+        if item.file_size > shutil.disk_usage(jobs_dir).free - DISK_RESERVE:
+            raise no_space()
+        if not holder:
+            holder.append(stack.enter_context(fsutil.work_folder(jobs_dir, '.unpack-')))
+        inner_file = holder[0] / f'{index}.zip'
+        with archive.open(item) as src, inner_file.open('wb') as dst:
+            shutil.copyfileobj(src, dst, 1 << 20)
+        stream = stack.enter_context(inner_file.open('rb'))
+    try:
+        return stack.enter_context(zipfile.ZipFile(stream))
+    except zipfile.BadZipFile:
+        return None
+
+
 def plan_batch(stack, file, jobs_dir):
     """Keep source archives and temporary copies alive in the caller's ExitStack until extraction ends."""
     repairs = set()
-    name, repair = split_name(file.name)
+    name, repair = split_name(ANOTHER.sub('', file.name))
     archive = stack.enter_context(zipfile.ZipFile(file))
     single = _single_name(archive, name)
     if single and repair:
@@ -110,29 +144,26 @@ def plan_batch(stack, file, jobs_dir):
     # A batch may itself be called batch-1.zip. Its contents take precedence.
     # Inner shot ZIPs may sit in a folder of the batch ('Test/T006_p1_t006-1.zip', as the website's review download has them)
     zips = [i for i in archive.infolist() if not i.is_dir() and i.filename.lower().endswith('.zip')]
-    if single and any('/' not in i.filename and NAME_RE.fullmatch(split_name(i.filename)[0]) for i in zips):
+    one_shot = any(i.filename.split('/')[0].casefold() in OF_A_SHOT for i in archive.infolist())
+    if (
+        single
+        and zips
+        and (not one_shot or any('/' not in i.filename and NAME_RE.fullmatch(split_name(i.filename)[0]) for i in zips))
+    ):
         single = None
     plan = _plan(archive, single)
     if not single:
-        unpacked = None
+        # a folder of shot ZIPs that is called like a shot ('batch-1/p1_t001-1.zip') is no shot
+        plan = {
+            package: files
+            for package, files in plan.items()
+            if not all(info.filename.lower().endswith('.zip') for _, info, _ in files)
+        }
+        holder = []
         for index, item in enumerate(zips):
             package, repair = split_name(item.filename.rsplit('/', 1)[-1])
-            if item.compress_type == zipfile.ZIP_STORED:
-                # ZipExtFile is seekable, and a stored entry seeks without decompressing. Keep both archives open until extraction.
-                stream = stack.enter_context(archive.open(item))
-            else:
-                # a compressed inner ZIP would be decompressed again from its start at every seek: unpack it once to a file
-                if item.file_size > shutil.disk_usage(jobs_dir).free - DISK_RESERVE:
-                    raise Stop('磁盘空间不够，请清理后重试。', 'Free some disk space and try again.')
-                if unpacked is None:
-                    unpacked = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix='.unpack-', dir=jobs_dir)))
-                inner_file = unpacked / f'{index}.zip'
-                with archive.open(item) as src, inner_file.open('wb') as dst:
-                    shutil.copyfileobj(src, dst, 1 << 20)
-                stream = stack.enter_context(inner_file.open('rb'))
-            try:
-                inner = stack.enter_context(zipfile.ZipFile(stream))
-            except zipfile.BadZipFile:
+            inner = _open_inner(stack, archive, item, index, jobs_dir, holder)
+            if inner is None:
                 continue
             package = _single_name(inner, package)  # 'T006_p1_t006-1.zip': the shot is the meta.json id, p1_t006-1
             if not package:

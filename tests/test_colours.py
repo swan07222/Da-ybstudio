@@ -55,6 +55,25 @@ class Colours(unittest.TestCase):
         self.assertEqual(colours.unique(['red', 'blue']), ['red person', 'blue person'])
         self.assertEqual(colours.unique(['red', 'red', 'blue']), ['red person 1', 'red person 2', 'blue person'])
 
+    def test_chinese_names(self):
+        self.assertEqual(colours.unique(['red', 'blue'], 'zh'), ['红色人物', '蓝色人物'])
+        self.assertEqual(colours.unique(['red', 'red'], 'zh'), ['红色人物 1', '红色人物 2'])
+        names = {word for _, word in colours.HUES} | {'black', 'white', 'grey', 'brown'}
+        self.assertEqual(set(colours.CHINESE), names)
+
+    def test_the_checker_gets_the_same_name_in_both_languages(self):
+        words = ['red', 'red', 'blue']
+        zh, en = (dict(zip('abc', colours.unique(words, x))) for x in ('zh', 'en'))
+        self.assertEqual(colours.for_checker(zh), en)
+        self.assertEqual(colours.for_checker(en), en)
+        self.assertEqual(
+            colours.for_checker({'a': '人物 2', 'b': '人物 1 (2)'}), {'a': 'person 2', 'b': 'person 1 (2)'}
+        )
+        for typed in ('老王', '红衣人物', '人物', '主要人物 1'):
+            self.assertEqual(colours.for_checker({'a': typed}), {'a': typed})
+        clash = {'a': '红色人物', 'b': 'Red person'}
+        self.assertEqual(colours.for_checker(clash), clash)
+
 
 if __name__ == '__main__':
     unittest.main()

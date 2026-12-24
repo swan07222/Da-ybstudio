@@ -40,6 +40,14 @@ class Versions(unittest.TestCase):
             self.save(f'work {i}')
         self.assertEqual(self.texts(), [f'work {i}' for i in range(13, 3, -1)])
 
+    def test_older_work_stays_one_an_hour_then_one_a_day(self):
+        for i in range(24 * 6 * 3):  # three days, a save every ten minutes
+            self.save(f'work {i}')
+        kept = [versions.when(p) for p in versions.all_of(self.job)]
+        self.assertLess(len(kept), 45)
+        self.assertEqual(len({(t.date(), t.hour) for t in kept if self.now - t < datetime.timedelta(hours=23)}), 24)
+        self.assertEqual(len({t.date() for t in kept}), 4, 'and one of each day before')
+
     def test_equal_time_and_size_still_keep_distinct_versions(self):
         for i in range(16):
             self.job.blend.write_text(f'edit {i:02}')

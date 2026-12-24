@@ -1,0 +1,71 @@
+'use strict';
+
+// Opening, exporting and changing shots
+
+const { app, dialog, shell } = require('electron');
+const fs = require('fs');
+const path = require('path');
+const { fileName } = require('../../common/names');
+const { show, choose, sure, pickVideo } = require('../dialogs');
+const { OPENS, openBlender, openFile, openWanted } = require('../opening');
+const { state, pick, ask } = require('../state');
+const { must } = require('./checked');
+
+const KINDS = { '.blend': 'Blender', '.fbx': 'FBX (Maya)', '.ma': 'Maya ASCII', '.mb': 'Maya' };
+
+module.exports = {
+    async openFile() {
+        const files = await choose({ properties: ['openFile'], filters: [{ name: 'Blender, Maya, FBX, ZIP', extensions: OPENS }] });
+        return files ? openFile(files[0]) : { cancelled: true };
+    },
+    /** The file the person right-clicked in Windows */
+    openWanted,
+    async addFolder() {
+        const folders = await choose({ properties: ['openDirectory', 'multiSelections'] });
+        return folders ? ask(['add', ...folders]) : { cancelled: true };
+    },
+    open: (shot) => openBlender(shot === 'practice' ? shot : must(shot)),
+    async export(shot, title, kind) {
+        if (!KINDS[kind]) throw new Error('no such kind');
+        const r = await dialog.showSaveDialog(state.win, { defaultPath: path.join(app.getPath('documents'), `${fileName(title)}-fixed${kind}`), filters: [{ name: KINDS[kind], extensions: [kind.slice(1)] }] });
+        if (r.canceled) return { cancelled: true };
+        const file = r.filePath.toLowerCase().endsWith(kind) ? r.filePath : r.filePath + kind;
+        // Windows asked about the name as it was typed, not about this one
+        if (file !== r.filePath && fs.existsSync(file) && !await sure(pick(`替换“${path.basename(file)}”？`, `Replace “${path.basename(file)}”?`), pick('这个文件夹里已经有同名文件。', 'A file with that name is in this folder already.'), pick('替换', 'Replace'))) return { cancelled: true };
+        const out = await ask(['export', must(shot), file]);
+        if (out.ok) shell.showItemInFolder(out.file);
+        return out;
+    },
+    async exportAll(kind) {
+        if (kind !== 'zip' && !KINDS[kind]) throw new Error('no such kind');
+        const items = state.session.exportItems();
+        const folders = await choose({ properties: ['openDirectory', 'createDirectory'] });
+        if (!folders) return { cancelled: true };
+        const out = await ask(['export-all', folders[0], kind, ...(items ? [items] : [])]);
+        if (out.ok && out.done.length) show(folders[0]);
+        return out;
+    },
+    /** A ZIP that cannot be unpacked, out of the list: its copy in jobs goes to the recycle bin */
+    async removeZip(name) {
+        const zip = String(name);
+        if (path.basename(zip) !== zip || !/\.zip$/i.test(zip)) throw new Error('no such ZIP');
+        const file = path.join(state.root, 'jobs', zip);
+        if (fs.existsSync(file)) await shell.trashItem(file);
+        return {};
+    },
+    async useVersion(key) {
+        const name = /^[0-9a-f]{16}\/([a-z0-9_]+-\d+)$/.exec(String(key || ''));
+        if (!name) throw new Error('no such version');
+        const yes = await sure(pick(`换用 ${name[1]} 的另一个版本？`, `Use the other version of ${name[1]}?`), pick('你现在的工作会先备份，可以在 Blender 的“文件 > 最近的文件”里恢复。', 'Your work so far is backed up first. You can restore it in Blender under File > Recent files.'), pick('备份并换用', 'Back up and use it'));
+        return yes ? ask(['use-version', name[0]]) : { cancelled: true };
+    },
+
+    /** Another original video for a shot */
+    async replaceVideo(shot) {
+        const name = must(shot);
+        const video = await pickVideo('');
+        if (!video) return { cancelled: true };
+        const yes = await sure(pick(`把 ${name} 的原片换成“${path.basename(video)}”？`, `Use “${path.basename(video)}” as the original of ${name}?`), pick('以前的检查结果作废，需要重新检查。', 'Replacing the video clears the previous check. Run Final check again.'), pick('更换', 'Replace video'));
+        return yes ? ask(['replace-video', name, video]) : { cancelled: true };
+    }
+};

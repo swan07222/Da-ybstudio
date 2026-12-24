@@ -1,39 +1,15 @@
 """The clipping measures of contact_fixes, worked out for all points at once, give what the ray casts one by one gave before
 (contact_math_in_blender.py keeps that old way): which points are inside, how deep, and how far a body must move out."""
 
-import json
-import subprocess
 import unittest
 
-from test_fixes import ADDON, BUNDLE, HERE
-
-
-def blender():
-    done = subprocess.run(
-        [
-            BUNDLE.blender,
-            '-b',
-            '--factory-startup',
-            '--disable-autoexec',
-            '--python-exit-code',
-            '3',
-            '--python-expr',
-            f'import sys; sys.path.insert(0, {str(ADDON)!r})',
-            '--python',
-            HERE / 'contact_math_in_blender.py',
-        ],
-        capture_output=True,
-        timeout=900,
-    )
-    said = done.stdout.decode('utf-8', 'replace') + done.stderr.decode('utf-8', 'replace')
-    assert done.returncode == 0, said[-3000:]
-    return {c['case']: c for c in (json.loads(x[5:]) for x in said.splitlines() if x.startswith('CASE '))}
+from blender_runs import cases
 
 
 class ContactMath(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.case = blender()
+        cls.case = cases('contact_math_in_blender.py')
 
     def test_the_same_closed_pieces(self):
         c = self.case['pieces']

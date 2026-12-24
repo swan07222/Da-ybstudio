@@ -24,7 +24,7 @@ class Here(Bundle):
 
     def __init__(self, root):
         super().__init__(TOOL)
-        self.jobs, self.finished, self.temp = root / 'jobs', root / 'finished', root / 'tmp'
+        self.jobs, self.finished, self.temp, self.scratch = root / 'jobs', root / 'finished', root / 'tmp', root / 'tmp'
 
 
 def descendants():
@@ -94,6 +94,11 @@ class Shots(unittest.TestCase):
             'yuv420p',
             cls.video,
         )
+
+    def setUp(self):
+        # work folders of its own: what one test leaves behind must not fail the ones after it
+        self.b = Here(self.root)
+        self.b.temp = self.b.scratch = Path(tempfile.mkdtemp(prefix='tmp', dir=self.root))
 
     @classmethod
     def tool(cls, *args):

@@ -19,6 +19,7 @@ import re
 import shutil
 import stat
 import zipfile
+import zlib
 from pathlib import Path
 
 from . import fsutil, signature, recovery
@@ -43,6 +44,15 @@ PREVIOUS, STAGING, UNDO = 'previous', '.update-new', '.update-old'
 numbers = fsutil.version_key
 VERSION_RE = re.compile(r'\d{1,4}\.\d{1,4}\.\d{1,4}')
 MOST_VERSION_JSON = 4 * 1024**2
+STAY = 'stay.json'  # in app/settings: {'not': {'tool', 'bundleRevision'}}, the version gone back from. The Studio window, which copies its
+# own newer files over an older tool at every start, then leaves this one out (app/studio/setup.js)
+BAD_ZIP = (
+    zipfile.BadZipFile,
+    zlib.error,
+    EOFError,
+    RuntimeError,
+    NotImplementedError,
+)  # what reading a damaged ZIP raises
 
 
 def signer(listed, signed):
@@ -69,8 +79,16 @@ class Found:
         return self.problem is None
 
 
+def _incomplete_file(why):
+    return Stop('更新文件不完整，请重新复制一份。', 'The update file is not complete. Copy it again.', why)
+
+
+def _damaged(why):
+    return Stop('更新文件已损坏，请重新复制一份。', 'The update file is damaged. Copy it again.', why)
+
+
 def read(bundle, file):
-    """Check an update file without unpacking it. Raises Stop when it cannot be used"""
+    """(version, {path: sha256}) of an update file, checked without unpacking it. Raises Stop when it cannot be used"""
     try:
         archive = zipfile.ZipFile(file)
     except (OSError, zipfile.BadZipFile) as exc:
@@ -81,98 +99,110 @@ def read(bundle, file):
         infos = archive.infolist()
         if len(infos) > MAX_FILES or sum(i.file_size for i in infos) > MAX_BYTES:
             raise Stop('更新文件太大，不能使用。', 'The update file is too large to use.')
-        try:
-            listed = archive.read('update.json')
-            signed = bytes.fromhex(archive.read('update.sig').decode('ascii').strip())
-        except (KeyError, ValueError, UnicodeDecodeError) as exc:
-            raise Stop(
-                '更新文件不完整，请重新复制一份。', 'The update file is not complete. Copy it again.', str(exc)
-            ) from exc
-        if signer(listed, signed) is None:
-            raise Stop(
-                '更新文件的签名不对，不是正式的更新，不能使用。',
-                'The update file is not signed by Ybtianke, so it cannot be used.',
-            )
-
-        def incomplete(why):
-            return Stop('更新文件不完整，请重新复制一份。', 'The update file is not complete. Copy it again.', why)
-
-        try:
-            facts = json.loads(listed.decode('utf-8'))
-        except (ValueError, UnicodeDecodeError) as exc:
-            raise incomplete(str(exc)) from exc
-        # signed, yet still checked for its form: a build with a mistake must be refused, never crash the window
-        if not isinstance(facts, dict):
-            raise incomplete('update.json')
-        files = facts.get('files')
-        if (
-            facts.get('schema') != 1
-            or not isinstance(files, dict)
-            or not files
-            or not all(
-                isinstance(k, str) and isinstance(v, str) and re.fullmatch(r'[0-9a-f]{64}', v) for k, v in files.items()
-            )
-        ):
-            raise incomplete('update.json')
-        if not isinstance(facts.get('version'), str) or not VERSION_RE.fullmatch(facts['version']):
-            raise incomplete('update.json: version')
-        for rel in files:
-            if safe_parts(rel) is None or not allowed(rel):
-                raise Stop(
-                    '更新文件想改动不该改动的文件，不能使用。',
-                    'The update file would change files it must not change, so it cannot be used.',
-                    rel,
-                )
-        # every part an update replaces must be in it: a part left out would be deleted with the version before
-        missing = [name for name in FOLDERS if not any(rel.startswith(name + '/') for rel in files)] + [
-            name for name in FILES if name not in files
-        ]
-        if missing:
-            raise incomplete(', '.join(missing))
+        facts = _signed_facts(archive)
+        _check_listed(facts)
         here = bundle.version
         if str(facts.get('blender')) != str(here.get('blender')) or str(facts.get('ffmpeg')) != str(here.get('ffmpeg')):
             raise Stop(
                 f"这个更新要配 Blender {facts.get('blender')}，这个工具是 Blender {here.get('blender')}。请下载完整的新工具。",
                 f"This update needs Blender {facts.get('blender')}; this tool has Blender {here.get('blender')}. Download the whole new tool.",
             )
-        entries, folded = {}, set()
-        for info in infos:
-            if info.is_dir() or info.filename in ('update.json', 'update.sig'):
-                continue
-            parts = safe_parts(info.filename)
-            if parts is None or parts[0] != 'app' or stat.S_ISLNK(info.external_attr >> 16):
-                raise Stop(
-                    '更新文件里有不安全的文件名，不能使用。',
-                    'The update file holds an unsafe file name, so it cannot be used.',
-                    info.filename,
-                )
-            rel = '/'.join(parts[1:])
-            if rel not in files or rel.casefold() in folded:
-                raise Stop(
-                    '更新文件里有签名之外的文件，不能使用。',
-                    'The update file holds a file that is not signed, so it cannot be used.',
-                    info.filename,
-                )
-            entries[rel] = info
-            folded.add(rel.casefold())
-        if set(entries) != set(files):
-            raise incomplete(', '.join(sorted(set(files) - set(entries))[:5]))
-        # the version.json it brings must be the version the signed list names, for the same Blender and FFmpeg
-        info = entries['version.json']
-        if info.file_size > MOST_VERSION_JSON:
-            raise incomplete('version.json')
-        try:
-            data = archive.read(info)
-            shipped = json.loads(data.decode('utf-8-sig'))
-        except (OSError, ValueError, UnicodeDecodeError, zipfile.BadZipFile, RuntimeError, EOFError) as exc:
-            raise incomplete(f'version.json: {exc}') from exc
-        if hashlib.sha256(data).hexdigest() != files['version.json']:
-            raise Stop('更新文件已损坏，请重新复制一份。', 'The update file is damaged. Copy it again.', 'version.json')
-        if not isinstance(shipped, dict) or [str(shipped.get(k)) for k in ('tool', 'blender', 'ffmpeg')] != [
-            str(facts.get(k)) for k in ('version', 'blender', 'ffmpeg')
-        ]:
-            raise incomplete('version.json does not match update.json')
-        return facts['version'], files
+        entries = _entries(infos, facts['files'])
+        _check_shipped_version(archive, entries['version.json'], facts)
+        return facts['version'], facts['files']
+
+
+def _signed_facts(archive):
+    """update.json, once its signature is good"""
+    try:
+        listed = archive.read('update.json')
+        signed = bytes.fromhex(archive.read('update.sig').decode('ascii').strip())
+    except (KeyError, ValueError, OSError, *BAD_ZIP) as exc:
+        raise _incomplete_file(str(exc)) from exc
+    if signer(listed, signed) is None:
+        raise Stop(
+            '更新文件的签名不对，不是正式的更新，不能使用。',
+            'The update file is not signed by Ybtianke, so it cannot be used.',
+        )
+    try:
+        return json.loads(listed.decode('utf-8'))
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise _incomplete_file(str(exc)) from exc
+
+
+def _check_listed(facts):
+    """Signed, yet still checked for its form: a build with a mistake must be refused, never crash the window"""
+    if not isinstance(facts, dict):
+        raise _incomplete_file('update.json')
+    files = facts.get('files')
+    if (
+        facts.get('schema') != 1
+        or not isinstance(files, dict)
+        or not files
+        or not all(
+            isinstance(k, str) and isinstance(v, str) and re.fullmatch(r'[0-9a-f]{64}', v) for k, v in files.items()
+        )
+    ):
+        raise _incomplete_file('update.json')
+    if not isinstance(facts.get('version'), str) or not VERSION_RE.fullmatch(facts['version']):
+        raise _incomplete_file('update.json: version')
+    for rel in files:
+        if safe_parts(rel) is None or not allowed(rel):
+            raise Stop(
+                '更新文件想改动不该改动的文件，不能使用。',
+                'The update file would change files it must not change, so it cannot be used.',
+                rel,
+            )
+    # every part an update replaces must be in it: a part left out would be deleted with the version before
+    missing = [name for name in FOLDERS if not any(rel.startswith(name + '/') for rel in files)] + [
+        name for name in FILES if name not in files
+    ]
+    if missing:
+        raise _incomplete_file(', '.join(missing))
+
+
+def _entries(infos, files):
+    """{path under app/: its entry}: exactly the files the signed list names"""
+    entries, folded = {}, set()
+    for info in infos:
+        if info.is_dir() or info.filename in ('update.json', 'update.sig'):
+            continue
+        parts = safe_parts(info.filename)
+        if parts is None or parts[0] != 'app' or stat.S_ISLNK(info.external_attr >> 16):
+            raise Stop(
+                '更新文件里有不安全的文件名，不能使用。',
+                'The update file holds an unsafe file name, so it cannot be used.',
+                info.filename,
+            )
+        rel = '/'.join(parts[1:])
+        if rel not in files or rel.casefold() in folded:
+            raise Stop(
+                '更新文件里有签名之外的文件，不能使用。',
+                'The update file holds a file that is not signed, so it cannot be used.',
+                info.filename,
+            )
+        entries[rel] = info
+        folded.add(rel.casefold())
+    if set(entries) != set(files):
+        raise _incomplete_file(', '.join(sorted(set(files) - set(entries))[:5]))
+    return entries
+
+
+def _check_shipped_version(archive, info, facts):
+    """The version.json it brings must be the version the signed list names, for the same Blender and FFmpeg"""
+    if info.file_size > MOST_VERSION_JSON:
+        raise _incomplete_file('version.json')
+    try:
+        data = archive.read(info)
+        shipped = json.loads(data.decode('utf-8-sig'))
+    except (OSError, ValueError, *BAD_ZIP) as exc:
+        raise _incomplete_file(f'version.json: {exc}') from exc
+    if hashlib.sha256(data).hexdigest() != facts['files']['version.json']:
+        raise _damaged('version.json')
+    if not isinstance(shipped, dict) or [str(shipped.get(k)) for k in ('tool', 'blender', 'ffmpeg')] != [
+        str(facts.get(k)) for k in ('version', 'blender', 'ffmpeg')
+    ]:
+        raise _incomplete_file('version.json does not match update.json')
 
 
 def _identity(file):
@@ -259,7 +289,7 @@ def _replace(app, new):
         if source.exists():
             moved.append((source.relative_to(app).as_posix(), target.relative_to(app).as_posix()))
             recovery.record(app, moved)
-            source.rename(target)
+            recovery.rename(source, target)
 
     if spare.exists() and not (app / recovery.JOURNAL).exists():
         recovery._drop_spare(app)  # left by a committed swap whose clean-up Windows refused at that moment
@@ -315,6 +345,27 @@ def locked(func):
     return invoke
 
 
+def _unpack(file, files, staging):
+    """The files of an update into staging, each checked against the signed list"""
+    try:
+        with zipfile.ZipFile(file) as archive:
+            for rel, want in files.items():
+                target = staging.joinpath(*rel.split('/'))
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with archive.open('app/' + rel) as src, target.open('wb') as out:
+                    shutil.copyfileobj(src, out, 1 << 20)
+                if sha256(target) != want:
+                    raise _damaged(rel)
+    except (KeyError, *BAD_ZIP) as exc:
+        raise _damaged(str(exc)) from exc
+    except OSError as exc:
+        raise Stop(
+            '更新没有装上：磁盘满了或文件夹不能写。',
+            'The update was not installed: the disk is full or the folder cannot be written.',
+            str(exc),
+        ) from exc
+
+
 @locked
 def install(bundle, found):
     """Unpack, check every file again, then move the old version to app/previous and the new one in. All or nothing"""
@@ -329,21 +380,7 @@ def install(bundle, found):
     staging = app / STAGING
     shutil.rmtree(staging, ignore_errors=True)
     try:
-        with zipfile.ZipFile(found.file) as archive:
-            for rel, want in files.items():
-                target = staging.joinpath(*rel.split('/'))
-                target.parent.mkdir(parents=True, exist_ok=True)
-                with archive.open('app/' + rel) as src, target.open('wb') as out:
-                    shutil.copyfileobj(src, out, 1 << 20)
-                if sha256(target) != want:
-                    raise Stop('更新文件已损坏，请重新复制一份。', 'The update file is damaged. Copy it again.', rel)
-    except OSError as exc:
-        shutil.rmtree(staging, ignore_errors=True)
-        raise Stop(
-            '更新没有装上：磁盘满了或文件夹不能写。',
-            'The update was not installed: the disk is full or the folder cannot be written.',
-            str(exc),
-        ) from exc
+        _unpack(found.file, files, staging)
     except Stop:
         shutil.rmtree(staging, ignore_errors=True)
         raise
@@ -352,7 +389,21 @@ def install(bundle, found):
         OSError
     ):  # only a record: the update is in place (it also forgets an update gone back from)
         write_json(bundle.settings / 'update.json', {'installed': version, 'from': previous(bundle)})
+        (bundle.settings / STAY).unlink(missing_ok=True)
     return version
+
+
+def _incomplete(back):
+    """What the version kept in app/previous lacks, or ''"""
+    missing = [name for name in ('addon', 'version.json') if not (back / name).exists()]
+    sizes = read_json(back / 'version.json', {}).get('sizes')
+    for rel, size in (sizes if isinstance(sizes, dict) else {}).items():
+        if safe_parts(rel) is None or not allowed(rel):
+            continue  # Blender, FFmpeg: not kept there
+        path = back / rel
+        if not path.is_file() or path.stat().st_size != size:
+            missing.append(rel)
+    return '\n'.join(missing[:20])
 
 
 @locked
@@ -361,7 +412,15 @@ def go_back(bundle):
     back = previous(bundle)
     if not back:
         raise Stop('没有可以回去的版本。', 'There is no earlier version to go back to.')
-    gone = str(bundle.version.get('tool', ''))
+    lacks = _incomplete(bundle.app / PREVIOUS)
+    if lacks:
+        raise Stop(
+            '保留的上一个版本缺少文件，不能回去。现在的版本没有改动。',
+            'The earlier version kept here lacks files, so going back is not possible. The present version was not changed.',
+            lacks,
+        )
+    leaving = bundle.version
+    gone = str(leaving.get('tool', ''))
     _replace(bundle.app, bundle.app / PREVIOUS)
     # the version left is not offered again at once (that would undo the going back); a newer one, or this one copied in anew, is
     record = {'installed': back, 'went_back': True}
@@ -369,4 +428,6 @@ def go_back(bundle):
         record['declined'] = _declined_now(bundle, gone)
     with contextlib.suppress(OSError):
         write_json(bundle.settings / 'update.json', record)
+    with contextlib.suppress(OSError):
+        write_json(bundle.settings / STAY, {'not': {'tool': gone, 'bundleRevision': leaving.get('bundleRevision')}})
     return back

@@ -2,10 +2,10 @@ import csv
 import os
 from built_tool import TOOL as BUILT_TOOL
 import shutil
-import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
+from folders import fresh
 from model3d_studio import checks, coordinator, jobs, storage
 from model3d_studio.bundle import Bundle
 from model3d_studio.packcheck import Stop
@@ -13,9 +13,7 @@ from model3d_studio.packcheck import Stop
 
 class Storage(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(prefix='Studio 离线 ')
-        self.addCleanup(tmp.cleanup)
-        b = self.b = Bundle(tmp.name)
+        b = self.b = Bundle(fresh(self, 'Studio 离线 '))
         b.settings.mkdir(parents=True)
         b.finished.mkdir()
         folder = b.jobs / 'p00000001_t001-1'

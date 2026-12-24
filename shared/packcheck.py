@@ -32,6 +32,7 @@ QUIET = 30 * 60
 LOOK_EVERY = 5  # seconds between looks at the log's and the output's size
 # The packer and the checker never take longer than this: a base, and some seconds per frame of the shot
 CEILING, PER_FRAME = 60 * 60, 30
+ENDING = 30  # seconds a program and all it started get to be gone after they were ended; a Blender that draws was seen to need 8
 
 
 class Stop(Exception):
@@ -80,10 +81,21 @@ def split_name(text):
 # ---------- Processes ----------
 
 
-class _Job:
-    """A Windows job object: closing it ends every process inside, also when this program itself is killed"""
+def die_together():
+    """Every program this one starts from now on ends when this one ends or is killed (studio.py, which the window stops with Cancel)"""
+    global _mine
+    if WINDOWS and _mine is None:
+        _mine = _Job()
 
-    def __init__(self, proc):
+
+_mine = None
+
+
+class _Job:
+    """A Windows job object: closing it ends every process inside, also when this program itself is killed.
+    proc: the program to put in it; None: this program itself, with all it starts"""
+
+    def __init__(self, proc=None):
         import ctypes
         from ctypes import wintypes
 
@@ -113,10 +125,12 @@ class _Job:
         self.kernel, self.handle = k, k.CreateJobObjectW(None, None)
         info = Extended()
         info.basic.flags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        k.GetCurrentProcess.restype = wintypes.HANDLE
+        handle = int(proc._handle) if proc else k.GetCurrentProcess()
         if self.handle:
             if not k.SetInformationJobObject(
                 self.handle, 9, ctypes.byref(info), ctypes.sizeof(info)
-            ) or not k.AssignProcessToJobObject(self.handle, int(proc._handle)):
+            ) or not k.AssignProcessToJobObject(self.handle, handle):
                 self.close()
 
     def close(self):
@@ -124,22 +138,83 @@ class _Job:
             self.kernel.CloseHandle(self.handle)
             self.handle = None
 
+    def _inside(self):
+        """The numbers of the processes in the job now"""
+        import ctypes
+        from ctypes import wintypes
 
-def _end_tree(proc):
-    if WINDOWS:
-        subprocess.run(
-            ['taskkill', '/PID', str(proc.pid), '/T', '/F'],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            creationflags=NO_WINDOW,
-            check=False,
-        )
-    else:
-        with contextlib.suppress(ProcessLookupError):
-            os.killpg(proc.pid, signal.SIGKILL)
-    with contextlib.suppress(subprocess.TimeoutExpired):
-        proc.wait(timeout=20)
+        class Inside(ctypes.Structure):
+            _fields_ = [('assigned', wintypes.DWORD), ('listed', wintypes.DWORD), ('pids', ctypes.c_size_t * 1024)]
+
+        got = Inside()
+        self.kernel.QueryInformationJobObject(self.handle, 3, ctypes.byref(got), ctypes.sizeof(got), None)
+        return got.pids[: got.listed]
+
+    def end(self, seconds=ENDING):
+        """End every process in the job and wait until they are gone: Windows only begins to end them when it is asked, and until then
+        they hold their files. Nothing outside the job is touched. → the numbers of those still there after that many seconds"""
+        import ctypes
+        from ctypes import wintypes
+
+        k = self.kernel
+        k.QueryInformationJobObject.argtypes = [
+            wintypes.HANDLE,
+            ctypes.c_int,
+            ctypes.c_void_p,
+            wintypes.DWORD,
+            ctypes.c_void_p,
+        ]
+        k.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
+        k.OpenProcess.restype = wintypes.HANDLE
+        k.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        k.IsProcessInJob.argtypes = [wintypes.HANDLE, wintypes.HANDLE, ctypes.POINTER(wintypes.BOOL)]
+        deadline, held = time.monotonic() + seconds, {}
+        try:
+            while True:
+                inside = self._inside()
+                for pid in inside:
+                    if pid in held:
+                        continue
+                    process = k.OpenProcess(
+                        0x101000, False, pid
+                    )  # SYNCHRONIZE, PROCESS_QUERY_LIMITED_INFORMATION: to wait only
+                    ours = wintypes.BOOL()
+                    if process and k.IsProcessInJob(process, self.handle, ctypes.byref(ours)) and ours:
+                        held[pid] = process
+                    elif process:
+                        k.CloseHandle(process)  # it ended, and Windows gave its number to another
+                k.TerminateJobObject(self.handle, 1)
+                left = {pid for pid, process in held.items() if k.WaitForSingleObject(process, 0)}
+                if not left and not inside:
+                    return []
+                if time.monotonic() > deadline:
+                    return sorted(left | set(inside))
+                time.sleep(0.02)
+        finally:
+            for process in held.values():
+                k.CloseHandle(process)
+            self.close()
+
+
+def _end_tree(proc, job):
+    """End a program and all it started → what may still run, in words ('' when all have ended)"""
+    left = []
+    if job and job.handle:
+        left = job.end()
+    elif proc.poll() is None:
+        if (
+            WINDOWS
+        ):  # by its own handle alone: what it started cannot be told for sure from other programs without a job
+            proc.kill()
+            left = ['unknown: no job object']
+        else:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(proc.pid, signal.SIGKILL)
+    try:
+        proc.wait(timeout=2 if left else ENDING)
+    except subprocess.TimeoutExpired:
+        left = left or [proc.pid]
+    return ', '.join(str(pid) for pid in left)
 
 
 def _grown(log, grows):
@@ -156,7 +231,8 @@ def _grown(log, grows):
 
 
 def run(tools, args, log, watch=None, *, out=None, quiet=QUIET, ceiling=None, grows=()):
-    """Run a command to its end with its output in log: (exit code, output). Cancel ends its whole process tree.
+    """Run a command to its end with its output in log: (exit code, output). Cancel ends its whole process tree, and
+    returns when that is gone (Stop, when something of it does not end).
     out: a file for the program's standard output alone (its messages, stderr, still go to log), for programs whose answer is on stdout.
     quiet: seconds without any growth of the log, out or the grows folders after which the program counts as hung; ceiling: seconds
     it may take at most. Either one ends the process tree and raises Stop"""
@@ -178,10 +254,12 @@ def run(tools, args, log, watch=None, *, out=None, quiet=QUIET, ceiling=None, gr
         job = _Job(proc) if WINDOWS else None
         began = last = time.monotonic()
         seen, look = None, began
+        done = False
         try:
             while True:
                 try:
                     proc.wait(timeout=0.25)
+                    done = True
                     break
                 except subprocess.TimeoutExpired:
                     if tools.cancelled and tools.cancelled():
@@ -207,14 +285,13 @@ def run(tools, args, log, watch=None, *, out=None, quiet=QUIET, ceiling=None, gr
                                 f'{args}',
                             ) from None
         finally:
-            # Close our kill-on-close job first. taskkill may not be available on
-            # restricted desktops, and waiting for it used to delay Cancel by 20s.
-            if job and job.handle:
-                job.close()
-                with contextlib.suppress(subprocess.TimeoutExpired):
-                    proc.wait(timeout=2)
-            if proc.poll() is None:
-                _end_tree(proc)
+            left = _end_tree(proc, job)
+            if left and not done:  # never say "cancelled" while something still works on the shot
+                raise Stop(
+                    '已经要求停止，但有程序还没有结束。请等一分钟再试；仍然这样，请重新启动电脑。',
+                    'It was told to stop, but a program has not ended yet. Wait a minute and try again; if it stays so, restart the PC.',
+                    f'still running: {left}\n{args}',
+                )
     return proc.returncode, log.read_text('utf-8', 'replace')
 
 

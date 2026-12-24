@@ -14,6 +14,8 @@ class Shot:
     marks: int = 0
     problem: list | None = None  # why it cannot be opened
     job: object = None  # jobs.Job
+    title: str = ''  # the name of the file it came from
+    time: float = 0.0  # when it was worked on last
 
 
 @dataclass
@@ -28,11 +30,8 @@ class Person:
 class Model:
     local: dict = field(default_factory=dict)
     inventory: list = field(default_factory=list)
-    drawer: str = ''
     peek: str = ''
     resume: str = ''
-    preview_info: str = ''
-    stats: dict = field(default_factory=dict)
     step: int = 1
     reached: int = 1  # steps that can be opened
     shots: list = field(default_factory=list)
@@ -44,10 +43,12 @@ class Model:
     unfit: list = field(default_factory=list)  # start-up tests that failed
     zips: list = field(default_factory=list)  # ZIPs that could not be unpacked
     cut: list = field(default_factory=list)  # shots whose check was cut off
-    uploads: list = field(default_factory=list)  # finished ZIPs not yet marked as uploaded (upload.waiting)
-    copied_zip: str = ''  # the ZIP just put on the clipboard
-    drives: list = field(default_factory=list)  # USB sticks plugged in (upload.drives), looked at with the list
-    handed: str = ''  # what the last copy to a USB stick did, for the tasker
+    backups: list = field(default_factory=list)  # (time, folder) of shots another version replaced, the newest first
+    asks_video: str = ''  # the file being opened, which has no original video beside it
+    exported: str = ''  # the file the last export made
+    video_guess: str = ''  # the only video in its folder, used only when the tasker says so
+    same_file: tuple | None = None  # (file, video, without, choice) that open_path was asked for last
+    asks_same: str = ''  # the shot (package) made before from the same content, opened from another place
     shown: bool = False  # Show me was pressed for the open card (the practice guide waits for it)
     zoomed: bool = False  # the camera view is zoomed in on a problem
     flash: tuple | None = None  # (point in the world, time) of the part Show me points at
@@ -61,6 +62,10 @@ class Model:
     report: dict | None = None  # the checker's raw report
     result: dict | None = None  # the last check: outcome, score, left_out, zip
     stale: bool = False  # the work changed since
+    failed: dict | None = (
+        None  # {'at', 'zh', 'en'}: a later check that could not run, beside the result that still counts
+    )
+    looked_from: dict | None = None  # where the tasker was before looking at the original (copies.view_original)
     checked_stamp: dict | None = None
     issues: bool = False  # problem list within Fix
     cancelled: bool = False
@@ -85,6 +90,7 @@ class Model:
     progress: dict | None = None  # {'kind', 'stage', 'n', 'of', 'done', 'total', 'seconds'}
     help: bool = False  # the Help page is open
     helped: str = ''  # the help file just made (its name)
+    help_path: str = ''  # and where it is
     compare_video: str = ''  # the comparison video just made (its path)
     updates: list = field(
         default_factory=list
@@ -94,11 +100,6 @@ class Model:
     # the list and the session (kept from shot to shot)
     help_contents: list = field(default_factory=list)  # what the help file would hold, shown on Help
     incoming: list = field(default_factory=list)  # jobs.Job of read-only copies the app put in jobs/.incoming
-    hand_failed: str | None = None  # the package (or '*') whose copy to a USB stick failed: its button says Try again
-    picked: bool = False  # the tasker chose a shot in the list: it is not put in order again
-    listed: object = None  # the shots list the order was made for
-    still: tuple | None = None  # (package, icon, seconds): the chosen shot's picture in the list
-    requested: object = None  # the job whose picture is being made
     favorites: list = field(default_factory=list)
     recent: list = field(default_factory=list)
     record_effort: bool = False  # the tasker agreed to time their edits (desk)
@@ -106,9 +107,6 @@ class Model:
     copied_card: str | None = None  # the card whose details were just copied
     show_others: bool = False  # the "other notes" of the problem list are open
     staged: tuple | None = None  # (models import, facts): a model waiting to be accepted
-    upload_state: dict = field(
-        default_factory=dict
-    )  # package -> what upload.py says about its ZIP, read when the list is (see flow.refresh)
     # the open shot (reset_shot puts them back for each shot)
     motion_review: dict | None = None
     resume_at: object = None
@@ -125,18 +123,16 @@ class Model:
     wipe_image: object = None
     old_opacity: float | None = None
     reference: tuple | None = None
-    mark: object = None
     trail: list = field(default_factory=list)
-    support: str = ''
     pins: dict = field(default_factory=dict)
     landmarks: list = field(default_factory=list)
     measure: dict = field(default_factory=dict)
-    focus: object = None
     last_view: object = None
     play_range: object = None
     neighbors: tuple | None = None
     unknown_people: list = field(default_factory=list)
     unsupported: list = field(default_factory=list)
+    guessed: set = field(default_factory=set)  # people whose name ("person 1") nobody gave or confirmed
     video_identity: str = ''
     placing_on: str = ''
     footprint: str = ''
@@ -148,7 +144,6 @@ class Model:
         'edit_clock',
         'actors',
         'drawer',
-        'preview_info',
         'restore_fix',
         'last_offset',
         'anchor',
@@ -158,13 +153,10 @@ class Model:
         'wipe_image',
         'old_opacity',
         'reference',
-        'mark',
         'trail',
-        'support',
         'pins',
         'landmarks',
         'measure',
-        'focus',
         'last_view',
         'play_range',
         'neighbors',
@@ -209,13 +201,24 @@ class Model:
         'zoomed',
         'flash',
         'no_auto_side',
+        'exported',
+        'asks_video',
+        'video_guess',
+        'asks_same',
+        'same_file',
+        'failed',
+        'looked_from',
+        'guessed',
         'local',
     )
 
     def reset_shot(self):
         """Everything about one shot back to how a new Model has it, so that nothing of the last shot shows on the next"""
+        self.reset(self.SHOT)
+
+    def reset(self, names):
         fresh = Model()
-        for name in self.SHOT:
+        for name in names:
             setattr(self, name, getattr(fresh, name))
 
     @property

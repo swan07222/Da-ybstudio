@@ -2,11 +2,11 @@ import io
 import json
 from pathlib import Path
 import subprocess
-import tempfile
 import unittest
 import zipfile
 
-from model3d_studio import jobs
+from folders import fresh
+from model3d_studio import fsutil, jobs, shot
 from model3d_studio.packcheck import Stop
 
 P = 'p0a1b2c3d_t001-1'
@@ -14,9 +14,7 @@ P = 'p0a1b2c3d_t001-1'
 
 class Jobs(unittest.TestCase):
     def setUp(self):
-        holder = tempfile.TemporaryDirectory(prefix='工具 ')
-        self.addCleanup(holder.cleanup)
-        self.dir = Path(holder.name)
+        self.dir = fresh(self)
 
     def make(self, facts=None, package=P):
         f = self.dir / package
@@ -224,17 +222,79 @@ class Jobs(unittest.TestCase):
         from unittest.mock import patch
 
         incoming = self.revision()
-        rename = Path.rename
+        rename = fsutil.replace
 
         def fail(path, target):
             if path == incoming:
                 raise PermissionError
             return rename(path, target)
 
-        with patch.object(Path, 'rename', fail), self.assertRaises(PermissionError):
+        with patch.object(fsutil, 'replace', fail), self.assertRaises(PermissionError):
             jobs.apply_revision(self.dir, incoming)
         self.assertEqual(jobs.Job(self.dir / P).blend.read_bytes(), b'local')
         self.assertTrue(incoming.exists())
+
+    def test_a_state_held_by_another_program_is_never_replaced_by_less(self):
+        from unittest.mock import patch
+
+        job = self.make()
+        job.open_copy()
+        job.save_state(people=['a'], links={'a': 'b'})
+        real = Path.read_bytes
+        with patch.object(fsutil, 'RETRY', (0,)), patch.object(shot, '_read_dict', lambda file: (None, 'unreadable')):
+            self.assertEqual(job.state.get('people'), ['a'], 'as it was read last')
+            self.assertRaises(OSError, job.save_state, notes='x')
+            self.assertRaises(OSError, job.open_copy)
+        self.assertEqual(json.loads(real(job.state_file))['links'], {'a': 'b'})
+
+    def test_a_lost_work_file_comes_back_from_its_last_save(self):
+        from model3d_studio import versions
+
+        job = self.make()
+        job.open_copy().write_bytes(b'my work')
+        versions.keep(job, always=True)
+        job.blend.unlink()
+        self.assertEqual(job.open_copy().read_bytes(), b'my work')
+        self.assertTrue(job.recovered)
+
+    def test_one_unreadable_note_hides_nothing(self):
+        from unittest.mock import patch
+
+        job = self.make()
+        (job.folder / 'review').mkdir()
+        (job.folder / 'review/a.txt').write_text('x')
+        with patch.object(Path, 'read_text', side_effect=PermissionError):
+            self.assertEqual(jobs.Job(job.folder).notes, '')
+
+    def test_a_folder_of_zips_called_like_a_shot(self):
+        inner = io.BytesIO()
+        with zipfile.ZipFile(inner, 'w') as z:
+            z.writestr('target/original.mp4', b'v')
+            z.writestr('model_3d/x.blend', b'b')
+        self.zip({f'Test/{P}.zip': inner.getvalue()}, 'test-1.zip')
+        self.zip({f'p9_t009-1/{P}.zip': inner.getvalue()}, 'other.zip')
+        found, errors = jobs.load_all(self.dir)
+        self.assertEqual(([j.package for j in found], errors), ([P], []))
+
+    def test_a_zip_that_failed_is_not_read_at_every_look(self):
+        from unittest.mock import patch
+
+        (self.dir / 'bad.zip').write_bytes(b'PK nothing')
+        first = jobs.load_all(self.dir)[1]
+        with patch.object(jobs, 'import_zip', side_effect=AssertionError('read again')):
+            again = jobs.load_all(self.dir)[1]
+        self.assertEqual([(n, s.en) for n, s in again], [(n, s.en) for n, s in first])
+        with patch.object(jobs, 'import_zip', return_value=([], [])) as read:
+            jobs.load_all(self.dir, again=['bad.zip'])
+        read.assert_called_once()
+
+    def test_a_full_disk_is_tried_again(self):
+        from unittest.mock import patch
+
+        self.zip({f'{P}/start.blend': b'b', f'{P}/target/original.mp4': b'v'}, 'a.zip')
+        with patch.object(jobs, '_extract', side_effect=OSError(28, 'full')):
+            self.assertIn('disk space', jobs.load_all(self.dir)[1][0][1].en)
+        self.assertEqual(jobs.load_all(self.dir)[1], [])
 
     def test_standalone_repair(self):
         self.zip({'target/original.mp4': b'v', 'model_3d/x.blend': b'b'}, f'{P}-repair.zip')

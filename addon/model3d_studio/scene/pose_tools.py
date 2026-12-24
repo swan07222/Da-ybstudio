@@ -1,0 +1,257 @@
+"""Posing people on the standard rig over several frames: turning the whole person, pinned feet, walking.
+
+The rest of posing is asked for here too: saved poses (pose_keys), a pose by itself (pose_body), ready poses (pose_ready), dragging a handle
+(pose_drag), the floor under a person (ground). Nothing here is drawn or asked; ui/ and picture/ do that."""
+
+from __future__ import annotations
+
+import math
+
+import bpy
+from mathutils import Matrix, Quaternion, Vector
+
+from . import frames as F
+from .geometry import inverse, lowest_point, world_points
+from .ground import FLAT as FLAT, body_meshes as body_meshes, gap as gap, lift as lift, sit as sit
+from .ground import surface as surface, surface_bounds as surface_bounds, surface_hit as surface_hit
+from .pose_body import (
+    FRONT,
+    UP,
+    Body,
+    about,
+    apply as apply,
+    capture as capture,
+    handle_value,
+    limb_length,
+    mirrored as mirrored,
+)
+from .pose_body import rest_point, sticks as sticks, tilt
+from .pose_drag import Drag as Drag
+from .pose_keys import BENDS as BENDS, ENDS as ENDS, PLACED as PLACED, _all_at as _all_at, _at, _curve, _rest as _rest
+from .pose_keys import channels as channels, clear as clear, commit as commit, hold as hold, is_standard as is_standard
+from .pose_keys import pose_frames as pose_frames, poses_at as poses_at, put as put, remove_pose as remove_pose
+from .pose_keys import shift_pose as shift_pose, values as values, write as write
+from .pose_ready import READY as READY, ready as ready, ready_picture as ready_picture
+from .fcurves import set_way
+from .rig_names import BONES as BONES, CHAINS as CHAINS, LIMBS as LIMBS, limb_of_side
+
+_points, _low = world_points, lowest_point  # the names the drawing and the tools ask for
+
+LANDS = 0.4  # metres: after a walk, a step this close to the surface under it is put on it
+
+
+def turn_person(rig, angle, first=None, ease=6):
+    """Turn the whole person about the upright line through their hips of now, by angle (radians, to the left seen from above). The whole
+    shot (first None), or from first on, coming smoothly over the ease frames before it. Only the body control (master) changes, so the
+    pose itself stays as it is, and nothing else in the room (the camera) is touched. Returns the frames that changed"""
+    scene = bpy.context.scene
+    up = (inverse(rig.matrix_world.to_3x3()) @ UP).normalized()
+    pivot = rig.pose.bones['pelvis'].head.copy()
+    rest = _rest(rig, 'master')
+    found, now = _curve(rig), values(rig)
+    frames = set(pose_frames(rig)) | {scene.frame_current}
+    if first is not None:
+        # every frame of the turn, from the last one that keeps the place it has: between two keys the place goes straight and the turn
+        # goes round, so the hips would leave their spot
+        coming = range(max(scene.frame_start, first - ease - 1), first + 1)
+        frames = {f for f in frames if f >= first} | set(coming)
+    table = {}
+    for f in sorted(frames):
+        w = 1.0 if first is None or f >= first else max(0.0, 1 - (first - f) / (ease + 1))
+        w = _soft(w)
+        loc, rot = _at(found, ('master', 'location'), f, now), _at(found, ('master', 'rotation_quaternion'), f, now)
+        m = about(pivot, up, angle * w) @ rest @ Matrix.LocRotScale(loc, rot, None)
+        basis = rest.inverted() @ m
+        table[f] = {('master', 'location'): basis.translation, ('master', 'rotation_quaternion'): basis.to_quaternion()}
+    write(rig, table)
+    return sorted(table)
+
+
+def pin(rig, ik, first, last, ease=4):
+    """Keep a foot or hand on one spot from first to last; a foot moves up and down as before. Around it the limb comes and goes in a few frames.
+    Returns the frames that change"""
+    scene = bpy.context.scene
+    a, b = max(scene.frame_start, first - ease), min(scene.frame_end, last + ease)
+    place, master = {}, {}
+    for f in range(a, b + 1):
+        scene.frame_set(f)
+        place[f] = rig.matrix_world @ rig.pose.bones[ik].matrix.translation
+        master[f] = rig.pose.bones['master'].matrix.copy()
+    middle = [place[f] for f in range(first, last + 1)]
+    spot = Vector([sorted(p[i] for p in middle)[len(middle) // 2] for i in (0, 1, 2)])
+    table = {}
+    for f in range(a, b + 1):
+        w = 1 if first <= f <= last else (f - a) / max(1, first - a) if f < first else (b - f) / max(1, b - last)
+        w = _soft(w)
+        p = Vector(
+            (
+                place[f].x + (spot.x - place[f].x) * w,
+                place[f].y + (spot.y - place[f].y) * w,
+                place[f].z if ik.startswith('foot') else place[f].z + (spot.z - place[f].z) * w,
+            )
+        )
+        table[f] = {(ik, 'location'): handle_value(rig, ik, master[f], p)}
+    write(rig, table, 'LINEAR')
+    return a, b
+
+
+WALK_START = 8  # frames at most in which a person leaves the pose they stood in
+WALK_ARMS = 12  # and in which their arms and head do
+WALK_OVER = (12, 24)  # frames in which they go over into what comes after the walk: at least, at most
+
+
+def _soft(w):
+    return w * w * (3 - 2 * w)
+
+
+def between(rig, a, b, w):
+    """The pose w of the way from pose a to pose b (values of all channels). The hips go straight from the one place to the other: the
+    body control may be metres away from them and turned another way in the two poses, and would swing the person round in an arc"""
+    out = {}
+    for key in a:
+        p, q = a[key], b[key]
+        out[key] = p.lerp(q, w) if key[1] == 'location' else p.slerp(q if p.dot(q) >= 0 else -q, w)
+    rest = _rest(rig, 'master')
+    home = rest.inverted() @ _rest(rig, 'pelvis')
+
+    def hips(v):
+        """Seen from the rest place of the body control, before its own location"""
+        return v['master', 'rotation_quaternion'] @ (home @ v['pelvis', 'location'])
+
+    at = (a['master', 'location'] + hips(a)).lerp(b['master', 'location'] + hips(b), w)
+    out['master', 'location'] = at - hips(out)
+    return out
+
+
+def walk(rig, first, last, to, skip=()):
+    """Walk from where the person is on first to a point on the floor on last: whole steps, the standing foot does not slide. What comes
+    later goes on from the new place"""
+    scene = bpy.context.scene
+    scene.frame_set(first)
+    start = capture(rig)['at']
+    floor = rig.pose.bones['master'].matrix.translation.z
+    goal = inverse(rig.matrix_world) @ to
+    goal.z = 0
+    way = goal - start
+    if way.length < 0.2 or last - first < 4:
+        return False
+    scene.frame_set(last)
+    move = goal - capture(rig)['at']
+    later = poses_at(rig, [f for f in pose_frames(rig) if f > last])
+    standing = _all_at(rig, first)
+    # what was there after the walk, to go over into it on every frame of a stretch (never across a cut)
+    over = (
+        min(max(WALK_OVER[0], min(later, default=last) - last), WALK_OVER[1], F.bounds(last)[1] - last) if later else 0
+    )
+    after = poses_at(rig, range(last + 1, last + over + 1))
+    if first > scene.frame_start:
+        write(rig, {first - 1: _all_at(rig, first - 1)})
+    steps = _Steps(rig, first, last, start, way, floor)
+    table = steps.poses()
+    clear(rig, first, scene.frame_end)
+    write(rig, table, 'LINEAR')
+    by = _rest(rig, 'master').to_3x3().inverted() @ Vector((move.x, move.y, 0))
+    for held in (*later.values(), *after.values()):
+        held['master', 'location'] = held['master', 'location'] + by
+    if later:  # nothing saved after the walk when it ends on the last pose
+        write(rig, later)
+    _land(rig, table, skip)
+    _join(rig, first, last, steps.count, standing, after)
+    scene.frame_set(first)
+    return True
+
+
+class _Steps:
+    """The poses of a walk on a level floor, from start (in the rig's space) along way"""
+
+    def __init__(self, rig, first, last, start, way, floor):
+        self.rig, self.first, self.last, self.start, self.floor = rig, first, last, start, floor
+        self.legs, self.arms = CHAINS[1::2], CHAINS[0::2]
+        thigh, shin = limb_of_side('L', 'thigh'), limb_of_side('L', 'shin')
+        self.leg = limb_length(rig, thigh, shin)
+        hips = rest_point(rig, 'pelvis')
+        # the hips with straight legs
+        self.tall = rest_point(rig, 'foot_ik.L').z + self.leg + hips.z - rest_point(rig, LIMBS[thigh]).z
+        self.count = max(1, min(max(1, round(way.length / (self.leg * 0.65))), (last - first) // 2 - 1))
+        self.each = way / self.count
+        self.turn = Quaternion(UP, math.atan2(way.x, -way.y))
+        self.home = {}  # where each foot stands, seen from the point under the hips
+        for *_, ik in self.legs:
+            foot = rest_point(rig, ik)
+            self.home[ik] = self.turn @ Vector((foot.x - hips.x, foot.y - hips.y, foot.z))
+        self.table = {}
+
+    def poses(self):
+        """{frame: pose}: a pose where each foot comes down, and one halfway through its step"""
+        start, each, first, count = self.start, self.each, self.first, self.count
+        feet, spots = {ik: start + self.home[ik] for ik in self.home}, [0, 0]
+        self._stand(first, start, feet, 0, self._sink(0))
+        for n in range(count + 1):  # the last one brings the feet together
+            ik = self.legs[n % 2][2]
+            f0, f1 = (first + round((self.last - first) * k / (count + 1)) for k in (n, n + 1))
+            old = sum(spots) / 2
+            spots[n % 2] = min(n + 1, count)
+            new = sum(spots) / 2
+            target = start + each * spots[n % 2] + self.home[ik]
+            if f1 - f0 > 1:
+                half = {**feet, ik: (feet[ik] + target) / 2 + Vector((0, 0, self.leg * 0.12))}
+                self._stand((f0 + f1) // 2, start + each * (old + new) / 2, half, 0, self._sink(each.length * 0.4))
+            feet[ik] = target
+            swing = 0 if n == count else 1 if n % 2 else -1
+            self._stand(f1, start + each * new, feet, swing, self._sink(each.length * abs(spots[0] - spots[1])))
+        return self.table
+
+    def _sink(self, apart):
+        """How far the hips go down between two feet"""
+        return self.leg * 0.015 + self.leg - math.sqrt(max(0, self.leg * self.leg - apart * apart / 4))
+
+    def _stand(self, frame, at, feet, swing, low):
+        """One pose: the hips over at, the feet where they are told, the arms swinging against the legs"""
+        rig, turn, floor = self.rig, self.turn, self.floor
+        rest, master = _rest(rig, 'master'), rig.pose.bones['master']
+        m = Matrix.LocRotScale(at + turn @ rest.translation + Vector((0, 0, floor)), turn @ rest.to_quaternion(), None)
+        basis = rest.inverted() @ m
+        master.location, master.rotation_quaternion = basis.translation, basis.to_quaternion()
+        body = Body(rig)
+        body.m['master'] = m
+        body.set('pelvis', turn @ tilt(2), at + Vector((0, 0, floor + self.tall - low)))
+        body.set('chest', turn @ tilt(4))
+        body.set('head', turn)
+        for upper, lower, ik in self.legs:
+            body.limb(upper, lower, ik, feet[ik] + Vector((0, 0, floor)), turn @ FRONT)
+        for upper, lower, ik in self.arms:
+            sign = 1 if ik.endswith('L') else -1
+            joint, arm = body.home(LIMBS[upper]).translation, limb_length(rig, upper, lower)
+            hand = joint + turn @ Vector((sign * 0.06, sign * swing * 0.35, -0.9)) * arm
+            body.limb(upper, lower, ik, hand, turn @ FRONT)
+        self.table[frame] = values(rig)
+
+
+def _land(rig, frames, skip):
+    """Put the poses of a walk on the real surface, whatever the feet look like"""
+    scene, still = bpy.context.scene, {}
+    for f in sorted(frames):
+        scene.frame_set(f)
+        off = gap(scene, rig.parent, skip, still)
+        if off is not None and abs(off) < LANDS:
+            lift(rig.parent, rig, -off)
+            rig.pose.bones['master'].keyframe_insert('location', frame=f, group='master')
+    set_way(rig, 'LINEAR', frames, 'pose.bones["master"].location'.__eq__)
+
+
+def _join(rig, first, last, steps, standing, after):
+    """Out of the pose they stood in, and over into what comes after the walk (after: {frame: pose}). The body and the legs go over in
+    about the first half step (it may be a turn right round), the arms and the head with more time, as a hand may be far off"""
+    legs = max(1, min(6, (last - first) // 4), min(WALK_START, (last - first) // (2 * (steps + 1))))
+    arms = max(legs, min(WALK_ARMS, (last - first) // 2))
+    blend = {first: standing}
+    for f, walking in poses_at(rig, range(first + 1, first + arms + 1)).items():
+        quick = between(rig, standing, walking, _soft(min(1, (f - first) / legs)))
+        slow = between(rig, standing, walking, _soft((f - first) / arms))
+        blend[f] = {
+            k: (slow if k[0].startswith(('upper_arm', 'forearm', 'hand_ik', 'head')) else quick)[k] for k in quick
+        }
+    arrived = _all_at(rig, last)
+    for f, pose in after.items():
+        blend[f] = between(rig, arrived, pose, _soft((f - last) / len(after)))
+    write(rig, blend, 'LINEAR')

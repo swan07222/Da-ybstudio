@@ -1,4 +1,4 @@
-"""Quick check: the client's own exporter and the client's own geometry module on a copy of the work, without rendering. It leaves out the
+"""Find problems: the client's own exporter and the client's own geometry module on a copy of the work, without rendering. It leaves out the
 package, the rebuild test and everything that needs the rendered video, so it is never the final result.
 
 As a script (run by the bundle's Python): quick.py CHECKER_FOLDER CLIP_FOLDER HINTS.json OUT.json"""
@@ -36,25 +36,69 @@ def main(vendor, clip, hints, out):
     )
 
 
+def _export(tools, blend, scene, log, bounds):
+    """The client's own exporter on blend: scene.json"""
+    from .packcheck import Stop, run
+
+    code, said = run(
+        tools,
+        [
+            tools.blender,
+            '--background',
+            '--factory-startup',
+            '--disable-autoexec',
+            '--python-exit-code',
+            '1',
+            blend,
+            *bounds,
+            '--python',
+            tools.script('white-model-reference-pack', 'blender_ops.py'),
+            '--',
+            'export',
+            '--out',
+            scene,
+        ],
+        log,
+    )
+    if code or not scene.is_file():
+        raise Stop(
+            '场景里有不能打包的内容，“查找问题”没有完成。',
+            'The scene holds something that cannot be packed, so Find problems did not finish.',
+            said[-1500:],
+        )
+
+
+def _measure(tools, clip, temp, report, size):
+    """The client's own geometry module (main() above, in a process of its own) on the exported clip"""
+    from .packcheck import Stop, run
+
+    pixel = ((report or {}).get('layers') or {}).get('pixel') or {}
+    hints, out = temp / 'hints.json', temp / 'out.json'
+    cuts = (pixel.get('cuts') or {}).get('all_frames')
+    hints.write_text(json.dumps({'cuts': cuts, 'steps': pixel.get('step_sad'), 'size': size}), 'utf-8')
+    vendor = tools.skills / 'white-model-script-qc/scripts/vendor'
+    code, said = run(
+        tools, [tools.python, '-s', Path(__file__).resolve(), vendor, clip, hints, out], temp / 'measure.log'
+    )
+    if code or not out.is_file():
+        raise Stop(
+            '“查找问题”没有完成。请用“最终检查”。',
+            'Find problems did not finish. Use “Final check” instead.',
+            said[-1500:],
+        )
+    return json.loads(out.read_text('utf-8'))
+
+
 def quick_check(bundle, job, report, size, progress=None, cancelled=None, *, experimental_range=None):
     """The raw findings on the saved work, in the layout of the checker's report. report: the last full one, which knows the cuts of the video"""
-    from .checks import check_series
-    from .packcheck import Stop, Tools, new_folder, remove_folder, run
+    from .checks import check_series, tools_of
+    from .packcheck import new_folder, remove_folder
 
-    bundle.temp.mkdir(parents=True, exist_ok=True)
-    temp = new_folder(bundle.temp)
+    bundle.scratch.mkdir(parents=True, exist_ok=True)
+    temp = new_folder(bundle.scratch)
     lock = (temp / 'running').open('w')
     try:
-        tools = Tools(
-            skills=bundle.skills,
-            python=str(bundle.python),
-            blender=str(bundle.blender),
-            ffmpeg=str(bundle.ffmpeg),
-            ffprobe=str(bundle.ffprobe),
-            env={**bundle.env(temp), 'BLENDER_BIN': str(bundle.blender)},
-            progress=progress,
-            cancelled=cancelled,
-        )
+        tools = tools_of(bundle, temp, progress, cancelled, BLENDER_BIN=str(bundle.blender))
         began = time.monotonic()
         tools.tell('export')
         clip = temp / job.package
@@ -70,58 +114,14 @@ def quick_check(bundle, job, report, size, progress=None, cancelled=None, *, exp
             if not 1 <= a <= b:
                 raise ValueError('Expected a positive, ordered frame range')
             bounds = ['-s', str(int(a)), '-e', str(int(b))]
-        code, said = run(
-            tools,
-            [
-                bundle.blender,
-                '--background',
-                '--factory-startup',
-                '--disable-autoexec',
-                '--python-exit-code',
-                '1',
-                blend,
-                *bounds,
-                '--python',
-                tools.script('white-model-reference-pack', 'blender_ops.py'),
-                '--',
-                'export',
-                '--out',
-                scene,
-            ],
-            temp / 'export.log',
-        )
-        if code or not scene.is_file():
-            raise Stop(
-                '场景里有不能打包的内容，快速检查没有完成。',
-                'The scene holds something that cannot be packed, so the quick check did not finish.',
-                said[-1500:],
-            )
+        _export(tools, blend, scene, temp / 'export.log', bounds)
         measured = time.monotonic()
         tools.tell('measure')
-        pixel = ((report or {}).get('layers') or {}).get('pixel') or {}
-        (temp / 'hints.json').write_text(
-            json.dumps(
-                {'cuts': (pixel.get('cuts') or {}).get('all_frames'), 'steps': pixel.get('step_sad'), 'size': size}
-            ),
-            'utf-8',
-        )
-        vendor = bundle.skills / 'white-model-script-qc/scripts/vendor'
-        code, said = run(
-            tools,
-            [bundle.python, '-s', Path(__file__).resolve(), vendor, clip, temp / 'hints.json', temp / 'out.json'],
-            temp / 'measure.log',
-        )
-        if code or not (temp / 'out.json').is_file():
-            raise Stop(
-                '快速检查没有完成。请用“检查我的工作”。',
-                'The quick check did not finish. Use "Check my work" instead.',
-                said[-1500:],
-            )
-        report = json.loads((temp / 'out.json').read_text('utf-8'))
+        found = _measure(tools, clip, temp, report, size)
         if bounds:
-            report['partial'] = [a, b]
-        report['timings'] = {'export': round(measured - began, 3), 'geometry': round(time.monotonic() - measured, 3)}
-        return report
+            found['partial'] = [a, b]
+        found['timings'] = {'export': round(measured - began, 3), 'geometry': round(time.monotonic() - measured, 3)}
+        return found
     finally:
         lock.close()
         remove_folder(temp)

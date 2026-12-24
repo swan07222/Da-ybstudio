@@ -5,11 +5,11 @@ import json
 import os
 from pathlib import Path
 import re
-import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest import mock
 
+from folders import fresh
 from model3d_studio import fsutil, status
 
 
@@ -20,9 +20,7 @@ def shown(**changes):
 
 class Status(unittest.TestCase):
     def setUp(self):
-        holder = tempfile.TemporaryDirectory(prefix='工具 ')
-        self.addCleanup(holder.cleanup)
-        self.folder = Path(holder.name) / 'tmp'
+        self.folder = fresh(self) / 'tmp'
 
     def read(self):
         return json.loads((self.folder / status.FILE).read_text('utf-8'))
@@ -30,7 +28,7 @@ class Status(unittest.TestCase):
     def test_only_the_agreed_keys_written_whole(self):
         self.assertTrue(status.write(self.folder, {**status.value(shown(), 'p1_t001-1', '0.8.2'), 'other': 1}))
         data = self.read()
-        self.assertEqual(list(data), ['pid', 'at', 'version', 'shot', 'step', 'busy', 'progress', 'error'])
+        self.assertEqual(list(data), ['pid', 'at', 'version', 'shot', 'step', 'busy', 'progress', 'error', 'unsaved'])
         self.assertEqual(
             (data['pid'], data['version'], data['shot'], data['step']), (os.getpid(), '0.8.2', 'p1_t001-1', 'choose')
         )
@@ -55,6 +53,7 @@ class Status(unittest.TestCase):
                 'busy': None,
                 'progress': None,
                 'error': None,
+                'unsaved': False,
             },
         )
 
@@ -77,11 +76,6 @@ class Status(unittest.TestCase):
             self.assertTrue(0 <= status.value(shown(progress=odd))['progress'] <= 1)
         self.assertEqual(status.value(shown(progress={'kind': 'fix', 'n': 'x'}))['progress'], None)
         self.assertEqual(status.value(shown())['busy'], None)
-
-    def test_copying_to_a_usb_stick(self):
-        data = status.value(shown(), handing=(25, 100))
-        self.assertEqual((data['busy'], data['progress']), ('hand_in', 0.25))
-        self.assertEqual(status.value(shown(), handing=(0, 0))['progress'], None)
 
     def test_the_last_error_shown(self):
         data = status.value(

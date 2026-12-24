@@ -5,7 +5,7 @@ from built_tool import TOOL as BUILT_TOOL
 import sys
 import unittest
 
-from model3d_studio import bodies
+from model3d_studio.scene import bodies
 
 HERE = Path(__file__).resolve().parent
 VENDOR = BUILT_TOOL / 'app/skills/white-model-script-qc/scripts/vendor'

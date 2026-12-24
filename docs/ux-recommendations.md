@@ -7,13 +7,13 @@ Written 2026-12-17 for Studio 0.7.0. Scope: the Blender editor a tasker uses to 
 
 ## How this was made, and what it cannot tell you
 
-- Based on reading `addon/model3d_studio/ui.py`, `texts.py`, `cards.json`, `flow.py`, `look.py`, and on the panel renders the test script produces (1366 x 768, English). I did **not** watch a real tasker use it. Everything below is a design judgement, not measured behaviour.
-- `docs/screens/` is out of date: it shows steps named Choose / Prepare / Work / Check, while the current build says Choose / Identify / Fix / Finish. Regenerate it before using it in a review (see U146).
+- Based on reading `addon/model3d_studio/ui.py`, `texts.py`, `cards.json`, `flow.py`, `look.py` (`ui`, `texts` and `flow` are folders now), and on the panel renders the test script produces (1366 x 768, English). I did **not** watch a real tasker use it. Everything below is a design judgement, not measured behaviour.
+- The old pictures in `docs/screens/` showed steps that no longer exist and were removed. `python tests/screens.py OUT --all` makes current ones.
 - Items marked *(verify)* depend on behaviour I did not observe. Check them in the running tool before planning work around them.
 
 ## Status after the work of 2026-12-17 (read this first)
 
-Every row below now has a **Status**. Of 148: 64 Done, 27 Partly, 18 Already there (the tool had it; my first list was wrong about these), 28 Skipped, 6 Design only, 2 need real people (U141, U142), 3 not started.
+Every row below now has a **Status**. Of 148: 64 Done, 27 Partly, 18 Already there (the tool had it; my first list was wrong about these), 28 Skipped, 6 Design only, 2 need real people (U141, U142), 2 not started, 1 superseded (U146).
 
 **What was checked, and how**
 - Studio unit tests: 102 run, all pass (6 skipped), against a fresh build.
@@ -29,9 +29,11 @@ Every row below now has a **Status**. Of 148: 64 Done, 27 Partly, 18 Already the
 - At 150% text on a 1366-pixel window the top bar still cuts "Camera view" and "Stuck?" (U124).
 
 **Changes you may notice that I chose on my own**
-- Button names changed: Quick check is now "Find problems", Check my work is now "Final check", Earlier versions is now "Earlier saves". The guide (`guide-src/make_guide.py`) and a few messages in `quick.py`, `editing.py`, `work.py` and `setup_scene.py` still use the old names and need the same edit before the next release.
+- Button names changed: Quick check is now "Find problems", Check my work is now "Final check", Earlier versions is now "Earlier saves". The guide uses the new names since 2026-12-23, and `tests/test_guide.py` keeps it so.
 - Step 2 is called Identify everywhere now (it said Prepare in two places).
 - The keys card is on by default and hides itself in narrow views; H hides it for good.
+
+**Removed since then (0.8.4)**: the Choose page and the hand-in to USB. Files are opened from the File menu, and finished work is exported or submitted to a workspace. Rows that speak of Choose, Hand in or Copy to USB (such as U002 to U004, U027, U077, U081, U082, U085, U104) describe the earlier screens.
 
 ## What is already good: do not undo it
 
@@ -267,7 +269,7 @@ The weakness is not the pieces. It is that they are spread over many places, sho
 | U143 | P1 | M | Optional, local-first usage notes (time per step, tools used, undo counts) that the coordinator can read. Off unless the tasker agrees. | **Not started**. Not started; would be local-only and off by default. |
 | U144 | P1 | M | Run the panel render script for English and Chinese at three sizes and compare against saved pictures. | **Partly**. screens.py --all renders three sizes; written but not run end to end. |
 | U145 | P1 | S | Build `dist` from source automatically. I had to copy a changed file into `dist` by hand so the render would show it. | **Done**. Renders and use.py now use the source add-on; --built keeps the old behaviour. |
-| U146 | P1 | S | Regenerate `docs/screens/`, which is older than the build. | **Not started**. docs/screens is still old; the render script now works for it. |
+| U146 | P1 | S | Regenerate `docs/screens/`, which is older than the build. | **Superseded**. The old pictures were removed; tests/screens.py makes current ones when they are needed. |
 | U147 | P2 | S | Check the 126 "implemented" items in `recommendations.md` against the real tool, once. | **Done**. Checked 25 rows: 20 right, 5 partly wrong (see the end of this file). |
 | U148 | P2 | S | Keep one list of known confusing moments, filled from support requests. | **Not started**. Not started. |
 

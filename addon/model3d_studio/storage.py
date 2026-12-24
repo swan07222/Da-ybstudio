@@ -13,30 +13,10 @@ import threading
 import time
 import uuid
 
-from . import fsutil, jobs
+from . import fsutil, shot, upload
 from .packcheck import Stop
 
 ARCHIVE_KEPT = 2  # archived ZIPs of a shot kept besides the one its last check made: the newest ones
-
-
-def installation(bundle):
-    path = bundle.settings / 'installation'
-    path.parent.mkdir(exist_ok=True, parents=True)
-    if not path.exists():
-        tmp = path.with_suffix('.' + uuid.uuid4().hex)
-        try:
-            tmp.write_text(uuid.uuid4().hex, 'ascii')
-            try:
-                os.link(tmp, path)
-            except FileExistsError:
-                pass
-            except OSError:
-                with contextlib.suppress(FileExistsError):
-                    with path.open('x', encoding='ascii') as f:
-                        f.write(tmp.read_text('ascii'))
-        finally:
-            tmp.unlink(missing_ok=True)
-    return path.read_text('ascii').strip()
 
 
 def protect(hold, *paths):
@@ -71,16 +51,8 @@ class Lease:
         j.work_dir.mkdir(parents=True, exist_ok=True)
         with contextlib.ExitStack() as hold:
             f = hold.enter_context((j.work_dir / '.writer').open('a+b'))
-            f.seek(0)
             try:
-                if os.name == 'nt':
-                    import msvcrt
-
-                    msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
-                else:
-                    import fcntl
-
-                    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                fsutil.hold(f)
             except OSError:
                 raise Stop(
                     '此镜头已打开。可以在“更多”里只读查看。',
@@ -116,7 +88,7 @@ def archive(bundle, job, restore=False, *, synchronous=False):
     if name not in (job.package + '.zip', job.package + '-repair.zip'):
         return
     active = bundle.finished / name
-    if jobs.is_link(active):
+    if shot.is_link(active):
         return
     folder = job.work_dir / 'archive'
     digest = last.get('zip_sha256', '')
@@ -125,11 +97,9 @@ def archive(bundle, job, restore=False, *, synchronous=False):
             old = folder / (digest + '.zip')
             if not old.is_file():
                 _name_all(folder)  # it may still be waiting for its name
-            if old.is_file() and jobs.sha256(old) == digest:
+            if old.is_file() and fsutil.sha256(old) == digest:
                 bundle.finished.mkdir(exist_ok=True, parents=True)
                 old.rename(active)
-                from . import upload
-
                 upload.remember(active, digest)
         return
     if active.is_file():
@@ -152,23 +122,23 @@ def _name_all(folder):
     with _naming:
         for held in folder.glob('*' + UNNAMED):
             with contextlib.suppress(OSError):
-                fsutil.replace(held, folder / (jobs.sha256(held) + '.zip'))
+                fsutil.replace(held, folder / (fsutil.sha256(held) + '.zip'))
 
 
 def reconcile(bundle, job):
     if job.state.get('running') or (job.work_dir / 'publishing.json').exists():
         return
-    archive(bundle, job, job.status == jobs.READY)
+    archive(bundle, job, job.status == shot.READY)
 
 
 def publish(job, staged, target, record):
     """Commit intent first. An interrupted rename is reconciled by digest."""
     pending = job.work_dir / 'publishing.json'
-    jobs.write_json(pending, record)
+    shot.write_json(pending, record)
     if target.exists():
         folder = job.work_dir / 'archive'
         folder.mkdir(exist_ok=True)
-        fsutil.replace(target, folder / (jobs.sha256(target) + '.zip'))
+        fsutil.replace(target, folder / (fsutil.sha256(target) + '.zip'))
     fsutil.replace(staged, target)
     job.save_state(last=record, uploaded=None)
     pending.unlink(missing_ok=True)
@@ -176,28 +146,60 @@ def publish(job, staged, target, record):
 
 def recover_delivery(job, finished):
     pending = job.work_dir / 'publishing.json'
-    rec = jobs.read_json(pending)
+    rec = shot.read_json(pending)
     if not rec:
         return
     name = rec.get('zip')
     if name in (job.package + '.zip', job.package + '-repair.zip'):
         file = finished / name
-        if file.is_file() and jobs.sha256(file) == rec.get('zip_sha256'):
+        if file.is_file() and fsutil.sha256(file) == rec.get('zip_sha256'):
             job.save_state(last=rec, uploaded=None)
     pending.unlink(missing_ok=True)
+
+
+def recover_shot(bundle, job):
+    """Finish or undo what a check of this shot that was cut off left. True when one was; nothing while a check still runs"""
+    state = job.state
+    folders = [folder / str(state.get('running')) for folder in (bundle.temp, bundle.scratch)]
+    interrupted = bool(state.get('running')) and not any(_running(folder) for folder in folders)
+    if not interrupted and state.get('running'):
+        return False
+    if not (interrupted or (job.work_dir / 'publishing.json').exists() or (state.get('last') or {}).get('zip')):
+        return False
+    try:
+        with writer(job):
+            recover_delivery(job, bundle.finished)
+            if interrupted:
+                with shot.STATE_LOCK:
+                    job.write_state({k: v for k, v in job.read_state().items() if k != 'running'})
+            reconcile(bundle, job)
+    except (Stop, OSError):
+        return False
+    return interrupted
+
+
+def _running(temp):
+    """A check works in this folder: Windows refuses to rename the file it holds open"""
+    try:
+        os.replace(temp / 'running', temp / 'running')
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+    return False
 
 
 def prune_archive(job, kept=ARCHIVE_KEPT):
     """Archived ZIPs (work/archive/<sha256>.zip) grow with every check that is made again: keep the one the shot's last check made
     (it may be put back into finished) and the newest few, delete the others. ZIPs still waiting for their name are left alone"""
     folder = job.work_dir / 'archive'
-    if not jobs.inside(job.folder, folder):
+    if not shot.inside(job.folder, folder):
         return
     current = (job.state.get('last') or {}).get('zip_sha256')
     found = []
     for p in folder.glob('*.zip'):
         with contextlib.suppress(OSError):
-            if p.is_file() and not jobs.is_link(p) and jobs.SHA_RE.fullmatch(p.stem):
+            if p.is_file() and not shot.is_link(p) and shot.SHA_RE.fullmatch(p.stem):
                 found.append((p.stat().st_mtime_ns, p))
     others = [p for _, p in sorted(found, reverse=True) if p.stem != current]
     for p in others[kept:]:
@@ -217,7 +219,7 @@ def prune(job, limit=100 * 1024**2, days=30):
         if p.is_file()
         and p.suffix in ('.log', '.json', '.md')
         and p.relative_to(root).parts[0] != latest
-        and jobs.inside(root, p)
+        and shot.inside(root, p)
     ]
     for p in sorted(files, key=lambda p: p.stat().st_mtime, reverse=True):
         info = p.stat()
@@ -228,8 +230,6 @@ def prune(job, limit=100 * 1024**2, days=30):
 
 
 def handoff(bundle, shots):
-    from .upload import finished_zip
-
     folder = bundle.root / 'handoff'
     folder.mkdir(exist_ok=True)
     file = folder / 'verified.csv'
@@ -239,7 +239,7 @@ def handoff(bundle, shots):
     for j in shots:
         state = j.state
         last = state.get('last') or {}
-        if not state.get('running') and finished_zip(bundle, j, verify=True) and last == j.state.get('last'):
+        if not state.get('running') and upload.finished_zip(bundle, j, verify=True) and last == j.state.get('last'):
             out.writerow(
                 (
                     j.package,

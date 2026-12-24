@@ -1,10 +1,10 @@
 # Studio 0.7.0 implementation register
 
-126 implemented · 4 partial · 4 pilots · 6 awaiting field evidence
+122 implemented · 4 superseded · 4 partial · 4 pilots · 6 awaiting field evidence
 
-Implemented means a code path or automated test exists. It does not mean every scenario has been observed in production. Partial entries describe the remaining limits. Pilots are developer experiments or opt-in coordinator commands. Field items need data, equipment or participants outside this checkout. See [field checks](field-checks.md) for inputs and procedures.
+Implemented means a code path or automated test exists. It does not mean every scenario has been observed in production. Superseded entries describe a screen or feature that was removed later. Partial entries describe the remaining limits. Pilots are developer experiments or opt-in coordinator commands. Field items need data, equipment or participants outside this checkout. See [field checks](field-checks.md) for inputs and procedures.
 
-The Studio modules below live in [addon/model3d_studio](../addon/model3d_studio/). The [test suite](../tests/) and [portable build](../build.py) exercise the workflow.
+The Studio modules below live in [addon/model3d_studio](../addon/model3d_studio/), most of them in its folders flow, work, scene, picture, ui and texts. A name such as flow.py or ui.py from before those folders is now the folder itself. The [test suite](../tests/) and [portable build](../build.py) exercise the workflow.
 
 
 ## Protect the supplied work
@@ -21,7 +21,7 @@ fixes.py, versions.py, jobs.py, storage.py, flow.py
 | R006 | P0 | Retire superseded ZIPs from the active handoff folder while keeping a recoverable archive. | Implemented | storage.reconcile retires and restores matching files in work/archive. |
 | R007 | P0 | Keep undecided previews out of committed saves, including Ctrl+S. | Implemented | work.preview holds a Windows read lock on saved work. Studio saves also check preview state. |
 | R008 | P0 | Enforce starter immutability across the panel and Advanced view. | Partial | storage.Lease denies replacing either input on Windows. Native Save As shows an error instead of redirecting. |
-| R009 | P0 | Block a second writer on the same shot and offer a read-only view. | Implemented | The writer lease covers scene and state. Choose opens an independent temporary copy. |
+| R009 | P0 | Block a second writer on the same shot and offer a read-only view. | Implemented | The writer lease covers scene and state. A second Studio opens an independent temporary copy. |
 | R010 | P0 | Stop navigation when work or names cannot be saved. | Implemented | flow.keep_names and save report failures and block a switch. Retry is on the panel. |
 
 ## Receive new and returned jobs
@@ -35,8 +35,8 @@ jobs.py, desk.py, ui.py
 | R013 | P0 | Carry the repair flag through imports of standalone repair archives. | Implemented | The repair suffix creates a review job even without a separate note. |
 | R014 | P0 | Separate incoming source files from locally generated state and check history. | Implemented | Job.open_copy keeps imported state for recovery and resets preparation and approval on migration. |
 | R015 | P1 | Make Continue my last shot the primary action when unfinished work exists. | Implemented | desk.resume uses last_shot and the saved issue identity. An absent issue falls back to the first. |
-| R016 | P1 | Show the selected shot’s video still on Choose with its package ID and duration. | Implemented | desk.tick extracts the preview on a worker and checks the selection before publishing it. |
-| R017 | P1 | Offer filters for Returned, In progress, New, Blocked and Ready. | Implemented | Choose groups both broken and failed jobs under Blocked. |
+| R016 | P1 | Show the selected shot’s video still on Choose with its package ID and duration. | Superseded | The Choose page is gone. Files are opened from the File menu or from Recent files; the Studio window shows the shots. |
+| R017 | P1 | Offer filters for Returned, In progress, New, Blocked and Ready. | Superseded | The Choose page is gone. Recent files has Find and Show all, and each file shows its state. |
 | R018 | P1 | Search by full package ID and copied ZIP filename. | Implemented | desk.filter_shots normalizes a repair filename and selects an exact match. |
 | R019 | P1 | Give each reviewer note a status and an optional linked frame range. | Implemented | desk.review_notes saves per-line status and an optional interval in the job. |
 | R020 | P1 | Open reviewer marks inside the comparison view alongside the matching frame. | Implemented | The mark viewer uses a frame in the filename or a linked note. Unmapped marks need manual alignment. |
@@ -64,7 +64,7 @@ ui.py, ui_work.py, cards.py, work.py
 
 | ID | Priority | Recommendation | Status | Implementation or remaining work |
 |---|---|---|---|---|
-| R031 | P1 | Rename the four stages Choose, Identify, Fix and Finish. | Implemented | The two language dictionaries and the guide use the four stage names. |
+| R031 | P1 | Rename the four stages Choose, Identify, Fix and Finish. | Superseded | Choose was removed in 0.8.4. The stages are Identify, Fix and Finish; a file is opened from the File menu. |
 | R032 | P1 | Keep quick-check findings in Fix and reserve Finish for review and delivery. | Implemented | Quick findings open in Fix. Finish shows a separate delivery action. |
 | R033 | P1 | Open the first blocking issue with the camera framed on its subject. | Implemented | work.quick_check calls Show me on real shots. Practice retains the guided action. |
 | R034 | P1 | Group overlapping reports by person, body part, time and cause. | Implemented | cards and ui.related group related findings and preserve the detailed reports. |
@@ -192,7 +192,7 @@ shared/packcheck.py, checks.py, storage.py, upload.py, work.py
 | R107 | P1 | Separate checker status, visual review and archive readiness on Finish. | Implemented | Finish separates the checker outcome, visual flags and current ZIP state. |
 | R108 | P1 | Show the package ID, revision, file size and direct Copy ZIP action on Finish. | Implemented | A current real result shows package, revision, size and copy action. Practice cannot deliver. |
 | R109 | P1 | Export a coordinator handoff list beside the unchanged client ZIPs. | Implemented | Verified CSV exports are separate from client archives. |
-| R110 | P2 | Label the uploaded flag as a manual record and keep the undo action visible. | Implemented | Upload marks are manual records and can be undone from Choose. |
+| R110 | P2 | Label the uploaded flag as a manual record and keep the undo action visible. | Superseded | Studio has no upload or USB hand-in any more. Work is submitted to a workspace or exported; upload.py serves only the desktop app. |
 
 ## Build a reliable offline application
 
@@ -205,7 +205,7 @@ build.py, update.py, recovery.py, storage.py, helpfile.py
 | R113 | P0 | Require the library module, generator, catalog, images and meshes in release validation. | Implemented | build.py and library-src/validate.py validate required library sources and outputs. |
 | R114 | P1 | Give each background job its own input snapshot and task identifier. | Implemented | Tasks have IDs and shot identity checks. Checks stage a working copy and use locked source files. |
 | R115 | P1 | Centralize rules for saving, changing scenes, previews and checking. | Implemented | flow.can_change and before_switch share the preview, progress, save and navigation gates across Studio operators. |
-| R116 | P1 | Treat abandoned checks as interrupted and offer a restart from the latest safe save. | Implemented | Abandoned runs clear the running flag and Choose offers restart from the last save. |
+| R116 | P1 | Treat abandoned checks as interrupted and offer a restart from the latest safe save. | Implemented | Abandoned runs clear the running flag and the panel offers to check again from the last save. |
 | R117 | P1 | Cache catalog metadata and thumbnails outside the Blender draw callback. | Implemented | The library metadata and icons load during catalog refresh. |
 | R118 | P1 | Show a time estimate only after enough local rendering samples exist. | Implemented | An ETA appears after five render samples and only during rendering. |
 | R119 | P1 | Bound diagnostic history by size and age while protecting current results and saved versions. | Implemented | Diagnostic pruning protects the active result, snapshots and archives. |
@@ -218,7 +218,7 @@ tests/use.py, tests/screens.py, tests/test_shots.py, guide-src/make_guide.py
 | ID | Priority | Recommendation | Status | Implementation or remaining work |
 |---|---|---|---|---|
 | R121 | P1 | Make Skip practice resolve a pending preview before marking the guide complete. | Implemented | The practice exit discards a pending preview before leaving. |
-| R122 | P1 | Give practice a distinct completion message and route to the first real shot. | Implemented | Practice completion offers a direct route to Choose. |
+| R122 | P1 | Give practice a distinct completion message and route to the first real shot. | Implemented | Practice completion offers to open a real file. |
 | R123 | P1 | Reserve red for errors and use the normal primary color for coaching. | Implemented | Coaching uses blue, with red reserved for problems. |
 | R124 | P1 | Run first-start tests from empty settings in both languages and regenerate outdated guide screenshots. | Implemented | Both first-start walkthroughs begin without studio.json. Screenshots were regenerated in both languages. |
 | R125 | P0 | Run UI automation on a temporary installation with generated jobs and its own finished folder. | Implemented | The GUI harness copies the app to a temporary folder and generates its own test jobs. |

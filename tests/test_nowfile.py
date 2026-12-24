@@ -1,10 +1,9 @@
 """now.json for the Ybtianke app: only the agreed keys, written whole, on a change and as a heartbeat while there is input"""
 
 import json
-from pathlib import Path
-import tempfile
 import unittest
 
+from folders import fresh
 from model3d_studio import nowfile
 
 
@@ -18,9 +17,7 @@ class Clock:
 
 class NowFile(unittest.TestCase):
     def setUp(self):
-        holder = tempfile.TemporaryDirectory(prefix='工具 ')
-        self.addCleanup(holder.cleanup)
-        self.folder = Path(holder.name) / 'app' / 'settings'
+        self.folder = fresh(self) / 'app' / 'settings'
         self.clock = Clock()
         self.now = nowfile.Now(self.folder, self.clock)
 
@@ -104,11 +101,11 @@ class NowFile(unittest.TestCase):
     def test_open_request(self):
         self.folder.mkdir(parents=True)
         (self.folder / 'open.json').write_text(json.dumps({'package': 'p1_t001-1', 'at': 1}), 'utf-8')
-        self.assertEqual(nowfile.read_open(self.folder), 'p1_t001-1')
+        self.assertEqual(nowfile.read_request(self.folder)['package'], 'p1_t001-1')
         self.assertFalse((self.folder / 'open.json').exists())
-        self.assertEqual(nowfile.read_open(self.folder), '')
+        self.assertIsNone(nowfile.read_request(self.folder))
         (self.folder / 'open.json').write_text('{bad', 'utf-8')
-        self.assertEqual(nowfile.read_open(self.folder), '')
+        self.assertIsNone(nowfile.read_request(self.folder))
 
     def test_open_at_the_problem(self):
         """The app may add the problem to stand on (a finding id) and a frame; only well-formed values are taken"""
@@ -148,7 +145,7 @@ class NowFile(unittest.TestCase):
             self.assertIsNone(nowfile.read_request(self.folder), bad)
             self.assertFalse(file.exists(), 'taken away even when it is not usable')
         file.write_text(json.dumps({'package': 'p1_t001-1', 'card': 'foot_slide'}), 'utf-8')
-        self.assertEqual(nowfile.read_open(self.folder), 'p1_t001-1')  # the old reader still gets the shot
+        self.assertEqual(nowfile.read_request(self.folder)['package'], 'p1_t001-1')
 
 
 if __name__ == '__main__':

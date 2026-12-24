@@ -1,9 +1,10 @@
-"""A default name for each person in Identify: the colour of the character, e.g. "red person".
+"""A default name for each person in Identify: the colour of the character, e.g. "red person" (红色人物).
 
 The characters in a starter file each have their own colour, and the same colour is on the person in the video, so the colour is
 enough to tell the checker who is who. The tasker can still type something else. Nothing here needs Blender except `dominant`."""
 
 import colorsys
+import re
 
 # (hue range in degrees, name); checked after the grey and brown rules
 HUES = (
@@ -35,16 +36,46 @@ def name_of(rgb):
     return next(n for top, n in HUES if hue < top)
 
 
-def unique(words):
-    """'red person' for each colour; a repeated colour gets a number, so no two names are the same"""
-    seen, out = {}, []
-    for w in words:
-        seen[w] = seen.get(w, 0) + 1
-    count = {}
-    for w in words:
-        count[w] = count.get(w, 0) + 1
-        out.append(f'{w} person' if seen[w] == 1 else f'{w} person {count[w]}')
+CHINESE = {
+    'black': '黑色',
+    'white': '白色',
+    'grey': '灰色',
+    'brown': '棕色',
+    'red': '红色',
+    'orange': '橙色',
+    'yellow': '黄色',
+    'green': '绿色',
+    'cyan': '青色',
+    'blue': '蓝色',
+    'purple': '紫色',
+    'pink': '粉色',
+}
+_ENGLISH = {zh: en for en, zh in CHINESE.items()}
+
+
+def unique(words, language='en'):
+    """'red person' (红色人物) for each colour; a repeated colour gets a number, so no two names are the same"""
+    names = [f'{CHINESE[w]}人物' if language == 'zh' else f'{w} person' for w in words]
+    count, out = {}, []
+    for name in names:
+        count[name] = count.get(name, 0) + 1
+        out.append(name if names.count(name) == 1 else f'{name} {count[name]}')
     return out
+
+
+def _to_english(name):
+    match = re.fullmatch(r'(.*?)人物(?: ?(\d+))?((?: \(2\))*)', name)
+    if not match or (match[1] and match[1] not in _ENGLISH) or not (match[1] or match[2]):
+        return name
+    colour = _ENGLISH[match[1]] + ' ' if match[1] else ''
+    return f'{colour}person' + (f' {match[2]}' if match[2] else '') + match[3]
+
+
+def for_checker(links):
+    """{object: name} with the Chinese default names in English, so the checker reads the same whatever the language on screen. What the
+    tasker typed stays, and so does everything when two people would get the same name"""
+    out = {who: _to_english(str(name)) for who, name in links.items()}
+    return out if len({n.casefold() for n in out.values()}) == len(out) else dict(links)
 
 
 def dominant(objects):

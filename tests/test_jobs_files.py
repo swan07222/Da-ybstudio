@@ -1,21 +1,18 @@
 """Writing files whole, the shot's progress file and its backup, and which reparse points count as links"""
 
 import json
-from pathlib import Path
-import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest import mock
 
+from folders import fresh
 from model3d_studio import fsutil, jobs
 from model3d_studio.packcheck import Stop
 
 
 class Writing(unittest.TestCase):
     def setUp(self):
-        holder = tempfile.TemporaryDirectory()
-        self.addCleanup(holder.cleanup)
-        self.dir = Path(holder.name)
+        self.dir = fresh(self)
 
     def test_atomic_write_and_no_part_left(self):
         file = self.dir / 'a.json'
@@ -51,9 +48,7 @@ class Writing(unittest.TestCase):
 
 class State(unittest.TestCase):
     def setUp(self):
-        holder = tempfile.TemporaryDirectory()
-        self.addCleanup(holder.cleanup)
-        folder = Path(holder.name) / 'p1_t001-1'
+        folder = fresh(self) / 'p1_t001-1'
         (folder / 'target').mkdir(parents=True)
         (folder / 'target/original.mp4').write_bytes(b'video')
         (folder / 'start.blend').write_bytes(b'blend')

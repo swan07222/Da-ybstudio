@@ -48,7 +48,8 @@ def setUpModule():
     global flow, model, look, desk, texts, Stop
     _before.update(sys.modules)
     _stand_ins()
-    from model3d_studio import flow, model, look, desk, texts
+    from model3d_studio import flow, model, look, texts
+    from model3d_studio.work import desk
     from model3d_studio.packcheck import Stop
 
 
@@ -68,7 +69,7 @@ class Fresh(unittest.TestCase):
 
 class SavedScene(Fresh):
     def test_rewrite_with_same_timestamp_invalidates_pass(self):
-        from model3d_studio import flow_save
+        from model3d_studio.flow import flow_save
 
         job = mock.Mock()
         stamp = {'scene': ['test.blend', 123, 123]}
@@ -205,6 +206,112 @@ class Ending(Fresh):
         self.assertIsNone(model.now.trouble)
 
 
+class OnTheWay(Fresh):
+    """flow.going: the one state of a shot on its way to the screen"""
+
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(setattr, flow, 'going', None)
+
+    def test_a_request_that_waits_too_long_says_why(self):
+        for shown, key in (({'peek': 'x'}, 'open_waited_copy'), ({'preview': object()}, 'open_waited_preview')):
+            model.now = model.Model(**shown)
+            flow.going = flow.Going('p1_t001-1', since=time.monotonic() - 121)
+            self.assertIsNone(flow._go())
+            self.assertEqual(model.now.trouble['text'], list(texts.TEXTS[key]))
+
+    def test_it_waits_while_something_runs(self):
+        flow.going = flow.Going('p1_t001-1')
+        with mock.patch.object(flow, 'working', return_value=True), mock.patch.object(flow, 'look_again') as listed:
+            self.assertEqual(flow._go(), 0.3)
+        listed.assert_not_called()
+
+    def test_an_error_does_not_leave_it_hanging(self):
+        flow.going = flow.Going('p1_t001-1')
+        with mock.patch.object(flow, 'look_again', side_effect=KeyError), mock.patch('sys.stderr', io.StringIO()):
+            self.assertIsNone(flow._go())
+        self.assertIsNone(flow.going)
+
+
+class Submitted(Fresh):
+    def test_what_the_window_wrote_is_shown(self):
+        import json
+        from model3d_studio.flow import flow_files
+
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder) / 'work'
+            work.mkdir()
+
+            def said():
+                flow_files._said[0] = None
+                return flow.submit_state()
+
+            with mock.patch.object(flow, 'job', SimpleNamespace(folder=Path(folder), work_dir=work)):
+                self.assertIsNone(said())
+                (work / 'submit-request.json').write_text('{}', 'utf-8')
+                self.assertEqual(said()['state'], 'asked')
+                (work / 'submit-result.json').write_text(
+                    json.dumps({'state': 'failed', 'zh': '坏', 'en': 'bad'}), 'utf-8'
+                )
+                self.assertEqual(said(), {'state': 'failed', 'zh': '坏', 'en': 'bad'})
+                (work / 'submit-result.json').write_text('{"state": "?"}', 'utf-8')
+                self.assertEqual(said()['state'], 'asked')
+
+
+class Names(Fresh):
+    def test_a_failing_disk_does_not_stop_the_timer(self):
+        """write_state raises Stop for a damaged file: it is said, not raised twice a second"""
+        job = mock.Mock()
+        job.save_state.side_effect = Stop('坏', 'damaged')
+        with mock.patch.object(flow, 'job', job), mock.patch.object(flow, '_names_at', 1.0):
+            self.assertFalse(flow.keep_names())
+            self.assertGreater(flow._names_at, time.monotonic())
+        self.assertEqual(model.now.trouble['retry'], 'save')
+
+
+class Poses(Fresh):
+    def test_a_camera_keyed_on_every_frame_is_thinned(self):
+        from model3d_studio import work
+
+        self.assertEqual(work.thinned(range(1, 50)), [1, 13, 25, 37, 49])
+        self.assertEqual(work.thinned([1, 10, 11, 30]), [1, 10, 11, 30])  # poses apart are all kept
+        self.assertEqual(work.thinned([]), [])
+
+    def test_the_next_problem_when_the_open_one_is_gone(self):
+        from model3d_studio import cards, work
+
+        def card(name):
+            return cards.Card(name, 'fail', 'you', ['', ''], ['', ''], ['', ''], ['', ''], '')
+
+        a, b, c = map(card, 'abc')
+        self.assertEqual(work._same_or_next([a, b, c], 1, [a, b, c]), 1)
+        self.assertEqual(work._same_or_next([a, b, c], 1, [a, c]), 1)
+        self.assertEqual(work._same_or_next([a, b, c], 2, [a, b]), 1)
+        self.assertEqual(work._same_or_next([], 0, [a]), 0)
+
+    def test_a_long_walk_can_be_cancelled(self):
+        from model3d_studio import work
+
+        closed, got = [], []
+
+        def steps():
+            try:
+                for i in range(1000):
+                    time.sleep(0.01)
+                    yield i, 1000
+            finally:
+                closed.append(True)
+
+        with mock.patch.object(sys.modules['bpy'].app, 'background', False):
+            work.slow(steps(), got.append)
+            flow._task.thread.join()
+            flow._tick_once()
+            flow.cancel()
+            flow._tick_once()
+        self.assertIsNone(flow._task)
+        self.assertEqual((closed, got), ([True], []))
+
+
 class TickErrors(Fresh):
     def test_the_same_error_is_printed_once(self):
         """Review 178: twice a second the same traceback would fill the log"""
@@ -274,7 +381,8 @@ class Restart(Fresh):
     """Help's restart starts the folder's Start ….bat again: Start Ybtianke.bat, or Start Model3D.bat in a folder from before the name"""
 
     def restart(self, root):
-        from model3d_studio import bundle as where, flow_help
+        from model3d_studio import bundle as where
+        from model3d_studio.flow import flow_help
 
         with mock.patch.object(flow, 'bundle', where.Bundle(root)), mock.patch.object(subprocess, 'Popen') as started:
             flow_help.restart_now()

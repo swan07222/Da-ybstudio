@@ -1,7 +1,10 @@
+import ctypes
+from ctypes import wintypes
 from fractions import Fraction
 from pathlib import Path
 from built_tool import TOOL as BUILT_TOOL
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -96,6 +99,57 @@ class Processes(unittest.TestCase):
         time.sleep(0.5)
         self.assertEqual(beat.stat().st_size, size, 'the grandchild still runs')
 
+    def test_cancel_returns_when_the_whole_tree_is_gone(self):
+        """A grandchild that is still ending holds its files: the work folder could then not be deleted"""
+        k = ctypes.WinDLL('kernel32', use_last_error=True)
+        k.OpenProcess.restype = wintypes.HANDLE
+        k.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        k.CloseHandle.argtypes = [wintypes.HANDLE]
+        outside = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])
+        self.addCleanup(outside.wait)
+        self.addCleanup(outside.kill)
+        for n in range(4):
+            folder = self.dir / f'work {n}'
+            folder.mkdir()
+            # each holds a file, and memory that Windows needs a while to take back
+            child = (
+                f'import os,time; f=open({str(folder)!r}+"/"+str(os.getpid()),"w"); b=b"x"*(200<<20); f.write("ready"); f.flush();'
+                ' time.sleep(60)'
+            )
+            parent = f'import subprocess,sys; [p.wait() for p in [subprocess.Popen([sys.executable,"-c",{child!r}]) for _ in range(6)]]'
+            held = {}
+
+            def all_ready(folder=folder, held=held):
+                for file in folder.iterdir():
+                    if file.stat().st_size and file.name not in held:
+                        held[file.name] = k.OpenProcess(0x100000, False, int(file.name))  # SYNCHRONIZE
+                return len(held) == 6
+
+            with self.assertRaises(packcheck.Cancelled):
+                packcheck.run(
+                    packcheck.Tools(skills='.', cancelled=all_ready),
+                    [sys.executable, '-c', parent],
+                    self.dir / f'log {n}',
+                )
+            running = [pid for pid, process in held.items() if k.WaitForSingleObject(process, 0)]
+            for process in held.values():
+                k.CloseHandle(process)
+            self.assertEqual(running, [], f'still running after cancel {n}')
+            shutil.rmtree(folder)  # at the first try
+        self.assertIsNone(outside.poll(), 'a program of someone else was ended')
+
+    def test_what_does_not_end_is_said(self):
+        tools = packcheck.Tools(skills='.', cancelled=lambda: True)
+        end = packcheck._Job.end
+        with (
+            mock.patch.object(packcheck._Job, 'end', lambda job: [*end(job), 4321]),
+            self.assertRaises(packcheck.Stop) as said,
+        ):
+            packcheck.run(tools, [sys.executable, '-c', 'import time; time.sleep(60)'], self.dir / 'log')
+        self.assertIn('4321', said.exception.details)
+        self.assertIn('not ended', said.exception.en)
+        self.assertTrue(said.exception.zh)
+
     def test_rewrite_leaves_nothing_half_made(self):
         import zipfile
 
@@ -137,6 +191,11 @@ class SelfTest(unittest.TestCase):
             self.assertFalse(selftest.run(b, {'space'})[0]['ok'])
         with mock.patch.object(Path, 'write_bytes', side_effect=PermissionError('read-only')):
             self.assertFalse(selftest.run(b, {'write'})[0]['ok'])
+
+    def test_onedrive_is_advice_not_a_failure(self):
+        for name, warn in (('OneDrive - Firm', True), ('Documents', None)):
+            (row,) = selftest.run(Bundle(Path('C:/Users/x') / name / 'Tool'), {'onedrive'})
+            self.assertEqual((row['ok'], row.get('warn')), (True, warn))
 
     def test_an_ffmpeg_without_vsync_fails(self):
         with mock.patch.object(selftest, '_run', return_value=(8, "Unrecognized option 'vsync'.")):

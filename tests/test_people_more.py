@@ -1,41 +1,17 @@
 """People as other tools leave them (people_more_in_blender.py): skinned with Subdivision, mirrored parts, copies named .001, a body
 folded to a point, a shot of two frames, and a preparation stopped half-way."""
 
-import json
-import subprocess
 import unittest
 
-from test_fixes import ADDON, BUNDLE, HERE
+from blender_runs import cases
 
 PARTS = ('躯干', '头', '左大臂', '左小臂', '右大臂', '右小臂', '左大腿', '左小腿', '右大腿', '右小腿')
-
-
-def blender():
-    done = subprocess.run(
-        [
-            BUNDLE.blender,
-            '-b',
-            '--factory-startup',
-            '--disable-autoexec',
-            '--python-exit-code',
-            '3',
-            '--python-expr',
-            f'import sys; sys.path.insert(0, {str(ADDON)!r})',
-            '--python',
-            HERE / 'people_more_in_blender.py',
-        ],
-        capture_output=True,
-        timeout=900,
-    )
-    said = done.stdout.decode('utf-8', 'replace') + done.stderr.decode('utf-8', 'replace')
-    assert done.returncode == 0, said[-3000:]
-    return {c['case']: c for c in (json.loads(x[5:]) for x in said.splitlines() if x.startswith('CASE '))}
 
 
 class PeopleMore(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.case = blender()
+        cls.case = cases('people_more_in_blender.py')
 
     def test_a_skinned_body_with_subdivision_keeps_its_limbs(self):
         c = self.case['skinned']

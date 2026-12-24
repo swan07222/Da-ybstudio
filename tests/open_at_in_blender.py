@@ -4,44 +4,12 @@ Three requests are made, as the app makes them: card and frame while Studio show
 last check no longer holds (a quick check runs first, then the card, if it is there, and the frame)."""
 
 import json
-import os
-from pathlib import Path
 import shutil
-import time
-import traceback
 
 import bpy
 
-from model3d_studio import cards as C, flow, look, model, ui
-
-out = Path(os.environ['USE_OUT'])
-began = time.monotonic()
-failed = []
-
-
-def say(*what):
-    print('USE', f'{time.monotonic() - began:.1f}', *what, flush=True)
-
-
-def expect(name, ok, *more):
-    say('ok  ' if ok else 'FAIL', name, *more)
-    if not ok:
-        failed.append(name)
-
-
-def picture(name):
-    with bpy.context.temp_override(window=bpy.context.window_manager.windows[0]):
-        bpy.ops.screen.screenshot(filepath=str(out / f'{name}.png'))
-
-
-def press(operator, **options):
-    module, name = operator.split('.')
-    getattr(getattr(bpy.ops, module), name)(**options)
-
-
-def ready():
-    while model.now.progress is not None or look.building() or flow.working():
-        yield 0.2
+from blender_side import expect, picture, play, press, say, settled
+from model3d_studio import cards as C, flow, model, ui
 
 
 def ask(**request):
@@ -55,7 +23,7 @@ def ask(**request):
 def landed(m, seconds=30):
     """Wait until the request has been taken and acted on"""
     for _ in range(int(seconds / 0.5)):
-        if not (flow.bundle.settings / 'open.json').exists() and flow._landing is None and not flow.working():
+        if not (flow.bundle.settings / 'open.json').exists() and flow.going is None and not flow.working():
             return True
         yield 0.5
     return False
@@ -65,14 +33,13 @@ def story():
     wm = bpy.context.window_manager
     m = model.now
     yield 1
-    yield from ready()
+    yield from settled()
     expect('start-up test', not m.unfit, m.unfit)
     press('m3ds.shot', n=next(i for i, s in enumerate(m.shots) if s.name.startswith('ppractice')))
-    press('m3ds.do', what='open')
     yield 0.4
-    yield from ready()
+    yield from settled()
     yield 0.8
-    expect('shot open', m.step == 2 and flow.job is not None, m.trouble)
+    expect('shot open', m.step in (2, 3) and flow.job is not None, m.trouble)
     if flow.job is None:
         return
     for i, p in enumerate(m.people):
@@ -80,6 +47,7 @@ def story():
         wm.m3ds_who = f'Person {i + 1}'
         yield 0.5
     yield 1.5
+    yield from settled()
     flow.keep_names()
     expect('people named', m.all_named(), m.names())
     # the last check of this shot, as Studio keeps it: the practice shot's real report, its result.json and state.last
@@ -123,7 +91,7 @@ def story():
     expect('on the shot list', m.step == 1, m.step)
     ask(card=other.id, frame=7)
     done = yield from landed(m)
-    expect('request taken and done', done, flow._landing)
+    expect('request taken and done', done, flow.going)
     expect(
         'on Fix with the card asked for',
         m.step in (3, 4) and m.showing_cards and m.cards[m.card].id == other.id,
@@ -139,7 +107,7 @@ def story():
     yield 0.5
     ask(card=first.id)
     done = yield from landed(m)
-    expect('request taken and done', done, flow._landing)
+    expect('request taken and done', done, flow.going)
     at = m.cards[m.card]
     expect(
         'on the first card, at its frame',
@@ -156,35 +124,19 @@ def story():
     expect('the last check does not hold any more', flow.changed())
     ask(card='no_such_card', frame=9)
     done = yield from landed(m, 120)
-    yield from ready()
-    expect('request taken and done after a quick check', done, flow._landing)
+    yield from settled()
+    expect('request taken and done after a quick check', done, flow.going)
     expect('on Fix with problems shown', m.step in (3, 4) and m.showing_cards, m.step, m.quick is not None)
     expect('on the frame asked for', bpy.context.scene.frame_current == 9, bpy.context.scene.frame_current)
     picture('open-at-3-after-quick-check')
 
-    # 4. nothing asked for a place: nothing moves
+    # 4. nothing asked for a place: the shot is shown where its work is, and nothing is checked again
     press('m3ds.step', n=1)
     yield 0.5
     ask()
-    yield 5
-    expect('a plain open does not go to Fix', m.step == 1 and flow._landing is None, m.step)
+    yield from landed(m)
+    expect('a plain open shows the shot', m.step == 3 and flow.going is None and not flow.working(), m.step)
     expect('request taken', not (flow.bundle.settings / 'open.json').exists())
-    say('done' if not failed else f'FAIL {failed}')
 
 
-_story = story()
-
-
-def go():
-    try:
-        wait = next(_story)
-        return wait
-    except StopIteration:
-        say('done')
-    except Exception:
-        traceback.print_exc()
-        failed.append('error')
-    bpy.ops.wm.quit_blender()
-
-
-bpy.app.timers.register(go, first_interval=1, persistent=True)
+play(story())

@@ -2,19 +2,17 @@
 
 import json
 from pathlib import Path
-import tempfile
 import time
 import unittest
 from unittest import mock
 
+from folders import fresh
 from model3d_studio import nowfile
 
 
 class More(unittest.TestCase):
     def setUp(self):
-        holder = tempfile.TemporaryDirectory(prefix='工具 ')
-        self.addCleanup(holder.cleanup)
-        self.folder = Path(holder.name)
+        self.folder = fresh(self)
 
     def test_request_is_taken_once_and_nothing_left(self):
         (self.folder / nowfile.OPEN).write_text(json.dumps({'package': 'p1_t001-1', 'frame': 5}))

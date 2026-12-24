@@ -1,0 +1,285 @@
+"""work.py's poses and people: a pose saved, copied, put or held, people added and removed."""
+
+from __future__ import annotations
+
+import contextlib
+
+import bpy
+from mathutils import Matrix
+
+from .. import flow, model
+from ..scene import fixes, guard, people, pose_tools as P, scene_tools as S
+from ..packcheck import Stop
+from .. import work
+from .limbs import apply_part, keep_pins
+
+
+# ---------- Poses ----------
+
+
+@work.needs_rig
+def save_pose(root, rig):
+    P.commit(rig, work.frame(), P.values(rig))
+    work.step('Save pose')
+    work.tell('pose_saved', n=work.frame())
+
+
+@work.needs_rig
+def copy_pose(root, rig):
+    model.now.copied = (P.capture(rig), work.frame())
+    work.tell('pose_copied', n=work.frame())
+
+
+def _changed(rig, before, name, reach='one'):
+    """Keep the pose as it is now, one step for Ctrl+Z. False, with the reason told, when it may not change: it is as before again"""
+    bpy.context.view_layer.update()
+    if not keep_pins(rig, before) or guard.conflict(work.frame(), work.frame()):
+        P.put(rig, before)
+        work.tell('protected_motion')
+        return False
+    P.commit(rig, work.frame(), before, reach)
+    work.step(name)
+    return True
+
+
+@work.needs_rig
+def paste_pose(root, rig):
+    if not model.now.copied:
+        return work.tell('copy_first')
+    before = P.values(rig)
+    P.apply(rig, model.now.copied[0])
+    _settle(root, rig)
+    if _changed(rig, before, 'Paste pose'):
+        work.tell('pose_pasted', n=work.frame())
+
+
+@work.needs_rig
+def mirror_pose(root, rig):
+    before = P.values(rig)
+    P.apply(rig, P.mirrored(P.capture(rig)))
+    apply_part(rig, before, bpy.context.window_manager.studio_proportion)
+    if _changed(rig, before, 'Mirror pose'):
+        work.tell('pose_mirrored', n=work.frame())
+
+
+def _settle(root, rig):
+    """Down, or up, to the surface under the person. True when there is one"""
+    bpy.context.view_layer.update()
+    off = P.gap(bpy.context.scene, root, S.people_names())
+    if off is None or abs(off) > 0.6:
+        return False
+    P.lift(root, rig, -off)
+    return True
+
+
+@work.needs_rig
+def ready_pose(root, rig, name):
+    before = P.values(rig)
+    P.ready(rig, name)
+    mode = bpy.context.window_manager.studio_proportion
+    if mode == 'all':
+        _settle(root, rig)
+    else:
+        apply_part(rig, before, mode)
+    if _changed(rig, before, 'Ready pose'):
+        work.tell('pose_put', n=work.frame())
+
+
+def feet_here():
+    root, rig = work.who()
+    if root is None:
+        return
+    if rig is None:
+        return work.tell('cannot_pose')
+    before = P.values(rig)
+    if not _settle(root, rig):
+        return work.tell('nothing_under')
+    if _changed(rig, before, 'Feet on floor'):
+        work.tell('feet_put', n=work.frame())
+
+
+def feet_range():
+    root, rig = work.who()
+    if root:
+        work.preview('feet_on_floor', [rig or root], fixes.feet_on_floor(root, rig, *work.span()))
+
+
+@work.needs_rig
+def sit_here(root, rig):
+    before = P.values(rig)
+    if not P.sit(bpy.context.scene, root, rig, S.people_names()):
+        return work.tell('no_seat')
+    if _changed(rig, before, 'Sit'):
+        work.tell('sits', n=work.frame())
+
+
+@work.needs_rig
+def pin(root, rig, limb):
+    a, b = work.span()
+    if b - a < 2:
+        return work.tell('range_short')
+    work.preview('pin_foot', [rig], fixes.keep_still(rig, limb, a, b))
+
+
+@work.needs_rig
+def hold_pose(root, rig):
+    a, b = work.span()
+    if b <= a:
+        return work.tell('range_short')
+    if guard.conflict(a, b):
+        return work.tell('protected_motion')
+    work.preview(
+        'hold', [rig], fixes.hold(rig, min(max(work.frame(), a), b), a, b)
+    )  # shown first, like every change of many frames
+
+
+@work.needs_rig
+def smooth_range(root, rig):
+    a, b = work.span()
+    if b - a < 2:
+        return work.tell('range_short')
+    work.preview('smooth', [rig], fixes.smooth_range(rig, a, b))
+
+
+@work.needs_rig
+def smooth_jitter(root, rig):
+    a, b = work.span()
+    if b - a < 2:
+        return work.tell('range_short')
+    if guard.conflict(a, b):
+        return work.tell('protected_motion')
+    work.preview('jitter', [rig], fixes.smooth_jitter(rig, a, b))
+
+
+@work.needs_rig
+def shift(root, rig, by):
+    s = bpy.context.scene
+    to = work.frame() + by
+    if guard.conflict(min(work.frame(), to), max(work.frame(), to)):
+        return work.tell('protected_motion')
+    if not s.frame_start <= to <= s.frame_end or not P.shift_pose(rig, work.frame(), by):
+        return work.tell('cannot_shift')
+    s.frame_set(to)
+    work.step('Move pose in time')
+
+
+@work.needs_rig
+def drop_pose(root, rig):
+    if work.frame() not in P.pose_frames(rig):
+        return work.tell('no_pose_here')
+    if guard.conflict(work.frame(), work.frame()):
+        return work.tell('protected_motion')
+    if not P.remove_pose(rig, work.frame()):
+        return work.tell('last_pose')
+    bpy.context.scene.frame_set(work.frame())
+    work.step('Remove pose')
+    work.tell('pose_gone', n=work.frame())
+
+
+def walk_to(place):
+    root, rig = work.who()
+    a, b = work.span()
+    if rig is None:
+        return work.tell('cannot_pose')
+    if guard.conflict(a, b):
+        return work.tell('protected_motion')
+    work.preview(
+        'walk', [rig], fixes.walk(rig, a, b, place, S.people_names())
+    )  # shown first; too close or too few frames: 'walk_short'
+
+
+# ---------- People ----------
+
+
+def _keep_people():
+    """The job remembers who is in the shot"""
+    m = model.now
+    if flow.job:
+        old = {p['object']: p for p in flow.job.state.get('people') or []}
+        flow.job.save_state(
+            people=[old.get(p.object) or {'object': p.object, 'kind': p.kind, 'from': p.object} for p in m.people],
+            links=m.names(),
+        )
+
+
+def sync_people():
+    """After undo or redo: the list follows what is in the scene"""
+    m = model.now
+    for p in m.people:
+        m.known[p.object] = p
+    there = [p for name, p in m.known.items() if name in bpy.data.objects]
+    if [p.object for p in there] != [p.object for p in m.people]:
+        m.people = there
+        m.asked = min(m.asked, max(0, len(there) - 1))
+        m.reached = max(m.reached, 3)
+        with contextlib.suppress(
+            OSError, Stop
+        ):  # from a handler of Blender's; it is written again with the next change
+            _keep_people()
+
+
+def add_person(place):
+    """A new person of the practice shot's build, standing on a place"""
+    scene, m = bpy.context.scene, model.now
+    if not flow.can_change():
+        return
+    source = str(flow.bundle.app / 'sample/start.blend')
+    libraries = {x.name for x in bpy.data.libraries}
+    with bpy.data.libraries.load(source, link=False) as (there, here):
+        here.objects = [n for n in there.objects if n.startswith('人物_A')]
+    new = [o for o in here.objects if o]
+    for x in [
+        x for x in bpy.data.libraries if x.name not in libraries
+    ]:  # all of it is a copy; a file that still names its source cannot be packed
+        if not any(
+            i.library == x for i in (*bpy.data.objects, *bpy.data.meshes, *bpy.data.armatures, *bpy.data.materials)
+        ):
+            bpy.data.libraries.remove(x)
+    for o in new:
+        scene.collection.objects.link(o)
+    root = next(o for o in new if o.parent is None)
+    rig = next(o for o in new if o.type == 'ARMATURE')
+    old, name = root.name.split('.')[0], people.free_name(scene)
+    old_action = rig.animation_data.action if rig.animation_data else None
+    rig.animation_data_clear()
+    if old_action and not old_action.users:
+        bpy.data.actions.remove(old_action)
+    # keep the names apart from those of other people
+    for o in new:
+        tail = o.name.split('.')[0][len(old) :]
+        o.name = name + tail
+        if o.data:
+            o.data.name = name + tail
+    for pb in rig.pose.bones:
+        pb.matrix_basis = Matrix()
+    root.location = place
+    bpy.context.view_layer.update()
+    m.people.append(model.Person(root.name, '', 'standard'))
+    m.known[root.name] = m.people[-1]
+    m.asked = len(m.people) - 1
+    P.ready(rig, 'stand')
+    _settle(root, rig)
+    bpy.context.view_layer.update()
+    P.write(rig, {scene.frame_start: P.values(rig)}, 'LINEAR')
+    _keep_people()
+    work.step('Add person')
+    m.step, m.reached, m.page = 2, 2, ''
+    m.people[-1].frame = work.frame()
+    flow.ask(m.asked)
+    work.tell('person_added')
+
+
+def remove_person():
+    m = model.now
+    if not flow.can_change():
+        return
+    root, _ = work.who()
+    if root is None or not 0 <= m.asked < len(m.people):
+        return
+    m.known[root.name] = m.people[m.asked]
+    people.remove([*root.children_recursive, root])
+    m.people.pop(m.asked)
+    m.asked, m.page = 0, ''
+    _keep_people()
+    work.step('Remove person')
+    work.tell('person_gone')

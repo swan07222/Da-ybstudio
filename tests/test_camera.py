@@ -51,6 +51,7 @@ class Camera(unittest.TestCase):
         self.assertLess(c['every'], 1e-4)
         self.assertEqual(c['told'], ['camera_back_frame', 'camera_back_done'])
         self.assertEqual(c['left'], 1)  # the camera read from the file is not left in the scene
+        self.assertEqual(c['outside'], [])  # and neither is the file it was read from
 
 
 if __name__ == '__main__':

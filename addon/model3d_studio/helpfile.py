@@ -13,6 +13,7 @@ import os
 import platform
 import re
 import shutil
+import tempfile
 import urllib.parse
 import zipfile
 from pathlib import Path
@@ -22,6 +23,10 @@ from .jobs import read_json
 
 LOG_LIMIT = 1024 * 1024  # the end of each log is kept
 LOGS_KEPT = 40
+WINDOW_LOGS = (
+    'window.log',
+    'window-before.log',
+)  # in tmp/: what the Studio window itself wrote (app/studio/help.js), the older part second
 TEXT = ('.log', '.json', '.txt', '.crash.txt')
 
 
@@ -141,9 +146,58 @@ def latest_results(checks, count=5):
     return [result for *_, result in sorted(found)][-count:]
 
 
+def _shots(bundle):
+    """[{'shot', 'last'}]: every shot in jobs/ and how its last check ended"""
+    shots = []
+    for p in sorted(bundle.jobs.iterdir()):
+        if p.is_dir():
+            last = read_json(p / 'work' / 'state.json', {}).get('last') or {}
+            shots.append({'shot': p.name, 'last': {k: last.get(k) for k in ('outcome', 'score', 'check')}})
+    return shots
+
+
+def _of_shot(folder):
+    """({name in the ZIP: file} of one shot: its facts, state, last checks and reports; the logs of its checks)"""
+    out, logs = {}, []
+    for rel in ('job.json', 'work/state.json'):
+        if (folder / rel).is_file():
+            out[f'shot/{rel}'] = folder / rel
+    checks = folder / 'work' / 'checks'
+    if checks.is_dir():
+        for result in latest_results(checks):
+            out[f'shot/checks/{result.parent.name}/result.json'] = result
+        logs = list(checks.glob('*/logs/*.log'))
+    for report in sorted(folder.glob('work/**/report*.json'))[-3:]:
+        out[f'shot/{report.relative_to(folder).as_posix()}'] = report
+    return out, logs
+
+
+def _newest_logs(bundle, logs):
+    """{name in the ZIP: file} of the last LOGS_KEPT of these logs and those in the temporary folders, oldest first"""
+    logs = list(logs)
+    for temp in {bundle.temp, bundle.scratch}:
+        # a check running now may delete its files while they are listed: what is gone is left out
+        with contextlib.suppress(OSError):
+            logs += [
+                p for p in temp.rglob('*') if p.name.endswith(('.log', '.crash.txt')) and p.name not in WINDOW_LOGS
+            ]
+    timed = [(when, p) for p in set(logs) if (when := _mtime(p)) is not None]
+    out = {}
+    for index, (_, log) in enumerate(sorted(timed)[-LOGS_KEPT:]):
+        suffix = (
+            'blender.crash.txt'
+            if log.name.endswith('.crash.txt')
+            else 'render.log'
+            if log.name == 'render.log'
+            else 'diagnostic.log'
+        )
+        out[f'logs/{index:03}-{suffix}'] = log
+    return out
+
+
 def contents(bundle, job=None, extra=None):
     """What goes in, as {name in the ZIP: Path or text}; the video and the .blend are not in it (see make)"""
-    out = {}
+    out, logs = {}, []
     version = {k: v for k, v in bundle.version.items() if k not in ('sha256', 'sizes')}
     out['versions.json'] = json.dumps(
         {'tool': version, 'system': _system(), 'made': datetime.datetime.now().isoformat(timespec='seconds')},
@@ -156,41 +210,14 @@ def contents(bundle, job=None, extra=None):
         if (bundle.settings / name).is_file():
             out[f'settings/{name}'] = bundle.settings / name
     if bundle.jobs.is_dir():
-        shots = []
-        for p in sorted(bundle.jobs.iterdir()):
-            if p.is_dir():
-                last = (read_json(p / 'work' / 'state.json', {}) or {}).get('last') or {}
-                shots.append({'shot': p.name, 'last': {k: last.get(k) for k in ('outcome', 'score', 'check')}})
-        out['shots.json'] = json.dumps(shots, ensure_ascii=False, indent=2)
-    logs = []
+        out['shots.json'] = json.dumps(_shots(bundle), ensure_ascii=False, indent=2)
+    for name in WINDOW_LOGS:
+        if (bundle.temp / name).is_file():
+            out[f'logs/{name}'] = bundle.temp / name
     if job is not None:
-        folder = Path(job.folder)
-        for rel in ('job.json', 'work/state.json'):
-            if (folder / rel).is_file():
-                out[f'shot/{rel}'] = folder / rel
-        checks = folder / 'work' / 'checks'
-        if checks.is_dir():
-            for result in latest_results(checks):
-                out[f'shot/checks/{result.parent.name}/result.json'] = result
-            logs += list(checks.glob('*/logs/*.log'))
-        reports = sorted(folder.glob('work/**/report*.json'))
-        for report in reports[-3:]:
-            out[f'shot/{report.relative_to(folder).as_posix()}'] = report
-    if bundle.temp.is_dir():
-        # a check running now may delete its files while they are listed: what is gone is left out
-        with contextlib.suppress(OSError):
-            logs += [p for p in bundle.temp.rglob('*') if p.name.endswith(('.log', '.crash.txt'))]
-    timed = [(when, p) for p in set(logs) if (when := _mtime(p)) is not None]
-    logs = [p for _, p in sorted(timed)][-LOGS_KEPT:]
-    for index, log in enumerate(logs):
-        suffix = (
-            'blender.crash.txt'
-            if log.name.endswith('.crash.txt')
-            else 'render.log'
-            if log.name == 'render.log'
-            else 'diagnostic.log'
-        )
-        out[f'logs/{index:03}-{suffix}'] = log
+        of_shot, logs = _of_shot(Path(job.folder))
+        out.update(of_shot)
+    out.update(_newest_logs(bundle, logs))
     for i, key in enumerate(list(out)):
         if key.startswith('shot/work/'):
             out[f'shot/report-{i}.json'] = out.pop(key)
@@ -200,10 +227,19 @@ def contents(bundle, job=None, extra=None):
 
 
 def make(bundle, job=None, video=False, blend=False, extra=None):
-    """Write help/model3d-help-<time>.zip in the tool folder and give its path"""
+    """Write help/model3d-help-<time>.zip in the tool folder and give its path. When that cannot be written (the very trouble the file may
+    be about), it goes to this PC's temporary folder instead"""
+    for folder in (bundle.root / 'help', bundle.scratch / 'help', Path(tempfile.gettempdir())):
+        try:
+            return _make(bundle, folder, job, video, blend, extra)
+        except OSError as exc:
+            trouble = exc
+    raise trouble
+
+
+def _make(bundle, folder, job, video, blend, extra):
     scrub = Scrub(bundle)
-    folder = bundle.root / 'help'
-    folder.mkdir(exist_ok=True)
+    folder.mkdir(parents=True, exist_ok=True)
     file = folder / f"model3d-help-{datetime.datetime.now().strftime('%Y%m%d-%H%M%S')}.zip"
     part = file.with_name(file.name + '.part')
     left_out = []
