@@ -207,7 +207,9 @@ def _draw_gap(context, region, view):
         picture._line([(x - look.px(14), y), (x + look.px(14), y)], red, look.px(3))
     picture._line([(x, a.y), (x, b.y)], red, look.px(3))
     words = t('gap_above' if gap[0] > 0 else 'gap_below', n=f'{abs(gap[0]) * 100:.1f}')
-    picture._text(x + look.px(20), (a.y + b.y) / 2 - look.px(17), words, 18, WHITE, HALF)
+    wide = picture._width(words, 18) + look.px(20)
+    left = x + look.px(20) if x + look.px(20) + wide <= region.width else x - look.px(20) - wide
+    picture._text(max(0, left), (a.y + b.y) / 2 - look.px(17), words, 18, WHITE, HALF)
 
 
 def _draw_flash(region, view, m):
@@ -225,8 +227,14 @@ def _draw_flash(region, view, m):
 
 def _draw_side_name(context, region, key):
     """Which half of Side by side this is, and the frame both show"""
-    words = f"{t(key)} · {t('frame', n=context.scene.frame_current)}"
-    picture._text(look.px(14), region.height - look.px(44), words, 15, WHITE, HALF)
+    top = region.height - look.px(44)
+    if key == 'video_side':
+        words = f"{t(key)} · {t('frame', n=context.scene.frame_current)}"
+    else:  # the frame is in the other corner of this half; where both have no room, the name goes under it
+        words, (corner, *_), _ = t(key), *picture._top_right(region, context.scene)[1:]
+        if look.px(14) * 3 + picture._width(words, 15) > corner:
+            top -= look.px(40)
+    picture._text(look.px(14), top, words, 15, WHITE, HALF)
 
 
 def _hint(m, wm):
@@ -254,9 +262,12 @@ def _draw_hint(region, view, key):
         return 'left', None
     words = t(key)
     side = _quiet_corner(region, view, words)
-    wide = picture._width(words, 14) + look.px(20)
+    size, room = 14, region.width - look.px(28)
+    while size > 9 and picture._width(words, size) + look.px(20) > room:  # a half of Side by side is narrow
+        size -= 1
+    wide = picture._width(words, size) + look.px(20)
     x = look.px(14) if side == 'left' else region.width - look.px(14) - wide
-    picture._text(x, look.px(14), words, 14, (0.94, 0.95, 0.955, 1), PLATE)
+    picture._text(x, look.px(14), words, size, (0.94, 0.95, 0.955, 1), PLATE)
     return side, (x, x + wide, look.px(14) + look.px(14) + look.px(16))
 
 

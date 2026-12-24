@@ -81,6 +81,24 @@ function marksOf(task) {
     return marks;
 }
 
+/** What is known of submitted work: [lines, tone]. Another PC only says that it passed; the owner's PC looks at the package, and can
+ * check it again */
+function sentAs(task, owner) {
+    const { checked, score, look } = task.sent;
+    if (!checked) return [[t.notChecked], 'warn'];
+    const passed = (n) => (Number.isFinite(n) ? t.score(n) : t.checked);
+    if (!owner || task.mine) return [[passed(score)], task.status === 'accepted' ? 'good' : ''];
+    if (look && 'passed' in look) return look.passed ? [[`${t.passedHere} · ${passed(look.score)}`, look[lang]], 'good'] : [[look[lang] || t.failedHere], 'bad'];
+    const said = t.reported(task.by, passed(score));
+    if (!look) return [[said], ''];
+    return look.whole ? [[said, look[lang] || t.whole], look[lang] ? 'warn' : ''] : [[look[lang], said], 'bad'];
+}
+
+async function recheck(task) {
+    const r = await act(t.rechecking, 'recheck', task.id);
+    if (r) notice(r.passed ? 'info' : 'error', r.passed ? t.recheckGood(task.title) : t.recheckBad(task.title));
+}
+
 /** One task as a row: what it is, and what this person can do with it now */
 function taskRow(task) {
     const shot = files.shots.find((s) => s.package === task.package);
@@ -93,7 +111,7 @@ function taskRow(task) {
     const buttons = [];
     const menu = [];
     const key = (what) => ({ key: `${task.id}:${what}` });
-    const get = (label) => button(label, async () => started(await act(t.claiming, 'claim', task.id)), 'main', { ...key('claim'), long: true, off: !room.online });
+    const get = (label) => button(label, async () => started(await act(t.claiming, 'claim', task.id)), shot || task.status === 'available' ? '' : 'main', { ...key('claim'), long: true, off: !room.online });
     let tone = '';
     if (task.status === 'available') {
         lines.push([size(task.size), task.video ? '' : t.notChecked].filter(Boolean).join(' · '));
@@ -108,16 +126,16 @@ function taskRow(task) {
         } else if (!shot) lines.push((room.getting || []).includes(task.id) ? t.gettingIt : '');
         else lines.push(task.video ? [t.status[shot.status], shot.status === 'ready' ? '' : t.needCheck].filter(Boolean).join(' · ') : t.notChecked);
         if (shot) {
-            buttons.push(button(t.fix, () => openShot(task.package), ready ? '' : 'main', key('open')));
+            buttons.push(button(t.fix, () => openShot(task.package), task.status === 'returned' && !ready ? 'main' : '', key('open')));
             if (!waiting || trouble) buttons.push(button(waiting ? t.sendAgain : t.submit, () => submit(task), ready && !waiting ? 'main' : '', { ...key('submit'), long: true, off: !ready }));
             menu.push([t.export, () => exportOne(shot), true], giveUp);
         } else buttons.push(get(t.getAgain), button(giveUp[0], giveUp[1], '', key('giveUp')));
     }
     if (task.sent && ['submitted', 'accepted'].includes(task.status)) {
-        lines.push(task.sent.checked ? (task.sent.score === null ? t.checked : t.score(task.sent.score)) : t.notChecked);
-        if (!task.sent.checked) tone = 'warn';
+        const [said, how] = sentAs(task, owner);
+        lines.push(...said);
+        tone = how;
     }
-    if (task.status === 'accepted' && task.sent?.checked) tone = 'good';
     if (task.notes) { lines.push(t.notes(task.notes)); tone = 'warn'; }
     if (owner) {
         if (['submitted', 'accepted'].includes(task.status) && task.sent) {
@@ -125,7 +143,8 @@ function taskRow(task) {
             buttons.push(button(checked ? t.watch : t.show, () => (checked ? act(t.preparing, 'watch', task.id) : quick('showSent', task.id)), '', { ...key('watch'), long: checked }));
             buttons.push(button(t.giveBack, () => giveBack(task), '', key('return')));
         }
-        if (task.status === 'submitted') buttons.push(button(t.accept, () => quick('accept', task.id), 'main', key('accept')));
+        if (task.status === 'submitted') buttons.push(button(t.accept, () => quick('accept', task.id), tone === 'bad' ? '' : 'main', key('accept')));
+        if (['submitted', 'accepted'].includes(task.status) && task.sent?.checked) menu.push([t.recheck, () => recheck(task), true]);
         menu.push([t.edit, () => editTask(task)]);
         if (taskGoing && !task.mine) menu.push([t.release, () => quick('release', task.id)]);
         if (['available', 'accepted'].includes(task.status)) menu.push([t.remove, () => quick('removeTask', task.id)]);
@@ -140,11 +159,13 @@ function tasksPart() {
     if (!room.tasks.length) return [empty(t.noTasks, owner ? t.noTasksOwner : t.noTasksMember)];
     const shown = sorted(room.tasks.filter((x) => matches(x.title, x.package, x.by, x.for)), (x) => x.title, urgency);
     const of = (test) => shown.filter(test).map(taskRow);
-    const groups = [
-        [t.available, of((x) => x.status === 'available')],
-        [t.mine, of((x) => x.mine && x.status === 'claimed')],
-        [t.submitted, of((x) => x.status === 'submitted')],
+    const submitted = [t.submitted, of((x) => x.status === 'submitted')];
+    const groups = [ // first what waits for this person: work to look at for the owner, their own for everyone else
+        ...(owner ? [submitted] : []),
         [t.returned, of((x) => x.status === 'returned')],
+        [t.mine, of((x) => x.mine && x.status === 'claimed')],
+        [t.available, of((x) => x.status === 'available')],
+        ...(owner ? [] : [submitted]),
         [t.others, of((x) => !x.mine && x.status === 'claimed')],
         [t.accepted, of((x) => x.status === 'accepted')]
     ];

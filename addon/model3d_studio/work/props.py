@@ -10,7 +10,7 @@ from mathutils import Matrix, Vector
 from .. import flow, model, work
 from ..packcheck import Stop
 from ..scene import contact_fixes as CF, fixes, models, pose_tools as P, scene_tools as S
-from ..scene.geometry import inverse
+from ..scene.geometry import footprint, inverse, world_box
 from ..scene.people import rig_of
 from .limbs import support_gap
 
@@ -28,6 +28,12 @@ def replace_thing(o, key):
     mid = o.matrix_world @ ((lo + hi) * 0.5)
     obj.location.xy = mid.xy
     obj.location.z += S.bottom(o) - S.bottom(obj)
+    bpy.context.view_layer.update()
+    for child in list(o.children):  # what hangs on it stays where it is
+        place = child.matrix_world.copy()
+        child.parent = obj
+        child.matrix_parent_inverse = inverse(obj.matrix_world)
+        child.matrix_world = place
     S.remove(o)
     work.choose_thing(obj)
     model.now.page = ''
@@ -57,13 +63,21 @@ def dependents(o, people=None):
     """The things standing on o. people: scene_tools.people_names(), when the caller has it"""
     inv = inverse(o.matrix_world)
     lo, hi = S.box_of(o)
+    top = world_box(o)[1].z
+    size = [max(o.matrix_world.col[i].to_3d().length, 1e-6) for i in range(3)]
+    up = max(
+        range(3), key=lambda i: abs(o.matrix_world.col[i].z) / size[i]
+    )  # the axis that points up now, however it lies
+    sides = [i for i in range(3) if i != up]
+    edge = [ON_TOP_EDGE / s for s in size]
     people = S.people_names() if people is None else people
     out = []
     for other in bpy.context.scene.objects:
         if other == o or not S.movable(other, people):
             continue
-        p = inv @ Vector((*other.matrix_world.translation.xy, S.bottom(other)))
-        if abs(p.z - hi.z) < ON_TOP and all(lo[i] - ON_TOP_EDGE <= p[i] <= hi[i] + ON_TOP_EDGE for i in (0, 1)):
+        foot = footprint(other)
+        p = inv @ Vector((foot.x, foot.y, top))
+        if abs(S.bottom(other) - top) < ON_TOP and all(lo[i] - edge[i] <= p[i] <= hi[i] + edge[i] for i in sides):
             out.append(other)
     return out
 

@@ -19,7 +19,7 @@ function closing(e) {
         : others ? [pick('有人正在你的工作区里。', 'Others are in your workspace.'), pick('关闭 Studio 后，他们不能领取或提交，直到你再打开。他们的工作不会丢失。', 'While Studio is closed they cannot claim or submit. Their work is not lost; it is sent when you open Studio again.')]
             : [pick('还有完成的作品没有送到。', 'Finished work has not been sent yet.'), pick('下次打开 Studio 时会再发送。', 'It is sent the next time you open Studio.')];
     sure(message, detail, pick('关闭 Studio', 'Close Studio')).then((yes) => {
-        if (!yes) return;
+        if (!yes) { state.restart = false; return; }
         if (state.long) state.long.stop.abort();
         state.leaving = true;
         state.win.close();
@@ -36,7 +36,7 @@ function openWindow() {
     win.webContents.on('will-navigate', (e) => e.preventDefault());
     win.on('focus', () => { win.flashFrame(false); changed(); retrySetUp(); });
     win.on('close', closing);
-    win.on('query-session-end', () => { state.leaving = true; }); // Windows shuts down: no question may hold it up
+    win.on('query-session-end', () => { state.leaving = state.ending = true; }); // Windows shuts down: no question may hold it up
     win.loadFile(path.join(PAGE, 'index.html'));
 }
 

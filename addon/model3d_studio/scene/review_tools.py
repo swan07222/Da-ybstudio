@@ -78,7 +78,7 @@ def jump_issue(context, frame=None, step=1):
 
 
 def draw_timeline(layout, context, m):
-    from .. import flow
+    from .. import flow, ui
     from ..work import desk
     from ..texts import t
 
@@ -92,10 +92,14 @@ def draw_timeline(layout, context, m):
     )
     if not points:
         return
-    box = layout.box()
+    actors = floor_actors(m)
+    if len(actors) > 1 and not flow.changed():
+        desk.op(layout, 'batch_feet', *desk.pair('batch_feet', n=len(actors)))
+    box = ui.folded(layout, context.window_manager, 'm3ds_fold_frames', t('qc_frames', n=len(points)))
+    if box is None:  # every problem frame is reached from its card too
+        return
     row = box.row(align=True)
     desk.op(row, 'issue_step', '‹', '‹', -1)
-    row.label(text=t('qc_frames', n=len(points)), translate=False)
     desk.op(row, 'issue_step', '›', '›', 1)
     center = next((i for i, (f, _) in enumerate(points) if f >= scene.frame_current), len(points))
     start = max(0, min(len(points) - 8, center - 3))
@@ -104,9 +108,6 @@ def draw_timeline(layout, context, m):
         label = ('! ' if m.cards[index].level == 'fail' else '') + str(f)
         button = grid.operator('m3ds.desk', text=label, depress=f == scene.frame_current, translate=False)
         button.action, button.arg = 'issue_frame', str(f)
-    actors = floor_actors(m)
-    if len(actors) > 1 and not flow.changed():
-        desk.op(box, 'batch_feet', *desk.pair('batch_feet', n=len(actors)))
 
 
 def floor_actors(m):

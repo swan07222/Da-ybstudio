@@ -4,7 +4,7 @@ studio.bat                      start-up test, the jobs, then asks which to chec
 studio.bat selftest | list | check PACKAGE [--who "character=person in the video"]...
 studio.bat help-file [PACKAGE] [--video] [--blend]    a help file for the coordinator, in the help folder
 studio.bat update | go-back                           install the studio-update ZIP in the folder, or return to the version before
-studio.bat open FILE [--video FILE]                   take a .blend, .fbx, .ma or .mb into jobs
+studio.bat open FILE [--video FILE] [--continue | --new]    take a .blend, .fbx, .ma or .mb into jobs
 studio.bat export PACKAGE --to FILE                    save a shot's work as .blend, .fbx, .ma or .mb
 """
 
@@ -17,8 +17,8 @@ import threading
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / 'addon'))
 
-from model3d_studio import checks, coordinator, files, helpfile, jobs, launcher, packcheck, selftest, space  # noqa: E402
-from model3d_studio import storage, update, upload  # noqa: E402
+from model3d_studio import checks, coordinator, files, helpfile, jobs, launcher, packcheck  # noqa: E402
+from model3d_studio import received, selftest, space, storage, update, upload  # noqa: E402
 from model3d_studio.bundle import Bundle  # noqa: E402
 from model3d_studio.packcheck import Stop  # noqa: E402
 
@@ -193,12 +193,15 @@ WINDOW = {  # command: (how many arguments at least, what it does)
     'restore-shot': (1, lambda b, a, o: space.restore_shot(b, a[0])),
     'delete-kept': (1, lambda b, a, o: space.delete_kept(b, a[0])),
     'clean': (0, lambda b, a, o: space.clean(b)),
+    'clean-zips': (0, lambda b, a, o: space.clean(b, zips=True)),
     'maya': (0, lambda b, a, o: {'maya': files.mayapy() is not None}),
     'export': (2, lambda b, a, o: {'file': str(files.export(b, launcher.find(b, a[0]), a[1]))}),
     'export-all': (2, lambda b, a, o: files.export_all(b, a[0], a[1], _items(b, a[2] if a[2:] else ''), _progress())),
     'make-task': (2, lambda b, a, o: _make_task(b, a[0], a[1], o)),
     'take-task': (1, lambda b, a, o: {'how': launcher.take_task(b, a[0])}),
     'submission': (2, lambda b, a, o: launcher.submission(b, a[0], a[1])),
+    'look-submission': (2, lambda b, a, o: received.of_task(b, *a[:3])),
+    'recheck-submission': (2, lambda b, a, o: received.of_task(b, *a[:3], again=True)),
     'review': (2, lambda b, a, o: _review(b, a[0], a[1])),
     'comparison': (2, lambda b, a, o: {'file': str(checks.take_comparison(a[0], Path(a[1])))}),
 }
@@ -246,11 +249,30 @@ def _go_back(bundle, ns):
     return 0
 
 
+ADDED = {  # what became of the shots of a ZIP (launcher.add)
+    'added': '已加入 added',
+    'there': '已经有了 here already',
+    'versions': '有另一个版本，请在 Studio 窗口里选择 another version came; choose in the Studio window',
+    'skipped': '不能使用 cannot be used',
+}
+
+
 def _open(bundle, ns):
     video = ns.video if isinstance(ns.video, str) else None
-    out = files.open_file(bundle, ns.package, video, without=not video)
-    print(f"  jobs/{out['package']}")
-    return 0
+    out = files.open_file(bundle, ns.package, video, without=not video, choice=ns.choice or '')
+    if out.get('same'):
+        print(
+            f"  这个文件已经打开过：jobs/{out['same']}。加上 --continue 继续那个镜头，或加上 --new 新建一个。\n"
+            f"  This file was opened before: jobs/{out['same']}. Add --continue to go on with that shot, or --new for another one."
+        )
+        return 1
+    if out.get('package'):
+        print(f"  jobs/{out['package']}")
+        return 0
+    for key, said in ADDED.items():
+        for name in out.get(key) or ():
+            print(f'  {name}: {said}')
+    return 0 if out.get('added') or out.get('there') else 1
 
 
 def _export(bundle, ns):
@@ -285,6 +307,8 @@ def _arguments():
     parser.add_argument('--video', nargs='?', const=True, default=None)
     parser.add_argument('--to')
     parser.add_argument('--blend', action='store_true')
+    parser.add_argument('--continue', dest='choice', action='store_const', const='continue')
+    parser.add_argument('--new', dest='choice', action='store_const', const='new')
     ns = parser.parse_args()
     wrong = next((w for w in ns.who if '=' not in w), None)
     if wrong is not None:

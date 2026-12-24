@@ -1,11 +1,13 @@
 {
   "name": "model3d-offline-studio",
-  "version": "0.8.4",
+  "version": "0.8.5",
   "bundleRevision": 7,
+  "updates": "https://github.com/swan07222/Da-ybstudio/releases/latest/download/studio-release.json",
   "private": true,
   "scripts": {
     "start": "electron .",
     "dist": "python build.py --installer && electron-builder --win --publish never",
+    "release": "npm run dist && python release.py",
     "offline-studio": "python build.py --zip",
     "test": "python tests/run.py",
     "test:ui": "electron tests/renderer.cjs && electron tests/main.cjs",

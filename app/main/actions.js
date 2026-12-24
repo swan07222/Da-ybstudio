@@ -7,10 +7,10 @@ const studio = require('../studio');
 const { state } = require('./state');
 
 const ACTIONS = {
-    ...require('./handlers/window'), ...require('./handlers/files'), ...require('./handlers/space'), ...require('./handlers/workspace'), ...require('./handlers/help')
+    ...require('./handlers/window'), ...require('./handlers/files'), ...require('./handlers/space'), ...require('./handlers/workspace'), ...require('./handlers/help'), ...require('./handlers/update')
 };
 /** They take a while: one at a time, and each can be stopped */
-const LONG = new Set(['openFile', 'openWanted', 'addFolder', 'export', 'exportAll', 'useVersion', 'claim', 'submit', 'addTasks', 'watch', 'checkPc', 'helpFile', 'replaceVideo', 'archiveShot', 'restoreShot', 'deleteKept', 'moveFolder', 'sizes', 'clean']);
+const LONG = new Set(['openFile', 'openWanted', 'openDropped', 'addFolder', 'export', 'exportAll', 'useVersion', 'claim', 'submit', 'addTasks', 'watch', 'checkPc', 'helpFile', 'replaceVideo', 'archiveShot', 'restoreShot', 'deleteKept', 'moveFolder', 'sizes', 'clean', 'cleanZips', 'recheck', 'checkUpdate']);
 /** Answered also while Studio is being set up; the others wait for that */
 const AT_ONCE = new Set(['state', 'workspace', 'setLang', 'cancel']);
 

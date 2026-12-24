@@ -35,8 +35,8 @@ TEXTS = {
     'peak_hand_L': ('左手距离 {value} 厘米', 'Left hand gap {value} cm'),
     'peak_hand_R': ('右手距离 {value} 厘米', 'Right hand gap {value} cm'),
     'peak_slow': ('场景更新 {value} 毫秒', 'Frame evaluation {value} ms'),
-    'qc_frames': ('问题帧 · {n}', 'QC frames · {n}'),
-    'qc_keys': ('上一个和下一个问题帧', 'Previous and next QC frame'),
+    'qc_frames': ('有问题的帧 · {n}', 'Frames with a problem · {n}'),
+    'qc_keys': ('上一个和下一个问题帧的按键', 'Keys for the previous and next problem frame'),
     'qc_off': ('关闭', 'Off'),
     'batch_feet': ('预览 {n} 人的脚部修正', 'Preview floor fixes for {n} people'),
     'did_batch_feet': ('调整了 {frames}，最多移动 {cm} 厘米。', 'Adjusted {frames} by up to {cm} cm.'),
@@ -46,7 +46,7 @@ TEXTS = {
     'check_again': ('再做一次最终检查', 'Final check again'),  # was: Check again
     'fix_check_again': ('再做一次最终检查', 'Final check again'),
     'quick_check': ('查找问题', 'Find problems'),  # was: Quick check; the same words as the button on Identify
-    'quick_title': ('查找问题的结果', 'Findings'),
+    'quick_title': ('查找问题的结果', 'What was found'),
     'quick_running': ('正在查找问题', 'Looking for problems'),
     'quick_0': ('没有发现问题', 'No problem found'),
     'quick_about': (
@@ -71,11 +71,18 @@ TEXTS = {
     'save_check': ('检查前自动保存', 'Saved before a check'),
     'save_going_back': ('回到更早保存之前', 'Before you went back'),
     # ---- the list of problem cards ----
-    'group_look': ('需人工确认（{n}）', 'Manual review ({n})'),
+    'group_look': ('请自己看一看（{n}）', 'Look at these yourself ({n})'),
+    'expert': ('精确工具', 'Tools for exact work'),
+    'expert_on': ('显示', 'Show'),
+    'expert_off': ('隐藏', 'Hide'),
+    'expert_where': (
+        '按厘米移动、接触、时间和相机匹配的工具是隐藏的。在“{a}”的“{b}”里可以打开。',
+        'Tools to move by centimetres, for contact, timing and camera matching, are hidden. Show them in “{a}”, under “{b}”.',
+    ),
     'group_other': ('不是你的作品造成的（{n}）', 'Not caused by your work ({n})'),
     'group_other_about': (
         '这些来自原片或工具，不是你改的。可以不用管。',
-        'These findings come from the source video or Studio. No edits are required.',
+        'These come from the original video or from Studio, not from you. You can leave them.',
     ),
     'costs': ('{part}：现在 {n} 分（满分 5）。', '{part} score {n}/5.'),
     # ---- score ----
@@ -85,9 +92,9 @@ TEXTS = {
     ),
     'score_of': ('分数 {n}（满分 5）', 'Score {n} of 5'),
     'history': ('检查记录：{list}', 'Your checks: {list}'),
-    'flags_open': ('你标记的不符：还有 {n} 处没处理', 'Unresolved flags: {n}'),
+    'flags_open': ('你记下的不一样的地方：还有 {n} 处没处理', 'Your notes not dealt with yet: {n}'),
     # ---- the ZIP and handing in ----
-    'zip_blocked': ('还有问题没改好，所以还没有 ZIP。先改好上面的问题。', 'Fix the issues above to create a ZIP.'),
+    'zip_blocked': ('还有问题没改好，所以还没有 ZIP。先改好上面的问题。', 'Fix the problems above to get the ZIP.'),
     'zip_line': ('文件：{zip} · {size} MB', 'File: {zip} · {size} MB'),
     'zip_where': (
         'ZIP 在 finished 文件夹里。也可以导出为 Blender 或 FBX 文件。',

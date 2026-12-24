@@ -9,6 +9,7 @@ from mathutils import Matrix
 
 from .. import flow, model
 from ..scene import fixes, guard, people, pose_tools as P, scene_tools as S
+from ..scene.contact_fixes import mover_of
 from ..packcheck import Stop
 from .. import work
 from .limbs import apply_part, keep_pins
@@ -30,12 +31,26 @@ def copy_pose(root, rig):
     work.tell('pose_copied', n=work.frame())
 
 
+def tell_held(limb):
+    """Why a pose may not change: the pinned hand or foot that cannot reach its place any more, or a protected pose"""
+    if limb:
+        work.tell('pin_holds', limb=limb)
+    else:
+        work.tell('protected_motion')
+
+
+@work.needs_rig
+def unpin(root, rig, limb):
+    model.now.pins.get(rig.name, {}).pop(limb, None)
+
+
 def _changed(rig, before, name, reach='one'):
     """Keep the pose as it is now, one step for Ctrl+Z. False, with the reason told, when it may not change: it is as before again"""
     bpy.context.view_layer.update()
-    if not keep_pins(rig, before) or guard.conflict(work.frame(), work.frame()):
+    held = keep_pins(rig, before)
+    if held or guard.conflict(work.frame(), work.frame()):
         P.put(rig, before)
-        work.tell('protected_motion')
+        tell_held(held)
         return False
     P.commit(rig, work.frame(), before, reach)
     work.step(name)
@@ -53,11 +68,16 @@ def paste_pose(root, rig):
         work.tell('pose_pasted', n=work.frame())
 
 
+def _part(asked):
+    """The part of the body a press changes: all of it, but for a press beside the choice of a part (Advanced tools, Precise moves)"""
+    return bpy.context.window_manager.studio_proportion if asked == 'part' else 'all'
+
+
 @work.needs_rig
-def mirror_pose(root, rig):
+def mirror_pose(root, rig, asked=''):
     before = P.values(rig)
     P.apply(rig, P.mirrored(P.capture(rig)))
-    apply_part(rig, before, bpy.context.window_manager.studio_proportion)
+    apply_part(rig, before, _part(asked))
     if _changed(rig, before, 'Mirror pose'):
         work.tell('pose_mirrored', n=work.frame())
 
@@ -74,9 +94,11 @@ def _settle(root, rig):
 
 @work.needs_rig
 def ready_pose(root, rig, name):
+    """name: of the pose, with ':part' after it from the page of the precise tools"""
+    name, _, asked = name.partition(':')
     before = P.values(rig)
     P.ready(rig, name)
-    mode = bpy.context.window_manager.studio_proportion
+    mode = _part(asked)
     if mode == 'all':
         _settle(root, rig)
     else:
@@ -101,7 +123,7 @@ def feet_here():
 def feet_range():
     root, rig = work.who()
     if root:
-        work.preview('feet_on_floor', [rig or root], fixes.feet_on_floor(root, rig, *work.span()))
+        work.preview('feet_on_floor', [mover_of(root, rig)], fixes.feet_on_floor(root, rig, *work.span()))
 
 
 @work.needs_rig

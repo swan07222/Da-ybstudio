@@ -85,7 +85,7 @@ def archive(bundle, job, restore=False, *, synchronous=False):
     """Only ever move this shot's known output. Keep older bytes out of finished."""
     last = job.state.get('last') or {}
     name = last.get('zip')
-    if name not in (job.package + '.zip', job.package + '-repair.zip'):
+    if name not in names(job):
         return
     active = bundle.finished / name
     if shot.is_link(active):
@@ -125,23 +125,90 @@ def _name_all(folder):
                 fsutil.replace(held, folder / (fsutil.sha256(held) + '.zip'))
 
 
-def reconcile(bundle, job):
-    if job.state.get('running') or (job.work_dir / 'publishing.json').exists():
+def _drop_old(bundle, job):
+    """The ZIP this shot had in another installation of Studio (shot.open_copy) leaves finished/: nobody approved it here"""
+    old = job.state.get('old_zip')
+    if not isinstance(old, dict):
         return
+    active = bundle.finished / str(old.get('zip'))
+    if active.name in names(job) and active.is_file() and not shot.is_link(active):
+        digest = fsutil.sha256(active)
+        if digest == old.get('zip_sha256'):
+            folder = job.work_dir / 'archive'
+            folder.mkdir(exist_ok=True, parents=True)
+            try:
+                fsutil.replace(active, folder / (digest + '.zip'), ())
+            except OSError as exc:
+                if fsutil.busy(exc):
+                    return  # open in another program: the next time
+                raise
+    with shot.STATE_LOCK:
+        job.write_state({k: v for k, v in job.read_state().items() if k != 'old_zip'})
+
+
+def reconcile(bundle, job):
+    if job.state.get('running'):
+        return
+    if (job.work_dir / 'publishing.json').exists():  # a passed check whose ZIP could not be put in its place yet
+        recover_delivery(job, bundle.finished)
+        if (job.work_dir / 'publishing.json').exists():
+            return
+    _drop_old(bundle, job)
     archive(bundle, job, job.status == shot.READY)
 
 
+def names(job):
+    """What this shot's finished ZIP may be called"""
+    return (job.package + '.zip', job.package + '-repair.zip')
+
+
+def in_the_way(target):
+    """The Stop for a finished ZIP another program holds open, so that no other can take its place; None when it is free"""
+    try:
+        os.replace(target, target)
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        if not fsutil.busy(exc):
+            return None
+        return Stop(
+            f'finished/{target.name} 正被别的程序打开。请关闭那个程序，再检查一次。',
+            f'finished/{target.name} is open in another program. Close that program, then check again.',
+            str(exc),
+        )
+    return None
+
+
 def publish(job, staged, target, record):
-    """Commit intent first. An interrupted rename is reconciled by digest."""
-    pending = job.work_dir / 'publishing.json'
-    shot.write_json(pending, record)
-    if target.exists():
-        folder = job.work_dir / 'archive'
-        folder.mkdir(exist_ok=True)
-        fsutil.replace(target, folder / (fsutil.sha256(target) + '.zip'))
-    fsutil.replace(staged, target)
+    """The new ZIP goes to the shot's own archive first, with the intent beside it: whatever stops it after that, recover_delivery()
+    puts it in its place later, and the minutes of checking are not lost"""
+    folder = job.work_dir / 'archive'
+    folder.mkdir(exist_ok=True)
+    fsutil.replace(staged, folder / (record['zip_sha256'] + '.zip'))
+    shot.write_json(job.work_dir / 'publishing.json', record)
+    try:
+        _put(job, target, record, fsutil.RETRY)
+    except OSError as exc:
+        if not fsutil.busy(exc):
+            raise
+        raise Stop(
+            f'检查已通过，但 finished/{target.name} 正被别的程序打开。关闭那个程序后，Studio 会自动放好新的 ZIP。',
+            f'The check passed, but finished/{target.name} is open in another program. Close that program, and Studio puts the new ZIP in its place.',
+            str(exc),
+        ) from exc
+
+
+def _put(job, target, record, delays=()):
+    """The archived ZIP of record to target; the one there goes to the archive. Again and again until it is done"""
+    folder = job.work_dir / 'archive'
+    new = folder / (record['zip_sha256'] + '.zip')
+    if new.is_file():
+        if target.exists():
+            fsutil.replace(target, folder / (fsutil.sha256(target) + '.zip'), delays)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        fsutil.replace(new, target, delays)
     job.save_state(last=record, uploaded=None)
-    pending.unlink(missing_ok=True)
+    (job.work_dir / 'publishing.json').unlink(missing_ok=True)
 
 
 def recover_delivery(job, finished):
@@ -149,11 +216,18 @@ def recover_delivery(job, finished):
     rec = shot.read_json(pending)
     if not rec:
         return
-    name = rec.get('zip')
-    if name in (job.package + '.zip', job.package + '-repair.zip'):
-        file = finished / name
-        if file.is_file() and fsutil.sha256(file) == rec.get('zip_sha256'):
+    name, digest = rec.get('zip'), str(rec.get('zip_sha256'))
+    if name in names(job) and shot.SHA_RE.fullmatch(digest):
+        file, new = finished / name, job.work_dir / 'archive' / (digest + '.zip')
+        if file.is_file() and fsutil.sha256(file) == digest:
             job.save_state(last=rec, uploaded=None)
+        elif new.is_file() and not shot.is_link(new) and not shot.is_link(file) and fsutil.sha256(new) == digest:
+            try:
+                _put(job, file, rec)
+            except OSError as exc:
+                if fsutil.busy(exc):
+                    return  # still open in the other program: the next time
+                raise
     pending.unlink(missing_ok=True)
 
 
@@ -164,7 +238,12 @@ def recover_shot(bundle, job):
     interrupted = bool(state.get('running')) and not any(_running(folder) for folder in folders)
     if not interrupted and state.get('running'):
         return False
-    if not (interrupted or (job.work_dir / 'publishing.json').exists() or (state.get('last') or {}).get('zip')):
+    if not (
+        interrupted
+        or (job.work_dir / 'publishing.json').exists()
+        or state.get('old_zip')
+        or (state.get('last') or {}).get('zip')
+    ):
         return False
     try:
         with writer(job):
@@ -195,13 +274,14 @@ def prune_archive(job, kept=ARCHIVE_KEPT):
     folder = job.work_dir / 'archive'
     if not shot.inside(job.folder, folder):
         return
-    current = (job.state.get('last') or {}).get('zip_sha256')
+    waiting = shot.read_json(job.work_dir / 'publishing.json', {}).get('zip_sha256')
+    current = ((job.state.get('last') or {}).get('zip_sha256'), waiting)
     found = []
     for p in folder.glob('*.zip'):
         with contextlib.suppress(OSError):
             if p.is_file() and not shot.is_link(p) and shot.SHA_RE.fullmatch(p.stem):
                 found.append((p.stat().st_mtime_ns, p))
-    others = [p for _, p in sorted(found, reverse=True) if p.stem != current]
+    others = [p for _, p in sorted(found, reverse=True) if p.stem not in current]
     for p in others[kept:]:
         with contextlib.suppress(OSError):
             p.unlink()

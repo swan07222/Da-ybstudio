@@ -2,6 +2,7 @@
 
 const { Menu } = require('electron');
 const { pick, send } = require('./state');
+const { isOn, setAutoUpdate } = require('./update');
 
 function menu() {
     const item = (cn, en, what, accelerator) => ({ label: pick(cn, en), accelerator, click: () => send('menu', what) });
@@ -23,7 +24,7 @@ function menu() {
         },
         {
             label: pick('帮助(&H)', '&Help'),
-            submenu: [item('使用指南', 'Guide', 'guide', 'F1'), item('练习', 'Practice', 'practice'), { type: 'separator' }, item('检查这台电脑', 'Check this PC', 'checkPc'), item('生成求助文件', 'Make help file', 'helpFile'), { type: 'separator' }, item('完成的 ZIP 文件夹', 'Finished ZIP folder', 'finished'), item('磁盘空间…', 'Disk space…', 'space'), item('移动 Studio 文件夹…', 'Move the Studio folder…', 'folder'), { type: 'separator' }, item('English', '中文', 'language')]
+            submenu: [item('使用指南', 'Guide', 'guide', 'F1'), item('练习', 'Practice', 'practice'), { type: 'separator' }, item('检查这台电脑', 'Check this PC', 'checkPc'), item('生成求助文件', 'Make help file', 'helpFile'), { type: 'separator' }, item('完成的 ZIP 文件夹', 'Finished ZIP folder', 'finished'), item('磁盘空间…', 'Disk space…', 'space'), item('移动 Studio 文件夹…', 'Move the Studio folder…', 'folder'), { type: 'separator' }, item('检查更新', 'Check for updates', 'checkUpdate'), { label: pick('自动更新', 'Update automatically'), type: 'checkbox', checked: isOn(), click: (it) => setAutoUpdate(it.checked) }, { type: 'separator' }, item('English', '中文', 'language')]
         }
     ]));
 }

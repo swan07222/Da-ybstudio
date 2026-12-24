@@ -42,6 +42,18 @@ def replace(source, target, delays=RETRY):
             time.sleep(delay)
 
 
+def unlink(path, delays=RETRY):
+    """Delete a file, tried again while Windows says it is in use"""
+    for delay in (*delays, None):
+        try:
+            Path(path).unlink(missing_ok=True)
+            return
+        except OSError as exc:
+            if delay is None or not busy(exc):
+                raise
+            time.sleep(delay)
+
+
 def part_name(path):
     """A .part file beside path that no other writer (thread or process) uses"""
     path = Path(path)
@@ -161,6 +173,50 @@ def lock(file):
         yield
 
 
+PLACES = 32  # how many programs at once may hold a lock with shared()
+
+
+@contextlib.contextmanager
+def shared(file):
+    """Hold a lock file together with others, but not while alone() has it. OSError at once when that is so"""
+    file = Path(file)
+    file.parent.mkdir(parents=True, exist_ok=True)
+    with file.open('a+b') as f:
+        if os.name == 'nt':
+            import msvcrt
+
+            for place in range(PLACES):  # Windows has no shared lock here: each holder takes a byte of its own
+                f.seek(place)
+                with contextlib.suppress(OSError):
+                    msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                    break
+            else:
+                raise PermissionError(13, 'in use', str(file))
+        else:
+            import fcntl
+
+            fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        yield
+
+
+@contextlib.contextmanager
+def alone(file):
+    """Hold a lock file that nobody holds with shared(). OSError at once when somebody does"""
+    file = Path(file)
+    file.parent.mkdir(parents=True, exist_ok=True)
+    with file.open('a+b') as f:
+        if os.name == 'nt':
+            import msvcrt
+
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, PLACES)
+        else:
+            import fcntl
+
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+
+
 def no_room(exc):
     """The disk is full"""
     return getattr(exc, 'winerror', None) in (39, 112) or getattr(exc, 'errno', None) == 28
@@ -207,7 +263,9 @@ def abandoned(folder, age=3600):
 
 def version_key(text):
     """'0.8.10' -> (0, 8, 10): the numbers in a version, for comparing. '' or None -> ()"""
-    return tuple(int(x) for x in re.findall(r'\d+', str(text or '')))
+    return tuple(
+        int(x[:12]) for x in re.findall(r'\d+', str(text or ''))
+    )  # cut: Python refuses a number of thousands of digits
 
 
 def newer(a, b):

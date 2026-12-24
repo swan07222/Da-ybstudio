@@ -445,10 +445,8 @@ def main():
         write_update(app, held, version, tool, commit, when)
 
 
-def write_update(app, held, version, tool, commit, when):
-    """studio-update-<tool>.zip: what an update may replace (update.py FOLDERS and FILES), listed with hashes and signed with a key
-    update.TRUSTED lists; then read back with the tool's own update.read(), as a tool would, before it counts as written"""
-    sys.path.insert(0, str(app / 'addon'))  # the built add-on: it holds packcheck.py
+def signing_key():
+    """(the secret key, its id in update.TRUSTED). model3d_studio must be importable"""
     from model3d_studio import signature, update
 
     # Never inside the app's repository: E:\Developing\Model3D\private\studio-signing (or MODEL3D_UPDATE_KEY)
@@ -462,6 +460,16 @@ def write_update(app, held, version, tool, commit, when):
     key_id = next((k for k, v in update.TRUSTED.items() if v == public), None)
     if key_id is None:
         sys.exit('The signing key is not one of the trusted keys in update.py (TRUSTED): no update was written.')
+    return secret, key_id
+
+
+def write_update(app, held, version, tool, commit, when):
+    """studio-update-<tool>.zip: what an update may replace (update.py FOLDERS and FILES), listed with hashes and signed with a key
+    update.TRUSTED lists; then read back with the tool's own update.read(), as a tool would, before it counts as written"""
+    sys.path.insert(0, str(app / 'addon'))  # the built add-on: it holds packcheck.py
+    from model3d_studio import signature, update
+
+    secret, key_id = signing_key()
     files = {
         rel: p for rel, p in sorted([*held.items(), ('version.json', app / 'version.json')]) if update.allowed(rel)
     }

@@ -111,12 +111,17 @@ def comparing(layout, context, m):
     box = layout.box()
     for key in ('look_place', 'look_pose', 'look_camera'):
         paragraph(box, context, '•  ' + t(key), inset=20)
-    radio(layout, [(t('view_' + how), m.looking == how, 'looking', how) for how in ('over', 'beside', 'lines')])
+    radio(
+        layout, [(t('view_' + how), work.looking_now() == how, 'looking', how) for how in ('over', 'beside', 'lines')]
+    )
     act(layout, 'matches', 'compare_next', main=True)
-    act(layout, 'matches_not', 'compare_fix')
+    paragraph(layout, context, t('matches_not'))
+    row = layout.row(align=True)
+    for tab in ('people', 'room', 'camera'):
+        act(row, 'differs_' + tab, 'compare_fix', tab)
     desk.prop(layout, 'note', *desk.pair('note'))
     desk.op(layout, 'unclear', 'cannot_tell')
-    if len(c['frames']) > 10:
+    if len(c['frames']) > work.ASKED:
         layout.label(text=t('compare_set', n=c['i'] // 10 + 1, of=(len(c['frames']) + 9) // 10), translate=False)
     if c['i']:
         act(layout, 'one_back', 'compare_back')
@@ -158,22 +163,25 @@ def step(layout, context, m):
     tabs = layout.row(align=True)
     tabs.scale_y = BIG
     tabs.prop(wm, 'm3ds_tab', expand=True, translate=False)
+    if m.compare_left:
+        c = m.compare_left
+        act(layout, '', 'compare_go_on', text=t('compare_go_on', n=c['at'], of=c['of']), icon='LOOP_FORWARDS')
     editing_ui.tools(layout, context, m)
-    advanced(layout, context, m, wm)
     {'people': tab_people, 'room': tab_room, 'camera': tab_camera}[wm.m3ds_tab](layout, context, m, wm)
     layout.separator()
     check_button(layout, context, m)
+    advanced(layout, context, m, wm)
 
 
 # ---------- One check button ----------
 
 
 def quick_first(m):
-    """Find problems comes first while the work changed since it was last checked; else the final check. The practice guide's
-    button always wins"""
+    """Find problems comes first while the work changed since it was last checked or a problem is left: the final check is long and would
+    not pass. Else the final check. The practice guide's button always wins"""
     from ..ui import coach_target
 
-    return coach_target() != 'check_work' and flow.changed()
+    return coach_target() != 'check_work' and (flow.changed() or bool(m.to_fix))
 
 
 def check_key(m):
@@ -221,19 +229,22 @@ def check_menu(layout, context):
 
 
 def advanced(layout, context, m, wm):
-    """Advanced tools, folded until opened (it stays open or closed while Blender runs): the drawers of the tab, the notes on
-    the picture, the poses before and after, adding or removing a person and the earlier saves. The simple view has what a shot needs"""
+    """Advanced tools, last on the screen and folded until opened (it stays open or closed while Blender runs): adding or removing a
+    person, the poses before and after, and the earlier saves. The drawers for exact work are added by a setting, and where is said"""
     box = folded(layout, wm, 'm3ds_advanced', t('adv'))
     if box is None:
         return
+    if wm.m3ds_tab == 'people':
+        pages(box, ('add_remove',))
+        tick(box, wm, 'm3ds_ghosts', 'ghosts')
+    act(box, 'earlier_short', 'page', 'earlier')
+    if not flow.settings().get('expert'):
+        return paragraph(box, context, t('expert_where', a=t('help'), b=t('settings')), inset=20)
     editing_ui.advanced(box, context, m)
     if wm.m3ds_tab == 'people':
         from ..scene import review_tools
 
         review_tools.draw_motion(box, context, m)
-        tick(box, wm, 'm3ds_ghosts', 'ghosts')
-        pages(box, ('add_remove',))
-    act(box, 'earlier_short', 'page', 'earlier')
 
 
 def tab_people(layout, context, m, wm):
@@ -412,7 +423,7 @@ def quick(layout, context, m):
         paragraph(layout, context, t('quick_as_of', time=q['saved']))
     stale = flow.changed()
     if stale:
-        paragraph(layout, context, t('stale'))
+        paragraph(layout, context, t('stale', b=t('quick_check')))
     if q.get('card'):
         box, left = layout.box(), q['left']
 

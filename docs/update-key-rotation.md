@@ -5,6 +5,8 @@ Offline updates (`studio-update-x.y.z.zip`) are signed with an Ed25519 key. The 
 tool or into git. The tool knows only public halves, in `addon/model3d_studio/update.py`:
 
 - `TRUSTED = {key id: public key}`: every key an update may be signed with. `update.read()` accepts a signature by any of them.
+- `KEYS` in `app/studio/release.js`: the same keys, for the installers Studio fetches by itself. A key added to or removed from `TRUSTED`
+  is changed there too (`tests/release.test.js` compares them), and reaches the window only with a new installer.
 - `PUBLIC_KEY`: the first key (id `2026-1`). Tools before 0.8.2 know only this one.
 
 `build.py --update` looks up the id of the key it signs with in `TRUSTED` and writes it into `update.json` (`"key"`), with the

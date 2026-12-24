@@ -33,6 +33,10 @@ module.exports = {
         return await sure(pick('彻底删除这个备份？', 'Permanently delete this backup?'), pick(`${name}\n不能恢复，里面的工作也会一起删除。`, `${name}\nThis deletes the backup and all its edits. This cannot be undone.`), pick('彻底删除', 'Delete permanently')) ? ask(['delete-kept', name]) : { cancelled: true };
     },
     clean: () => ask(['clean']),
+    /** ZIPs in jobs/ whose shots are all in the list. The person may have no other copy of them, so they are asked */
+    async cleanZips() {
+        return await sure(pick('删除已解压的 ZIP？', 'Delete the ZIPs that were unpacked?'), pick('里面的镜头已经在列表里，不受影响。ZIP 不能恢复。', 'Their shots are in your list already and are not affected. The ZIPs cannot be restored.'), pick('删除', 'Delete')) ? ask(['clean-zips']) : { cancelled: true };
+    },
     /** The Studio folder to another place: copied, checked, then used; the old one stays until the person deletes it */
     async moveFolder() {
         const { session } = state;

@@ -38,6 +38,11 @@ const MENU = {
         const bad = r.bad.some((b) => !b.warn);
         notice(bad ? 'error' : 'info', [bad ? '' : t.fine, ...r.bad.map((b) => `${b[lang]} ${b[`do_${lang}`]}`)].filter(Boolean).join('\n'), r.bad.map((b) => b.details).filter(Boolean).join('\n'));
     },
+    async checkUpdate() {
+        const r = await act(t.updateLooking, 'checkUpdate');
+        if (r && r.stage === 'none') notice('info', t.updateNone);
+        refresh();
+    },
     async helpFile() {
         const r = await act(t.helping, 'helpFile');
         if (r) notice('info', t.helped(r.file));
@@ -48,6 +53,7 @@ for (const el of document.querySelectorAll('[data-icon]:not([data-t])')) el.prep
 for (const el of document.querySelectorAll('.learn button')) el.append(icon('arrow'));
 for (const b of document.querySelectorAll('[data-action]')) b.addEventListener('click', MENU[b.dataset.action]);
 $('add').addEventListener('click', addTasks);
+$('update-now').addEventListener('click', () => run('restartUpdate'));
 $('open').addEventListener('click', MENU.openFile);
 $('create').addEventListener('click', create);
 $('join').addEventListener('click', join);
@@ -60,8 +66,10 @@ $('onedrive-later').addEventListener('click', () => { localStorage.setItem('oned
 $('stop').addEventListener('click', () => { if (acting) { acting.stopped = true; busyLine(); run('cancel'); } });
 $('find').addEventListener('input', drawList);
 $('sort').addEventListener('change', drawList);
-$('me').addEventListener('change', () => quick('setName', $('me').value));
-$('room').addEventListener('change', () => quick('rename', $('room').value));
+/** A name that was cleared is not taken: the one before is shown again */
+for (const [id, name, now] of [['me', 'setName', () => room.me], ['room', 'rename', () => room.name]]) {
+    $(id).addEventListener('change', () => { if ($(id).value.trim()) quick(name, $(id).value); else $(id).value = now() || ''; });
+}
 for (const id of ['me', 'room']) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
 $('choose').addEventListener('click', async () => {
     const r = await window.studio.do('chooseBlender').catch(() => ({ ok: false }));
@@ -88,11 +96,26 @@ addEventListener('keydown', (e) => {
         $('find').select();
     }
 });
+// Files dropped on the window are opened like those of the Open button. Nothing dropped may ever replace the page
+let over = 0;
+const dragsFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+const free = () => !acting && !files.setup && Boolean(files.blender) && !document.querySelector('dialog[open]');
+const showDrop = (on) => { if (!on) over = 0; $('drop').hidden = !on; };
+addEventListener('dragenter', (e) => { if (dragsFiles(e)) { e.preventDefault(); over++; showDrop(free()); } });
+addEventListener('dragleave', (e) => { if (dragsFiles(e) && --over <= 0) showDrop(false); });
+addEventListener('dragover', (e) => { if (dragsFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = free() ? 'copy' : 'none'; } });
+addEventListener('drop', async (e) => {
+    e.preventDefault();
+    showDrop(false);
+    const dropped = [...(e.dataTransfer?.files || [])];
+    if (dropped.length && free()) taken(await act(t.opening, 'openDropped', dropped.map(window.studio.pathOf)));
+});
 addEventListener('pointerdown', () => { pressing = true; });
 for (const end of ['pointerup', 'pointercancel', 'blur']) addEventListener(end, () => { setTimeout(() => { if (pressing) { pressing = false; redraw(); } }); });
 document.querySelector('main').addEventListener('scroll', () => { if ($('menu').matches(':popover-open')) $('menu').hidePopover(); });
 
 window.studio.onChanged(refresh);
+window.studio.onUpdate((view) => { files.update = view; drawUpdate(); });
 window.studio.onWorkspace(refreshRoom);
 window.studio.onMenu((what) => {
     if (!Object.hasOwn(MENU, what)) return;

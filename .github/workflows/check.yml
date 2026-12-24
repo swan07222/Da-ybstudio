@@ -1,5 +1,5 @@
 # Lint, format and the tests that need no Blender. The others (tests/run.py) need the built Blender folder and local inputs, so
-# they are not run here; the ones in app.test.js that need them skip themselves.
+# they are not run here; the ones in app.test.js that need them skip themselves. A new test file that needs none of these belongs in the list below.
 name: check
 
 on:
@@ -43,9 +43,18 @@ jobs:
           python-version: '3.12'
       - name: Window and workspace
         run: node --test "tests/*.test.js"
-      - name: Texts, cards and guide
+      - name: The window itself, in both languages
+        run: |
+          npm ci
+          npm run test:ui
+      - name: Studio without Blender
         working-directory: tests
         env:
           PYTHONPATH: ${{ github.workspace }}/addon
           PYTHONUTF8: '1'
-        run: python -m unittest -v test_texts test_ui_texts test_cards test_guide
+        run: >-
+          python -m pip install numpy &&
+          python -m unittest -v test_texts test_ui_texts test_cards test_guide test_bodies test_checks_tools test_colours test_files
+          test_flow_task test_help test_jobs test_jobs_files test_launcher test_names test_nowfile test_nowfile_more test_pilots
+          test_received test_review_tools test_reviewed test_space test_status test_storage_archive test_support test_taskbar
+          test_update test_upload test_upload_request test_versions

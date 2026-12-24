@@ -44,9 +44,23 @@ def open_path(path, video=None, without=False, choice=''):
         if name:  # opened as soon as this task has ended; the list was read just now
             flow.go(flow.Going(name, flow.LISTED))
         elif not out.get('added'):
-            raise Stop('这个 ZIP 里没有新的镜头。', 'There is no new shot in that ZIP.', Path(path).name)
+            raise _nothing_new(out, Path(path).name)
 
     flow._begin('take', todo, then)
+
+
+def _nothing_new(out, name):
+    """Why a ZIP brought no shot to the list: another version of one that is here, the same shots, or none at all"""
+    versions = ', '.join(out.get('versions') or ())
+    if versions:
+        return Stop(
+            f'{versions} 来了另一个版本。你的工作没有改动。请在 Studio 窗口里选择是否使用新版本。',
+            f'Another version of {versions} came. Your work was not changed. Choose in the Studio window whether to use the new one.',
+            name,
+        )
+    if out.get('there'):
+        return Stop('这个 ZIP 里的镜头已经在列表里了。', 'The shots in that ZIP are in the list already.', name)
+    return Stop('这个 ZIP 里没有镜头。', 'There is no shot in that ZIP.', name)
 
 
 def open_same(again):

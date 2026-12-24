@@ -111,9 +111,9 @@ def room_for_now(layout, context):
         col.label(text='')
 
 
-# ---------- The guided first practice: the button to press next is blue, with a hand ----------
+# ---------- The guided first practice: the button to press next is blue, with an arrow ----------
 
-COACH_STEPS = 6
+COACH_STEPS = 7
 
 
 def _coaching():
@@ -131,7 +131,7 @@ def coach_target():
     if m.preview:
         return 'keep' if m.preview.shown == 'after' else ''
     if m.compare:
-        return ''
+        return 'matches'
     if m.issues and m.quick and m.to_fix:
         card = m.open_card
         if card is None:
@@ -144,7 +144,7 @@ def coach_target():
 
 def coach_step():
     target = coach_target()
-    return {'name': 1, 'start_work': 2, 'show_me': 3, 'keep': 5, 'check_work': 6}.get(
+    return {'name': 1, 'start_work': 2, 'show_me': 3, 'keep': 5, 'check_work': 6, 'matches': 7}.get(
         target, 4 if target.startswith('fix_') else 0
     )
 

@@ -19,7 +19,7 @@ const unsay = (key) => { for (const el of [...$('notices').children]) if (el.dat
 const wrong = (r) => (r && r.ok === false ? r[lang] || r.en || t.failed : '');
 
 /** These change no shot on this PC, so the list of shots, which takes a run of Studio's Python, is not read again after them */
-const NO_SHOT = new Set(['setName', 'rename', 'accept', 'release', 'removeTask', 'removeMember', 'showSent', 'leave', 'giveUp', 'addTasks', 'watch', 'export', 'exportAll', 'checkPc', 'helpFile']);
+const NO_SHOT = new Set(['setName', 'rename', 'accept', 'release', 'removeTask', 'removeMember', 'showSent', 'leave', 'giveUp', 'addTasks', 'watch', 'recheck', 'export', 'exportAll', 'checkPc', 'helpFile']);
 async function lookAgain(name) {
     if (NO_SHOT.has(name)) await refreshRoom();
     else await refresh();

@@ -4,6 +4,7 @@ upload.py as everywhere else."""
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 from pathlib import Path
 
@@ -175,7 +176,7 @@ def add(bundle, paths):
     def here():
         return {p.name for p in folder.iterdir() if p.is_dir() and jobs.NAME_RE.fullmatch(p.name)}
 
-    before, waiting, zips = here(), set(_incoming(bundle)), []
+    before, waiting, zips, copied = here(), set(_incoming(bundle)), [], []
     for source, kind in _sources(paths):
         if kind is None:
             out['skipped'].append(source.name)
@@ -191,7 +192,15 @@ def add(bundle, paths):
                 out['there'].append(source.name)
             else:  # new, or its shots were deleted since, or it could not be used the last time
                 zips.append(name)
+                if not known:
+                    copied.append(name)
     failed = {name for name, _ in jobs.load_all(folder, again=zips, wait=WAIT)[1]}
+    for name in (
+        copied
+    ):  # the person has the ZIP still; a second copy of gigabytes here serves nothing once its shots are out of it
+        if name not in failed and jobs.all_here(folder, name):
+            with contextlib.suppress(OSError):
+                (folder / name).unlink()
     out['added'] = sorted(here() - before)
     out['versions'] = sorted({*out['versions'], *(k.split('/')[1] for k in set(_incoming(bundle)) - waiting)})
     if not out['added'] and not out['versions']:  # whole ZIPs that held only shots which are here already

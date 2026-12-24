@@ -33,6 +33,7 @@ from .pose_keys import pose_frames as pose_frames, poses_at as poses_at, put as 
 from .pose_keys import shift_pose as shift_pose, values as values, write as write
 from .pose_ready import READY as READY, ready as ready, ready_picture as ready_picture
 from .fcurves import set_way
+from .preview import Stuck
 from .rig_names import BONES as BONES, CHAINS as CHAINS, LIMBS as LIMBS, limb_of_side
 
 _points, _low = world_points, lowest_point  # the names the drawing and the tools ask for
@@ -42,7 +43,7 @@ LANDS = 0.4  # metres: after a walk, a step this close to the surface under it i
 
 def turn_person(rig, angle, first=None, ease=6):
     """Turn the whole person about the upright line through their hips of now, by angle (radians, to the left seen from above). The whole
-    shot (first None), or from first on, coming smoothly over the ease frames before it. Only the body control (master) changes, so the
+    shot (first None), or from first on to the end of the camera shot, coming smoothly over the ease frames before it. Only the body control (master) changes, so the
     pose itself stays as it is, and nothing else in the room (the camera) is touched. Returns the frames that changed"""
     scene = bpy.context.scene
     up = (inverse(rig.matrix_world.to_3x3()) @ UP).normalized()
@@ -50,28 +51,37 @@ def turn_person(rig, angle, first=None, ease=6):
     rest = _rest(rig, 'master')
     found, now = _curve(rig), values(rig)
     frames = set(pose_frames(rig)) | {scene.frame_current}
+    last = scene.frame_end
     if first is not None:
         # every frame of the turn, from the last one that keeps the place it has: between two keys the place goes straight and the turn
         # goes round, so the hips would leave their spot
-        coming = range(max(scene.frame_start, first - ease - 1), first + 1)
-        frames = {f for f in frames if f >= first} | set(coming)
+        low, last = F.bounds(first)
+        coming = range(max(low, first - ease - 1), first + 1)
+        frames = {f for f in frames if first <= f <= last} | set(coming)
+        if last < scene.frame_end:  # after the cut they stand as they did
+            frames |= {last, last + 1}
     table = {}
     for f in sorted(frames):
         w = 1.0 if first is None or f >= first else max(0.0, 1 - (first - f) / (ease + 1))
-        w = _soft(w)
+        w = _soft(w) if f <= last else 0.0
         loc, rot = _at(found, ('master', 'location'), f, now), _at(found, ('master', 'rotation_quaternion'), f, now)
         m = about(pivot, up, angle * w) @ rest @ Matrix.LocRotScale(loc, rot, None)
         basis = rest.inverted() @ m
         table[f] = {('master', 'location'): basis.translation, ('master', 'rotation_quaternion'): basis.to_quaternion()}
     write(rig, table)
-    return sorted(table)
+    if first is None:
+        return list(range(scene.frame_start, scene.frame_end + 1))
+    return list(range(max(low, first - ease), last + 1))
 
 
 def pin(rig, ik, first, last, ease=4):
     """Keep a foot or hand on one spot from first to last; a foot moves up and down as before. Around it the limb comes and goes in a few frames.
     Returns the frames that change"""
     scene = bpy.context.scene
-    a, b = max(scene.frame_start, first - ease), min(scene.frame_end, last + ease)
+    # the coming and going stays in the camera shot and clear of protected poses: it is there for comfort, and must not refuse the pin
+    a, b = max(F.bounds(first)[0], first - ease), min(F.bounds(last)[1], last + ease)
+    a = max([a, *(f + 1 for f in F.protected() if f < first)])
+    b = min([b, *(f - 1 for f in F.protected() if f > last)])
     place, master = {}, {}
     for f in range(a, b + 1):
         scene.frame_set(f)
@@ -123,10 +133,22 @@ def between(rig, a, b, w):
     return out
 
 
+def _carried(rig, first, last):
+    """The whole rig is moved by something else between these frames (its root has keys, or it follows a thing): steps worked out in the
+    rig's own space would slide, and end somewhere else"""
+    scene, places = bpy.context.scene, []
+    for f in {first, (first + last) // 2, *range(first, last + 1, 4), last}:
+        scene.frame_set(f)
+        places.append(rig.matrix_world.copy())
+    return any(abs(a - b) > 1e-3 for m in places for r, q in zip(m, places[0]) for a, b in zip(r, q))
+
+
 def walk(rig, first, last, to, skip=()):
     """Walk from where the person is on first to a point on the floor on last: whole steps, the standing foot does not slide. What comes
     later goes on from the new place"""
     scene = bpy.context.scene
+    if _carried(rig, first, last):
+        raise Stuck('walk_carried')
     scene.frame_set(first)
     start = capture(rig)['at']
     floor = rig.pose.bones['master'].matrix.translation.z

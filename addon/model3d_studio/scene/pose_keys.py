@@ -11,7 +11,7 @@ import bpy
 from mathutils import Quaternion
 
 from . import frames as F
-from .fcurves import by_index, curves, drop_keys, key_frames, key_times, map_key, own_action, set_way
+from .fcurves import by_index, curves, drop_keys, key_frames, key_times, map_key, own_action
 from .rig_names import BONES, CHAINS, LIMBS
 
 ENDS = tuple(ik for *_, ik in CHAINS)
@@ -95,15 +95,21 @@ def write(rig, table, style=None):
     own_action(rig)
     style = style or _style(rig)
     present = values(rig)
-    first, final = min(table), max(table)
-    held = poses_at(rig, {first, final})
-    was, last = (held[first], held[final]), {}
+    on = {}  # {channel: the frames it is saved on}
+    for frame in sorted(table):
+        for key in table[frame]:
+            on.setdefault(key, []).append(frame)
+    held = poses_at(rig, {f for frames in on.values() for f in (frames[0], frames[-1])})
+    last = {}
     for frame in sorted(table):
         for (bone, path), v in table[frame].items():
             pb = rig.pose.bones[bone]
             if path == 'rotation_quaternion' and pb.rotation_mode != 'QUATERNION':
                 pb.rotation_mode = 'QUATERNION'
-            if path == 'rotation_quaternion' and last.get((bone, path), was[0].get((bone, path), v)).dot(v) < 0:
+            if (
+                path == 'rotation_quaternion'
+                and last.get((bone, path), held[frame].get((bone, path), v) if frame in held else v).dot(v) < 0
+            ):
                 v = -v
             last[bone, path] = v
             setattr(pb, path, v)
@@ -111,9 +117,17 @@ def write(rig, table, style=None):
     put(rig, present)
     # a turn can be written in two ways, v and -v; going from one to the other would spin the part around
     for (bone, path), v in last.items():
-        if path == 'rotation_quaternion' and (bone, path) in was[1] and was[1][bone, path].dot(v) < 0:
+        final = on[bone, path][-1]
+        if path == 'rotation_quaternion' and held[final].get((bone, path), v).dot(v) < 0:
             _other_way(by_index(rig, f'pose.bones["{bone}"].{path}').values(), final)
-    set_way(rig, style, set(table))
+    # only the channels saved here: another limb with a key on one of these frames goes on moving as it did
+    ways = {f'pose.bones["{bone}"].{path}': set(frames) for (bone, path), frames in on.items()}
+    for c in curves(rig):
+        if c.data_path in ways:
+            for i, x in enumerate(key_times(c)):
+                if round(x) in ways[c.data_path]:
+                    c.keyframe_points[i].interpolation = style
+            c.update()
 
 
 def _other_way(turn, after):

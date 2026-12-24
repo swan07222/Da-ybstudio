@@ -44,14 +44,31 @@ def page_pin(layout, context, m, wm):
         act(g, key, 'pin', bone)
 
 
-def page_ready(layout, context, m, wm):
+def page_ready(layout, context, m, wm, part=''):
     paragraph(layout, context, t('ready_about'))
     g = grid(layout, 3)  # a picture over each name
     for name in pose_tools.READY:
         cell = g.column(align=True)
         if icon := ready_icon(name):
             cell.template_icon(icon_value=icon, scale=3.6)
-        act(cell, 'pose_' + name, 'ready_pose', name)
+        act(cell, 'pose_' + name, 'ready_pose', name + part)
+
+
+PART_NAMES = {
+    'all': 'adv_whole',
+    'upper': 'adv_upper',
+    'lower': 'adv_lower',
+    'R': 'adv_arm_r',
+    'L': 'adv_arm_l',
+    'legR': 'adv_leg_r',
+    'legL': 'adv_leg_l',
+}
+
+
+def page_ready_part(layout, context, m, wm):
+    """The same poses for the part of the body chosen in the precise tools: which one is said first"""
+    paragraph(layout, context, t('part_only', part=t(PART_NAMES[wm.studio_proportion])))
+    page_ready(layout, context, m, wm, ':part')
 
 
 def page_walk(layout, context, m, wm):
@@ -236,7 +253,7 @@ def page_clip(layout, context, m, wm):
 def page_place(layout, context, m, wm):
     """A person in another place than in the video: drag, arrows, or a click on the feet in the video"""
     paragraph(layout, context, t('place_about'))
-    if m.looking != 'over' or wm.m3ds_view != 'camera':
+    if work.looking_now() != 'over' or wm.m3ds_view != 'camera':
         act(layout, 'view_over', 'looking', 'over', icon='IMAGE_BACKGROUND')
     card = m.open_card if m.open_card and m.open_card.id in ('alignment_iou', 'alignment_unverified') else None
     # the key poses are looked for in every person's keys: once a second at most, not on every redraw
@@ -345,6 +362,7 @@ PAGES = {
     'feet': page_feet,
     'pin': page_pin,
     'ready': page_ready,
+    'ready_part': page_ready_part,
     'walk': page_walk,
     'smooth': page_smooth,
     'more_poses': page_more_poses,

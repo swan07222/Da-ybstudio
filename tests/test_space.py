@@ -162,7 +162,7 @@ class Studio(Folders):
             json.loads(self.studio('window', *args).stdout)
             for args in (('sizes',), ('clean',), ('open-file', str(file)), ('archive-shot', P), ('delete-kept', 'x'))
         ]
-        self.assertEqual(said[0], {'ok': True, 'shots': {}, 'kept': [], 'leftovers': 0})
+        self.assertEqual(said[0], {'ok': True, 'shots': {}, 'kept': [], 'zips': 0, 'leftovers': 0})
         self.assertEqual((said[1]['freed'], said[2]['need_video'], said[2]['guess']), (0, True, ''))
         self.assertTrue(all(not s['ok'] and s['zh'] and s['en'] for s in said[3:]))
 

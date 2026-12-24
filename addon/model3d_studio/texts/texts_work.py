@@ -155,6 +155,10 @@ TEXTS = {
     'no_pose_here': ('这一帧没有保存的姿势。', 'There is no saved pose at this frame.'),
     'last_pose': ('这是最后一个姿势，不能删掉。', 'This is the only pose, so it stays.'),
     'pose_gone': ('第 {n} 帧的姿势已删掉。', 'The pose at frame {n} is removed.'),
+    'walk_carried': (
+        '这个人物整体在这些帧里已经被别的动画带着移动，不能自动走路。请先选人物不移动的帧。',
+        'Something else already moves this whole person on these frames, so a walk cannot be made. Choose frames where they stay in place.',
+    ),
     'walk_short': ('太近，或帧数太少。', 'Too close, or too few frames.'),
     'person_added': ('新人物已放好。', 'The new person is there.'),
     'person_gone': ('人物已删除。', 'The person is removed.'),
@@ -188,6 +192,29 @@ TEXTS = {
     'need_landmarks': ('请选择至少四个不同深度的地标。', 'Use four or more landmarks at different depths.'),
     'landmarks_disagree': ('地标不一致，请检查坐标。', 'The landmarks disagree. Check the point coordinates.'),
     'camera_locked': ('相机已锁定或有约束。', 'The camera is locked or constrained.'),
+    'pin_holds': (
+        '{limb}固定在原处，这样改它就够不到了，所以没有改。',
+        'Not changed: {limb} is pinned in place and could not reach its place any more.',
+    ),
+    'unpin': ('解除固定：{limb}', 'Unpin {limb}'),
+    'part_only': (
+        '只改：{part}。在“精调”里可以换。',
+        'Changes only: {part}. Choose another part under “Fine moves”.',
+    ),
+    'mirror_part': ('翻转选中的部位', 'Mirror the chosen part'),
+    'ready_part': ('选中部位的姿势', 'Ready pose for the part'),
+    'names_guessed': (
+        '有的人物名称是工具填的。请看一看，对的话点“{b}”，再做最终检查。',
+        'Studio filled in some names itself. Look at them. If they are right, press “{b}”, then do the final check.',
+    ),
+    'name_guessed': (
+        '这个名称是工具填的，请改成你看到的样子。',
+        'Studio filled in this name. Change it to what you see.',
+    ),
+    'sent_back_now': (
+        '审核员刚刚把这个镜头退回来了。请看上面的要求。',
+        'The reviewer has just sent this shot back. See what they ask for above.',
+    ),
     'protected_motion': (
         '涉及保护帧、其他人物、相机或切镜。请缩小范围。',
         'Another actor, camera, protected pose or cut is affected. Narrow the range.',
@@ -239,7 +266,11 @@ TEXTS = {
     'view_beside': ('并排', 'Beside'),
     'view_lines': ('线条', 'Lines'),
     'matches': ('一样，下一处', 'It matches, go on'),
-    'matches_not': ('不一样，去修改', 'It does not match'),
+    'matches_not': ('不一样？点不一样的地方去改：', 'Not the same? Press what differs, to change it:'),
+    'differs_people': ('人物', 'Person'),
+    'differs_room': ('物体', 'Object'),
+    'differs_camera': ('相机', 'Camera'),
+    'compare_go_on': ('继续对照（{n} / {of}）', 'Go on comparing ({n} of {of})'),
     'compare_stop': ('停止对照，返回', 'Stop and go back'),
     'tip_compare_stop': (
         '回到刚才的地方。已经回答的会保留，下次从没回答的开始。',
@@ -250,7 +281,7 @@ TEXTS = {
         'Review {n} remaining poses against the video. You can pause and resume.',
     ),
     'one_back': ('回到上一处', 'One back'),
-    'all_seen': ('每个姿势都看过了。', 'You have looked at every pose.'),
+    'all_seen': ('要看的姿势都看过了。', 'You have looked at all of these poses.'),
     # hints in the picture
     'hint_compare': ('对照原片，再回答右边的问题。', 'Compare with the video, then answer on the right.'),
     'hint_preview': ('这是预览。请在右边决定。', 'This is a preview. Decide on the right.'),
@@ -476,6 +507,12 @@ TEXTS = {
     'tip_full_result': ('看上一次最终检查的结果。', 'Shows the result of the last final check.'),
     'tip_compare_next': ('这一处和原片一样，去看下一处。', 'This place matches the video. Go to the next one.'),
     'tip_compare_back': ('回到上一处。', 'Goes back to the one before.'),
+    'tip_compare_go_on': (
+        '接着对照剩下的姿势；改过的会再问一次。',
+        'Goes on with the poses that are left. A pose you changed is asked again.',
+    ),
+    'tip_unpin': ('不再把这只手或脚固定在原处。', 'This hand or foot is not held in place any more.'),
+    'tip_page_ready_part': ('只给选中的部位一个现成的姿势。', 'Gives only the chosen part a ready pose.'),
     'tip_compare_fix': ('这一处和原片不一样，去修改。', 'This place does not match the video. Go and change it.'),
     'tip_looking': ('换一种把场景和原片放在一起看的方式。', 'Another way to look at the scene next to the video.'),
     'tip_nudge_person': (
@@ -609,7 +646,7 @@ TEXTS = {
     'adv_path_thing': ('相对物体的轨迹', 'Path relative to object'),
     # timing
     'adv_protect': ('保护这个姿势', 'Protect pose'),
-    'adv_zoom_problem': ('放大问题段', 'Zoom to issue'),
+    'adv_zoom_problem': ('放大问题段', 'Zoom to the problem'),
     'adv_zoom_all': ('全片', 'Whole shot'),
     'adv_event_scene': ('标记场景里的事件', 'Mark event in scene'),
     'adv_event_video': ('原片里的同一事件', 'Same event in video'),
@@ -663,7 +700,7 @@ TEXTS = {
     'note_link': ('关联这些帧', 'Link these frames'),
     # notes on the picture
     'bm_note': ('画面备注', 'Note'),
-    'bm_flag': ('标记不符', 'Flag mismatch'),
+    'bm_flag': ('记下不一样', 'Note a difference'),
     'bm_intent': ('本来就是这样', 'Meant to be so'),
     # turning a person; the camera as it came
     'person_left': ('人物向左转 15°', 'Turn person left 15°'),

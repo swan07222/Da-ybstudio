@@ -172,7 +172,7 @@ def _unclear(context, arg):
 
 def _revisit(context, arg):
     local(looked={})
-    work.compare(False)
+    work.compare(False, every=True)
 
 
 def _issue(context, arg):
@@ -202,6 +202,7 @@ ACTIONS = {
     'swap': _swap,
     'drawer': _drawer,
     'unclear': _unclear,
+    'expert': lambda context, arg: flow.keep(expert=arg == 'on'),
     'revisit': _revisit,
     'issue': _issue,
     'issue_step': lambda context, arg: review_tools.jump_issue(context, step=int(arg)),

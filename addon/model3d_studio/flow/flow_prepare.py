@@ -93,6 +93,8 @@ def _open(find_job):
                 flow.bundle, j.start
             )  # before it is copied, so that a corrected starter file can still take its place
         checks.check_series(flow.bundle, j.open_copy())
+        with contextlib.suppress(OSError):
+            storage.reconcile(flow.bundle, j)  # a ZIP of another installation, or one that waited for its place
         keep_before_preparation(j)
         tell('video')
         return j, video_facts(j, cancelled)

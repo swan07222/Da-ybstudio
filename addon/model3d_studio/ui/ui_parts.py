@@ -6,12 +6,14 @@ from .. import flow, model
 from ..texts import t
 from ..ui import BIG, button, paragraph
 from ..work import desk
+from ..work.editing import handle_name
 
 # a button that opens a page -> the page
 PAGE_OF = {
     'feet_on_floor': 'feet',
     'pin_foot': 'pin',
     'ready_poses': 'ready',
+    'ready_part': 'ready_part',
     'copy_pose': 'copy',
     'match_lines': 'lines',
     'clip_fix': 'clip',
@@ -87,6 +89,10 @@ def said(layout, context):
     if model.now.said:
         key, values = model.now.said
         box = layout.box()
+        if key == 'pin_holds':  # the limb by its name, and the way out: the pin itself
+            limb = handle_name(values['limb'])
+            paragraph(box, context, t(key, limb=limb), inset=20)
+            return act(box, '', 'unpin', values['limb'], text=t('unpin', limb=limb), icon='UNPINNED')
         paragraph(box, context, t(key, **values), inset=20)
         fact_notes(box, context, values)
         if flow.job and key in WAY_OUT:

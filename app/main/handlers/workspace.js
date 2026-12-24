@@ -67,6 +67,7 @@ module.exports = {
         own().release(t.id);
         return {};
     },
+    async recheck(task) { own(); return { ok: true, passed: (await state.session.recheck(id(task), signal())).passed }; },
     accept(task) { own().accept(id(task)); return {}; },
     async giveBack(task, notes) { own(); await state.session.giveBack(id(task), notes); return {}; },
     async watch(task) {

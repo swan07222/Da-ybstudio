@@ -40,9 +40,15 @@ def files(bundle, _, full=False):
     """Every file version.json lists is there with its size; those it gives a hash for have it. A file hashed at an earlier start and
     not written since (same size and time) is not read again, so a start from a USB stick stays quick. full: read them all (Repair)"""
     version = bundle.version
+    # an update brings the portable folder's list, which has Blender's files in it; the installed Studio uses the PC's own Blender
+    inside = (bundle.app / 'blender').is_dir()
+    sizes, hashes = (
+        {rel: v for rel, v in version[key].items() if inside or not rel.startswith('blender/')}
+        for key in ('sizes', 'sha256')
+    )
     bad = [
         rel
-        for rel, size in version['sizes'].items()
+        for rel, size in sizes.items()
         if not (bundle.app / rel).is_file() or (bundle.app / rel).stat().st_size != size
     ]
     cache_file = bundle.settings / CHECKED
@@ -51,7 +57,7 @@ def files(bundle, _, full=False):
         cache.get('files') if cache.get('tool') == version.get('tool') and isinstance(cache.get('files'), dict) else {}
     )
     fresh = {}
-    for rel, want in version['sha256'].items():
+    for rel, want in hashes.items():
         path = bundle.app / rel
         try:
             key = fsutil.stamp(path)

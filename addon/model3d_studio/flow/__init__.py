@@ -131,6 +131,8 @@ def _begin(*args):
         if not _stepping[0]:  # a press while one runs; from the end of a task (its then) nothing is said, as before
             say(Stop(*texts.TEXTS['busy_wait']))
         return False
+    if args[0] != 'export':
+        model.now.exported = ''  # said once; from here on it is about older work
     if model.now.edit_clock:
         key, _, seconds, count = model.now.edit_clock
         model.now.edit_clock = key, None, seconds, count
@@ -227,6 +229,11 @@ def _idle():
         if old != model.now.stale:
             refresh()
             redraw()
+    if job and model.now.exported and unsaved():
+        model.now.exported = ''
+        redraw()
+    if job and _new_notes():
+        redraw()
     if job and unsaved() and time.monotonic() - _saved_at > AUTOSAVE and not _busy():
         save()
     if job and _owns(job) and _take_mark_request(job):  # asked by the desktop app while the shot is open here
@@ -392,6 +399,7 @@ from .flow_help import (  # noqa: E402, F401
 from .flow_shots import (  # noqa: E402, F401
     _first_practice,
     _list,
+    _new_notes,
     _owns,
     _take_mark_request,
     alive,

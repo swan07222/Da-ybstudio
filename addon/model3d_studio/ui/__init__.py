@@ -101,7 +101,7 @@ def button(layout, key, action, *, main=False, text=None, icon='NONE', **props):
     row = layout.row(align=True)
     target = coach_target()
     if key and key == target:
-        main, icon = True, 'HAND'
+        main, icon = True, 'FORWARD'
     elif target:
         row.active = (
             False  # in the guided practice every other button is dimmed (still pressable): the one to press stands out
@@ -507,6 +507,7 @@ CLOSED = (  # the folded sections and the ticks: closed or off at the start, the
     'm3ds_marks',
     'm3ds_fold_helpfile',
     'm3ds_fold_settings',
+    'm3ds_fold_frames',
     'm3ds_fold_updates',
     'm3ds_fold_about',
     'm3ds_fold_notes',

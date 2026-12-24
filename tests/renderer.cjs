@@ -18,7 +18,7 @@ ipcMain.handle('do', (_, name) => {
         case 'workspace': return workspace;
         case 'find': return [];
         case 'maya': return maya;
-        case 'sizes': return { shots: { one: 3200 }, kept: [{ package: 'one', bytes: 3000, time: Date.now() }] };
+        case 'sizes': return { shots: { one: 3200 }, kept: [{ key: 'a/one', package: 'one', bytes: 3000, time: Date.now() }, { key: 'b/one', package: 'one', bytes: 2000, time: Date.now(), waiting: true }], zips: 5e6, leftovers: 0 };
         default: return { cancelled: true };
     }
 });
@@ -89,6 +89,12 @@ async function run() {
         await js("document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
         assert.equal(await js("document.activeElement.getAttribute('aria-expanded')"), 'false');
         await dialog("document.querySelector('[data-action=space]').click()", 'space-box');
+        await js("document.querySelector('[data-action=space]').click()");
+        await until("document.querySelectorAll('#space-list section').length === 5");
+        // a version that waits is chosen, never "restored"; the ZIPs have a row of their own
+        assert.deepEqual(await js("[...document.querySelectorAll('#space-list section')].map((s) => [...s.querySelectorAll('button')].map((b) => b.textContent))"),
+            await js("[[t.useVersion, t.erase], [t.restore, t.erase], [], [t.erase], [t.removeShot]]"));
+        await js("document.querySelector('#space-box .cancel').click()");
         await dialog("document.querySelector('[data-key=\"one:export\"]').click()", 'kind-box');
 
         Object.assign(workspace, {
@@ -100,6 +106,15 @@ async function run() {
         await checkLayout();
         await dialog("document.querySelector('[data-key=\"task:return\"]').click()", 'notes-box');
         await dialog("editTask(room.tasks[0])", 'task-box');
+        // what another PC says of its work is said to be that; what this PC found counts more
+        const said = () => js("document.querySelector('.row .what').innerText");
+        const sentWith = async (look) => { workspace.tasks[0].sent.look = look; await js('refresh()'); await checkLayout(); return said(); };
+        const en = lang === 'en';
+        assert.match(await said(), en ? /Reported by Sam’s PC/ : /Sam 的电脑报告/);
+        assert.match(await sentWith({ whole: true, video: 'same', zh: '', en: '' }), en ? /Not checked on this PC/ : /还没有在这台电脑上检查/);
+        assert.match(await sentWith({ whole: false, video: '', zh: '不是 ZIP', en: 'No ZIP' }), en ? /\nNo ZIP\n/ : /\n不是 ZIP\n/);
+        assert.equal(await js("document.querySelector('[data-key=\"task:accept\"]').classList.contains('main')"), false);
+        assert.match(await sentWith({ whole: true, video: 'same', zh: '', en: '', passed: true, score: 4 }), en ? /\nChecked on this PC too/ : /\n这台电脑也检查过/);
         assert.equal(await js("$('add').hidden"), false);
         assert.equal(await js("$('open').classList.contains('main')"), false);
         Object.assign(workspace, { role: 'member', online: false, known: true });
@@ -109,6 +124,23 @@ async function run() {
         assert.equal(await js("$('open').classList.contains('main')"), true);
         assert.equal(await js("$('invite').hidden"), true);
     }
+    // a name that is cleared comes back
+    workspace.me = 'Alex';
+    await js('refreshRoom()');
+    await js("$('me').value = ''; $('me').dispatchEvent(new Event('change'))");
+    assert.equal(await js("$('me').value"), 'Alex');
+    // something dropped is opened, and never replaces the page
+    await until('!acting && !reading');
+    assert.equal(await js(`(() => {
+        const data = new DataTransfer();
+        data.items.add(new File(['x'], 'a.blend'));
+        dispatchEvent(new DragEvent('dragenter', { dataTransfer: data, cancelable: true }));
+        const shown = !$('drop').hidden;
+        const free = dispatchEvent(new DragEvent('drop', { dataTransfer: data, cancelable: true }));
+        return shown && !free && $('drop').hidden;
+    })()`), true);
+    await until('!acting && !reading');
+    assert.ok(calls.includes('openDropped'));
     // whether Maya is here could not be told: no Maya kinds are offered, and it is asked again the next time
     assert.deepEqual(await js("[...document.querySelectorAll('.notice.error')].map((el) => el.dataset.text)"), ['不行', 'Did not work']);
     assert.equal(await js("document.querySelectorAll('#kinds input').length"), 2);
@@ -147,6 +179,28 @@ async function run() {
             await capture('workspace');
         }
     }
+    // a new version of Studio: on its way (without reading the shots again for every percent), then ready, in both languages
+    for (const [lang, coming, ready] of [['zh', '正在后台下载 Studio 9.9.9…42%', '立即重启并更新'], ['en', 'Downloading Studio 9.9.9 in the background… 42%', 'Restart and update']]) {
+        state.lang = lang;
+        state.update = { stage: 'ready', version: '9.9.9', percent: 100 };
+        await js('refresh()');
+        await until("document.getElementById('update-now').offsetWidth > 0");
+        assert.equal(await js("document.getElementById('update-now').innerText"), ready);
+        await checkLayout();
+        const reads = calls.filter((c) => c === 'state').length;
+        page.send('update', { stage: 'downloading', version: '9.9.9', percent: 42 });
+        await until(`document.getElementById('update-text').textContent === '${coming}'`);
+        assert.equal(await js("document.getElementById('update-now').offsetWidth"), 0);
+        assert.equal(calls.filter((c) => c === 'state').length, reads);
+        page.send('update', { stage: 'ready', version: '9.9.9', percent: 100 });
+        await until("document.getElementById('update-now').offsetWidth > 0");
+        await js("document.getElementById('update-now').click()");
+        await until('true');
+        assert.equal(calls.at(-1), 'restartUpdate');
+    }
+    state.update = { stage: 'none', version: '', percent: 0 };
+    await js('refresh()');
+    await until("document.getElementById('update').hidden");
     state.lang = 'en';
     state.errors = [{ zip: 'bad.zip', zh: '无法解压', en: 'Cannot unpack' }];
     await js('refresh()');

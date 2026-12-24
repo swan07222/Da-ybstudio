@@ -74,6 +74,14 @@ function drawMain() {
     $('tools').hidden = setup || !searchable;
 }
 
+/** A new version of Studio: on its way, or ready to be put in */
+function drawUpdate() {
+    const { stage, version, percent } = files.update || {};
+    $('update').hidden = !stage || stage === 'none';
+    $('update-text').textContent = { downloading: t.updateComing(version, percent), ready: t.updateReady(version), stuck: t.updateStuck(version), blender: t.updateBlender(version) }[stage] || '';
+    $('update-now').hidden = !['ready', 'stuck'].includes(stage);
+}
+
 /** Draw again what parts() draws, without losing the place in the list or the button that has the focus */
 function keepingPlace(parts) {
     const held = document.activeElement && document.activeElement.dataset.key;
@@ -91,7 +99,7 @@ function keepingPlace(parts) {
 const putList = () => $('list').replaceChildren(...list());
 /** Only the list: something was searched for, or it has another order */
 const drawList = () => keepingPlace(putList);
-const draw = () => keepingPlace(() => { drawPlace(); drawSide(); drawMain(); putList(); });
+const draw = () => keepingPlace(() => { drawPlace(); drawUpdate(); drawSide(); drawMain(); putList(); });
 
 let drawn = '';
 let pressing = false;

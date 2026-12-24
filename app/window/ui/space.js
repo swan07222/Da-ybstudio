@@ -17,14 +17,18 @@ async function space() {
             const bad = await problemOf(name, ...args);
             await load();
             if (bad) say(bad); else if (list.childElementCount) say('');
-        }, name === 'deleteKept' ? 'danger' : '');
+        }, ['deleteKept', 'cleanZips'].includes(name) ? 'danger' : '');
         const line = (name, what, ...buttons) => make('div', 'row', '', make('div', 'about', '', make('div', 'name', name), make('div', 'what', what)), make('div', 'buttons', '', ...buttons));
         const shots = Object.entries(r.shots || {}).sort((a, b) => b[1] - a[1]);
-        const kept = r.kept || [];
+        const kept = (r.kept || []).filter((k) => !k.waiting);
+        const waiting = (r.kept || []).filter((k) => k.waiting); // versions that came for a shot that is here: nothing to restore
+        const sum = (rows) => rows.reduce((n, k) => n + k.bytes, 0);
         const part = (label, bytes, rows) => make('section', 'group', '', make('div', 'line', '', make('h2', '', label, make('span', 'n', t.total(size(bytes))))), ...(rows.length ? rows : [make('p', 'dim none', t.nothingKept)]));
         list.replaceChildren(
-            part(t.spaceKept, kept.reduce((n, k) => n + k.bytes, 0), kept.map((k) => line(title(k.package), `${size(k.bytes)} · ${when(k.time)}`, does(t.restore, 'restoreShot', k.key), does(t.erase, 'deleteKept', k.key)))),
+            ...(waiting.length ? [part(t.spaceWaiting, sum(waiting), waiting.map((k) => line(title(k.package), `${size(k.bytes)} · ${when(k.time)}`, does(t.useVersion, 'useVersion', k.key), does(t.erase, 'deleteKept', k.key))))] : []),
+            part(t.spaceKept, sum(kept), kept.map((k) => line(title(k.package), `${size(k.bytes)} · ${when(k.time)}`, does(t.restore, 'restoreShot', k.key), does(t.erase, 'deleteKept', k.key)))),
             part(t.spaceLeft, r.leftovers || 0, r.leftovers ? [line(size(r.leftovers), '', does(t.cleanUp, 'clean'))] : []),
+            ...(r.zips ? [part(t.spaceZips, r.zips, [line(size(r.zips), t.spaceZipsHelp, does(t.erase, 'cleanZips'))])] : []),
             part(t.spaceShots, shots.reduce((n, [, b]) => n + b, 0), shots.map(([name, bytes]) => line(title(name), size(bytes), does(t.removeShot, 'archiveShot', name))))
         );
     };

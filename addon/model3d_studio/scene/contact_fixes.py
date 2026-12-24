@@ -8,14 +8,14 @@ from __future__ import annotations
 import math
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 import numpy as np
 
 from . import pose_tools as P, scene_tools as S
 from .fcurves import curves
 from .fixes import Stuck
-from .geometry import bottom, box_of, local_points, lowest_point, transform, world_box
+from .geometry import bottom, footprint, local_points, lowest_point, transform, world_box
 from .inside import FAR as FAR, TOL as TOL, _inside as _inside, _need as _need, _pieces as _pieces
 from .inside import body_points, depth as depth, shortest
 from .moving import _bounds as _bounds, _ease_for as _ease_for, _eased as _eased, _together, move_handle, shift
@@ -382,7 +382,6 @@ def person_out(root, rig, colliders, frames=None, limb=None):
 def surface_under(o, skip, depsgraph):
     """The height of the highest surface a thing stands on or nearly does, under its footprint; None when there is nothing. Looked for
     from a little inside the thing, so that one sunk into the floor finds the floor's top and not what is below it"""
-    lo, hi = box_of(o)
     z = bottom(o, depsgraph)
     high = world_box(o)
     above = min(SETTLE, max(0.05, (high[1].z - high[0].z) * 0.9))
@@ -390,7 +389,7 @@ def surface_under(o, skip, depsgraph):
     found = []
     for u in (0.1, 0.5, 0.9):
         for v in (0.1, 0.5, 0.9):
-            p = o.matrix_world @ Vector((lo.x + (hi.x - lo.x) * u, lo.y + (hi.y - lo.y) * v, lo.z))
+            p = footprint(o, u, v)
             at = Vector((p.x, p.y, z))
             hit = P.surface_hit(bounds, at, above, top_only=True)[0]
             if hit is None:  # a mesh with its faces turned inside out has no side that faces up
@@ -435,6 +434,11 @@ def thing_down(thing):
 
 
 # ---------- A person in the wrong place ----------
+
+
+def mover_of(root, rig):
+    """What a whole person is moved by, and so what a preview must be able to put back: the standard rig, else the root object"""
+    return rig if rig and P.is_standard(rig) else root
 
 
 def feet_at(rig):
@@ -512,7 +516,7 @@ def person_to(root, rig, by, start=None):
 
 def thing_to(thing, at):
     """Put a thing that stands still with the middle of its foot on a point of a surface"""
-    lo, hi = box_of(thing)
-    foot = thing.matrix_world @ Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))
-    thing.location += Vector((at.x - foot.x, at.y - foot.y, at.z - bottom(thing)))
+    foot = footprint(thing)
+    by = Vector((at.x - foot.x, at.y - foot.y, at.z - bottom(thing)))
+    thing.matrix_world = Matrix.Translation(by) @ thing.matrix_world
     bpy.context.view_layer.update()

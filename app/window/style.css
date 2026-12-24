@@ -65,7 +65,7 @@ header input { width: clamp(122px, 13vw, 200px); color: var(--text); padding: 6p
 #link.good::before, li .dot { content: ''; width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--good); margin-right: 8px; }
 #link.bad { color: var(--bad); }
 #language { flex: none; padding-inline: 8px; color: var(--text); }
-#busy, .notice, .hint {
+#busy, #update, .notice, .hint {
     display: flex; align-items: center; gap: 12px; margin: 10px 20px 0; padding: 9px 14px;
     background: var(--raised); border: 1px solid var(--line); border-left: 3px solid var(--blue); border-radius: 8px;
 }
@@ -75,6 +75,12 @@ progress { accent-color: var(--main); width: 25%; }
 .spin { width: 18px; height: 18px; border: 2px solid var(--edge); border-top-color: var(--main); border-radius: 50%; animation: spin .9s linear infinite; }
 @keyframes spin { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } button { transition: none; } }
+#drop {
+    position: fixed; inset: 8px; z-index: 5; display: grid; place-content: center; pointer-events: none;
+    border: 2px dashed var(--main); border-radius: 14px; background: #101319e0; font-size: 22px; font-weight: 600;
+}
+#update { flex: none; }
+#update-text { flex: 1; min-width: 0; }
 #notices { flex: none; max-height: 35vh; overflow: auto; }
 .notice { align-items: flex-start; }
 .notice > div { padding-block: 6px; }

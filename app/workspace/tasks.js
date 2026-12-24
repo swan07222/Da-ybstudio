@@ -162,7 +162,20 @@ class Tasks {
     }
 
     /** The accepted work, for "Export all finished": [{ title, file }] */
-    accepted() { return this.state.tasks.filter((t) => t.status === 'accepted' && t.sent).map((t) => ({ title: t.title, file: this.sentFile(t) })); }
+    accepted() { return this.state.tasks.filter((t) => t.status === 'accepted' && t.sent).map((t) => ({ title: t.title, file: this.sentFile(t), sha256: t.sent.sha256 })); }
+
+    /** What this PC found in work that came in (received.py): that it passed is until then only what the other PC says. sha256: of what was
+     * looked at, for newer work may have come meanwhile */
+    looked(id, sha256, look) {
+        const t = this.state.tasks.find((x) => x.id === id);
+        if (!t || !t.sent || t.sent.sha256 !== sha256) return;
+        const text = (v) => String(v || '').slice(0, 500);
+        t.sent.look = { whole: Boolean(look.whole), video: text(look.video), zh: text(look.zh), en: text(look.en), ...('passed' in look ? { passed: Boolean(look.passed), score: Number.isFinite(look.score) ? look.score : null } : {}) };
+        this.save();
+    }
+
+    /** The original video a task was handed out with */
+    videoSha(t) { return (t.files.find((f) => f.rel.startsWith('target/')) || {}).sha256 || ''; }
 
     sentFile(t) { return path.join(this.folder, 'sent', t.id, t.sent.file); }
 
@@ -275,7 +288,7 @@ class Tasks {
                 id: t.id, package: t.package, title: t.title, video: t.video, status: t.status, mine: t.by === who, by: this.who(t.by) || (t.by && t.sent && t.sent.by) || '', round: t.round,
                 size: t.files.reduce((n, f) => n + f.size, 0),
                 for: this.who(t.for), forMe: t.for === who, due: t.due || '', urgent: Boolean(t.urgent), lost: Boolean(t.lost), ...(all ? { forId: t.for || '' } : {}),
-                ...(all || t.by === who ? { notes: t.notes, history: t.history || [], sent: t.sent && { checked: t.sent.checked, score: t.sent.score, at: t.sent.at } } : {})
+                ...(all || t.by === who ? { notes: t.notes, history: t.history || [], sent: t.sent && { checked: t.sent.checked, score: t.sent.score, at: t.sent.at, ...(all && t.sent.look ? { look: t.sent.look } : {}) } } : {})
             })),
             members: Object.entries(state.members).map(([id, m]) => {
                 const seen = this.seen.get(id);

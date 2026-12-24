@@ -9,6 +9,7 @@ import traceback
 from types import SimpleNamespace
 
 import bpy
+from mathutils import Vector
 
 from blender_side import tell
 import model3d_studio
@@ -250,6 +251,8 @@ def story():
     work._to_work('people', 'clip')
     tell('walks', room=room, thing=m.thing, clip=m.clip, trouble=m.trouble)
 
+    workflow()
+
     # closing Blender while a thing hangs on the pointer: it is not saved with the shot
     o = bpy.data.objects.new('hanging', bpy.data.meshes.new('hanging'))
     bpy.context.scene.collection.objects.link(o)
@@ -260,6 +263,110 @@ def story():
     with bpy.data.libraries.load(str(folder / 'left.blend')) as (there, _):
         names = list(there.objects)
     tell('leave', hanging='hanging' in names, objects=len(names))
+
+
+def workflow():
+    """What the review of 2026-12-24 asked of the workflow"""
+    from model3d_studio.scene import pose_tools as P
+    from model3d_studio.ui import ui_ops, ui_work
+
+    m, wm, s = model.now, bpy.context.window_manager, bpy.context.scene
+    _, rig = work.who()
+
+    def moved(before):
+        now = P.values(rig)
+        return sorted(
+            k
+            for k in ('hand_ik.L', 'hand_ik.R', 'foot_ik.L', 'foot_ik.R', 'head')
+            if any(abs(x - y) > 1e-4 for key, v in now.items() if key[0] == k for x, y in zip(v, before[key]))
+        )
+
+    m.step, m.compare, m.page = 3, None, ''
+    flow.save()
+    s.frame_set(12)
+    rig.pose.bones['foot_ik.L'].location.x += 0.2
+    bpy.context.view_layer.update()
+    work._changed(rig, P.values(rig), 'Test')
+    # a part chosen in the precise tools long ago does not change what the everyday button does
+    wm.studio_proportion = 'upper'
+    before = P.values(rig)
+    work.mirror_pose()
+    everyday = moved(before)
+    P.put(rig, before)
+    work.mirror_pose('part')
+    tell('mirror', everyday=everyday, part=moved(before))
+    P.put(rig, before)
+    # the pinned limb that says no is named, and can be let go there
+    P.put(rig, before)
+    pos = rig.matrix_world @ rig.pose.bones['hand_ik.L'].head
+    m.pins[rig.name] = {'hand_ik.L': pos + Vector((9, 0, 0))}
+    work.mirror_pose()
+    said = m.said
+    work.unpin('hand_ik.L')
+    m.said = None
+    work.mirror_pose()
+    tell('pin', said=said, after=(m.said or [''])[0], pins=len(m.pins[rig.name]))
+    # of many poses the final check asks about a few, the same ones each time
+    many = list(range(s.frame_start, s.frame_end + 1))
+    tell(
+        'asked',
+        few=work.asked_frames(many[:9]) == many[:9],
+        many=work.asked_frames(many),
+        again=work.asked_frames(many) == work.asked_frames(many),
+        first=many[0],
+        last=many[-1],
+    )
+    # leaving a comparison to change something, then going on with it
+    flow.save()
+    flow.job.save_state(looked={})
+    work.compare(True)
+    turn()
+    todo = list(m.compare['frames'])
+    work.compare_next()
+    work.compare_fix('room')
+    left = dict(m.compare_left), wm.m3ds_tab, m.step
+    work.compare_go_on()
+    turn()
+    on = m.compare and list(m.compare['frames'])
+    work.compare_stop()
+    tell('go_on', todo=todo, left=left, on=on, over=m.compare_left)
+    # one side by side: the picture is not over the camera view as well
+    wm.m3ds_video = 60
+    wm.m3ds_side = True
+    beside = work.looking_now(), wm.m3ds_video
+    work.looking('lines')
+    lines = work.looking_now(), wm.m3ds_side
+    work.looking('over')
+    tell('views', beside=beside, lines=lines, over=[work.looking_now(), wm.m3ds_video])
+    # a problem is left: no final check that cannot pass
+    m.cards = [SimpleNamespace(level='fail', fix='', id='x', frames=[], who='', frame=1, title=['', ''], message='')]
+    real, flow.changed = flow.changed, lambda: False
+    key = ui_work.check_key(m)
+    m.cards = []
+    tell('check_key', left=key, none=ui_work.check_key(m))
+    flow.changed = real
+    m.step, m.reached = 3, 3
+    tell('locked', why=ui_ops.step_tip(4), names=texts.t('step_wait_names'))
+    # the reviewer's notes come while the shot is open
+    flow._new_notes()
+    (flow.job.folder / 'review').mkdir()
+    (flow.job.folder / 'review/notes.txt').write_text('Hand clips', 'utf-8')
+    shot = next(x for x in m.shots if x.name == SHOT)
+    first, m.said = shot.notes[0], None
+    news = flow._new_notes(), flow._new_notes()
+    shot = next(x for x in m.shots if x.name == SHOT)
+    tell('notes', first=first, then=shot.notes[0], news=news, said=(m.said or [''])[0])
+    # an export is told of until the work is another one
+    m.exported = 'x.blend'
+    m.unsaved = True
+    flow._idle()
+    tell('exported', now=m.exported)
+    # a name the tool made up is never checked as if it were said
+    m.guessed, m.compare = {m.people[0].object}, None
+    flow.check()
+    turn()
+    tell('made_up', step=m.step, said=(m.said or [''])[0], compare=bool(m.compare))
+    m.guessed = set()
 
 
 model3d_studio.register()

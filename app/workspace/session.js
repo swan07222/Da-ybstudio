@@ -37,6 +37,7 @@ class Session {
         this.member = null;
         this.getting = new Set(); // tasks whose files are on their way
         this.gave = new Set(); // tasks this person gave up: no news to them
+        this.lookedAt = new Set(); // submissions looked at since the start, also in vain
         this.sending = null; // { id, percent }: finished work on its way
     }
 
@@ -79,7 +80,9 @@ class Session {
     }
 
     async setName(name) {
-        this.pc.name = clean(name, 40);
+        const given = clean(name, 40);
+        if (!given && this.pc.name) return; // a cleared field takes nobody's name away
+        this.pc.name = given;
         this.savePc();
         if (this.host && this.pc.name) this.host.rename({ owner: this.pc.name });
         else await this.tick();
@@ -102,10 +105,10 @@ class Session {
 
     async closeWorkspace() {
         const { host } = this;
+        host.state.closed = true;
+        host.save(); // when that fails it stays open, here and at the next start
         this.unmark();
         this.host = null;
-        host.state.closed = true;
-        host.save();
         await host.close();
         this.onChange();
     }
@@ -171,6 +174,7 @@ class Session {
                     if (mine) await this.submit(t.id, { saved: true });
                 }
             }
+            if (this.host) await this.lookAtNew();
             if (this.member && this.member.online && Object.keys(this.member.state.waiting).length) await this.send();
         } catch (e) {
             if (!e.quiet && !e.cancelled) this.onSaid(e.zh ? e : problem('操作没有完成。请重试。', `That did not work. Try again. (${e.message})`));
@@ -197,6 +201,32 @@ class Session {
         }
     }
 
+    /** Work that came in from other PCs: is it a whole package of that task? What cannot be told now is asked again at the next start */
+    async lookAtNew() {
+        const { host } = this;
+        for (const t of host.state.tasks) {
+            if (!t.sent || !t.sent.checked || t.sent.look || t.by === 'owner' || this.lookedAt.has(t.sent.sha256)) continue;
+            const { sha256 } = t.sent;
+            this.lookedAt.add(sha256);
+            const look = await this.ask(['look-submission', host.sentFile(t), t.package, host.videoSha(t)]).catch(() => null);
+            if (this.host !== host) return;
+            if (!look || typeof look.whole !== 'boolean') continue;
+            host.looked(t.id, sha256, look);
+            if (!look.whole) this.onNews({ zh: `“${t.title}”提交的文件有问题：${look.zh}`, en: `There is a problem with what was submitted for “${t.title}”: ${look.en}` });
+        }
+    }
+
+    /** The final check on submitted work, by this PC's own checker */
+    async recheck(id, signal) {
+        const { host } = this;
+        const t = host.task(id);
+        if (!t.sent || !t.sent.checked) throw problem('这个提交不能检查：没有原片。', 'This submission cannot be checked: it has no original video.');
+        const { sha256 } = t.sent;
+        const look = await this.ask(['recheck-submission', host.sentFile(t), t.package, host.videoSha(t)], signal);
+        host.looked(id, sha256, look);
+        return look;
+    }
+
     /** work/submit-result.json: what became of "Finish and submit", for Blender to show */
     result(t, state, e = {}) {
         if (!this.here(t)) return;
@@ -212,6 +242,7 @@ class Session {
     async notes(t) {
         if (!this.here(t)) return;
         const file = path.join(this.root, 'tmp', `notes-${t.id}.txt`);
+        fs.rmSync(this.work(t, 'submit-result.json'), { force: true }); // sent back: "Submitted" is not true any more
         writeText(file, t.notes || '');
         try { await this.ask(['review', t.package, file]); } finally { fs.rmSync(file, { force: true }); }
     }

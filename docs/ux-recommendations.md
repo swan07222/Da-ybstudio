@@ -206,7 +206,7 @@ The weakness is not the pieces. It is that they are spread over many places, sho
 | U105 | P1 | S | **Quick check** and **Check my work** read as the same thing. Rename them "Look for problems" and "Final check". | **Done**. "Quick check" is now "Find problems". |
 | U106 | P1 | S | **Earlier versions** becomes "Go back to an earlier save". | **Done**. "Earlier versions" is now "Earlier saves". |
 | U107 | P1 | S | Every error says what happened, what to do, and has one button. | **Done**. Error box says what happened, then offers a help file. |
-| U108 | P1 | M | Have a native Chinese-speaking tasker review the Chinese text on the real panel (line breaks, length in narrow panels, tone) *(verify; none recorded)*. | **Partly**. Every text has zh and en with matching placeholders (653 texts). No native-speaker review was done. |
+| U108 | P1 | M | Have a native Chinese-speaking tasker review the Chinese text on the real panel (line breaks, length in narrow panels, tone) *(verify; none recorded)*. | **Partly**. Every text has zh and en with matching placeholders (1067 texts on 2026-12-24). No native-speaker review was done. |
 | U109 | P2 | S | Put the text-size control in the top bar, not inside Help. | **Skipped**. Not done: the top bar has no room; the text-size control stays in Help. |
 | U110 | P2 | S | Give distances in centimetres and times in frames and seconds, the same way everywhere. | **Already there**. Units checked: cm for distances, frames in cards, seconds only in the bottom bar. |
 

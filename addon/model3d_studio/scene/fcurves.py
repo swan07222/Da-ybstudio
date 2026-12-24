@@ -36,9 +36,26 @@ def own_action(o):
     return True
 
 
+def has_keys(o):
+    """o moves by keys of its own. A curve whose keys were all taken away moves nothing"""
+    return any(len(c.keyframe_points) for c in curves(o))
+
+
+def drop_curves(o, paths):
+    """Take whole curves away: those of the properties named"""
+    ad = o.animation_data
+    action = ad.action if ad else None
+    for layer in action.layers if action else ():
+        for strip in layer.strips:
+            for bag in getattr(strip, 'channelbags', ()):
+                if bag.slot_handle == ad.action_slot_handle:
+                    for c in [c for c in bag.fcurves if c.data_path in paths]:
+                        bag.fcurves.remove(c)
+
+
 def by_index(owner, path):
     """{index: curve} of one property"""
-    return {c.array_index: c for c in curves(owner) if c.data_path == path}
+    return {c.array_index: c for c in curves(owner) if c.data_path == path and len(c.keyframe_points)}
 
 
 def key_frames(*owners):

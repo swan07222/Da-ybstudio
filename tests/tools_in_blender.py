@@ -751,13 +751,15 @@ def fixing(wm, s, m):
     picture_of('14-compare')
     for how in ('beside', 'lines', 'over'):
         press('looking', how)
+        yield 0.3
+        yield from ready()  # Beside builds the window again
         yield 0.5
         picture_of(f'14-compare-{how}')
         (x0, y0), (x1, y1) = picture.camera_frame(*view())
         wide = view()[0].width
         expect(
             f'{how}: all of it can be seen',
-            x0 >= -2 and (x1 + (x1 - x0) if how == 'beside' else x1) <= wide + 2,
+            x0 >= -2 and x1 <= wide + 2 and bpy.context.window_manager.m3ds_side == (how == 'beside'),
             round(x0),
             round(x1),
             wide,

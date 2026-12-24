@@ -59,6 +59,19 @@ def world_box(o):
     return _extent([o.matrix_world @ Vector(p) for p in o.bound_box])
 
 
+def footprint(o, u=0.5, v=0.5):
+    """A point of the lowest side of an object's box, in the world: u and v (0..1) of the way along that side. Which side is lowest is seen
+    from how the object lies now; its own axes may point anywhere"""
+    lo, hi = box_of(o)
+    m = o.matrix_world
+    up = max(range(3), key=lambda i: abs(m.col[i].to_3d().normalized().z) if m.col[i].to_3d().length else 0)
+    p, along = Vector(), [i for i in range(3) if i != up]
+    p[up] = lo[up] if m.col[up].z >= 0 else hi[up]
+    for i, share in zip(along, (u, v)):
+        p[i] = lo[i] + (hi[i] - lo[i]) * share
+    return m @ p
+
+
 def _box_floor(e):
     """The lowest corner height of an evaluated object's box in the world: never above its lowest point"""
     m = e.matrix_world

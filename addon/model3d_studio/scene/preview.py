@@ -164,6 +164,21 @@ class Preview:
         bpy.context.scene.frame_set(bpy.context.scene.frame_current)
 
 
+def directly(owners, work, protected=()):
+    """A change made at once, without showing it first, yet with what a preview promises: the frames it does not name look as they did,
+    and a protected pose stays (Stuck, with nothing changed). Gives back what the change says of itself"""
+    p = Preview('', owners, work)
+    try:
+        at_once(p.run())
+        if set(protected) & set(p.facts['frames']):
+            raise Stuck('protected_motion')
+    except BaseException:
+        p.finish(False)
+        raise
+    p.finish(True)
+    return p.facts
+
+
 def held_copy(owner):
     """The curves of an owner as they are now, kept beside it for as_before; drop_copy takes them away again"""
     held = _State(owner)
@@ -273,13 +288,20 @@ def _restore(owner, old, changed):
                         else -1
                     )
 
+            whole_turns = c.data_path.endswith('rotation_euler')
+
             def value(f):
-                return before(key, f) * sign.get(f, 1)
+                was_there = before(key, f)
+                if whole_turns:  # counted a whole turn further it is the same direction
+                    return was_there + round((c.evaluate(f) - was_there) / math.tau) * math.tau
+                return was_there * sign.get(f, 1)
 
             wrong = {f for f in frames if f not in changed and abs(value(f) - c.evaluate(f)) > 2e-4}
             if not wrong:
                 continue
             bent = True
+            # read before a key is added: value() looks at the curve that is being mended
+            should = {f: value(f) for f in frames}
             keys = sorted(round(k.co.x) for k in c.keyframe_points)
             need = set()
             for a, b in runs(f for f in range(first, last + 1) if f not in changed):
@@ -288,9 +310,12 @@ def _restore(owner, old, changed):
                 inside = [f for f in wrong if a <= f <= b]
                 a = max([a] + [k for k in keys if k <= min(inside)])
                 b = min([b] + [k for k in keys if k >= max(inside)])
-                need |= thin({f: value(f) for f in range(a, b + 1)}, 1e-4) if b > a else {a}
+                for f in range(a, b + 1):
+                    if f not in should:
+                        should[f] = value(f)
+                need |= thin({f: should[f] for f in range(a, b + 1)}, 1e-4) if b > a else {a}
             for f in need:
-                c.keyframe_points.insert(f, value(f), options={'FAST'}).interpolation = 'LINEAR'
+                c.keyframe_points.insert(f, should[f], options={'FAST'}).interpolation = 'LINEAR'
             c.update()
         if not bent:
             return

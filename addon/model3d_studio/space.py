@@ -15,7 +15,7 @@ import uuid
 from . import fsutil, jobs, storage
 from .packcheck import Stop
 
-KEY = re.compile(r'[0-9a-f]{32}')
+KEY, WAITING = re.compile(r'[0-9a-f]{32}'), re.compile(r'[0-9a-f]{16}')  # folders of .previous, and of .incoming
 TRASH = '.trash-'  # jobs/.trash-<id>: being deleted
 OF_JOBS = ('.open-*', '.copy-*', '.unpack-*', '.import-*', '.*.part', '*.part', '.incoming/*/tmp*')
 OF_TEMP = ('export-*', 'maya-*', 'import-*', 'convert-*', 'sheet-*', 'delivery-*')
@@ -46,6 +46,16 @@ def _kept(bundle):
     ]
 
 
+def _waiting(bundle):
+    """Other versions of shots, put aside until the person takes one into use"""
+    root = Path(bundle.jobs)
+    return [
+        p
+        for p in sorted(root.glob('.incoming/*/*'))
+        if WAITING.fullmatch(p.parent.name) and jobs.NAME_RE.fullmatch(p.name) and p.is_dir() and jobs.inside(root, p)
+    ]
+
+
 def _leftovers(bundle):
     """What a killed or crashed program left: half-made folders and files nobody works in any more"""
     root, out = Path(bundle.jobs), list(Path(bundle.jobs).glob(TRASH + '*'))
@@ -68,9 +78,11 @@ def sizes(bundle):
                 'package': p.name,
                 'bytes': size_of(p),
                 'time': p.parent.stat().st_mtime,
+                'waiting': WAITING.fullmatch(p.parent.name) is not None,
             }
-            for p in _kept(bundle)
+            for p in (*_kept(bundle), *_waiting(bundle))
         ],
+        'zips': sum(size_of(p) for p in jobs.unpacked_zips(root)),
         'leftovers': sum(size_of(p) for p in _leftovers(bundle)),
     }
 
@@ -90,10 +102,10 @@ def _delete(path):
     return not path.exists()
 
 
-def clean(bundle):
-    """Delete the leftovers. → {'freed': bytes}"""
+def clean(bundle, zips=False):
+    """Delete the leftovers. zips: the ZIPs in jobs/ whose shots are all unpacked, too; only when the person asked. → {'freed': bytes}"""
     freed = 0
-    for path in _leftovers(bundle):
+    for path in (*_leftovers(bundle), *(jobs.unpacked_zips(bundle.jobs) if zips else ())):
         size = size_of(path)
         if _delete(path):
             freed += size
@@ -103,8 +115,9 @@ def clean(bundle):
     return {'freed': freed}
 
 
-def _find(bundle, key):
-    folder = next((p for p in _kept(bundle) if f'{p.parent.name}/{p.name}' == key), None)
+def _find(bundle, key, waiting=False):
+    found = (*_kept(bundle), *(_waiting(bundle) if waiting else ()))
+    folder = next((p for p in found if f'{p.parent.name}/{p.name}' == key), None)
     if folder is None:
         raise Stop('这个镜头已经不在了。', 'That shot is no longer there.', str(key))
     return folder
@@ -174,8 +187,8 @@ def restore_shot(bundle, key):
 
 
 def delete_kept(bundle, key):
-    """Delete a shot kept in jobs/.previous for good. The person has said yes to that. → {'freed': bytes}"""
-    root, folder = Path(bundle.jobs), _find(bundle, key)
+    """Delete a shot kept in jobs/.previous, or a version waiting in .incoming, for good. The person has said yes. → {'freed': bytes}"""
+    root, folder = Path(bundle.jobs), _find(bundle, key, waiting=True)
     size = size_of(folder)
     doomed = root / f'{TRASH}{uuid.uuid4().hex}'
     try:

@@ -11,7 +11,7 @@ import traceback
 import bpy
 from bpy.app.handlers import persistent
 
-from .. import cards, checks, jobs, look, model, storage, upload, versions
+from .. import cards, checks, jobs, look, model, storage, texts, upload, versions
 from ..scene import people
 from ..packcheck import Stop
 from .. import flow
@@ -307,6 +307,9 @@ def check():
     if model.now.same_names() or not model.now.all_named():
         model.now.step = 2
         return
+    if model.now.guessed:  # names nobody chose: seen once, and "Start work" says they are right
+        model.now.step = 2
+        return work.tell('names_guessed', b=texts.t('start_work'))
     work.compare(True)
 
 

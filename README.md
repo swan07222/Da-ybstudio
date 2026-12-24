@@ -27,7 +27,7 @@ carries the build made here, and looks for this folder next to its own (or in `Y
 ## The Studio app
 
 `app/` is Ybtianke Studio's own window (Electron). It opens Blender and Maya files, starts Blender to fix them, exports the result
-and holds the local workspace. It never uses the internet. Blender is **not** inside: install Blender 5.3 apart, and
+and holds the local workspace. It uses the internet for one thing only, looking for its own new version, and that can be switched off. Blender is **not** inside: install Blender 5.3 apart, and
 Studio finds it in its usual place (or choose `blender.exe` in the window). The fixing itself still happens in Blender through
 the `model3d_studio` add-on, which Studio starts with its own settings and never installs into your Blender.
 
@@ -55,9 +55,20 @@ the `model3d_studio` add-on, which Studio starts with its own settings and never
 - **Where things are.** The Studio folder is `Documents\Ybtianke Studio` (`jobs/`, `finished/`, `models/`, `workspace/`) and can be moved with
   Help > Move the Studio folder; not into OneDrive, which locks files while it syncs, and not when the desktop app is used too, which looks only in Documents. Big temporary files go to `%LOCALAPPDATA%\Ybtianke Studio\tmp`. A
   model removed from "My models" goes to `models/.trash`.
+- **Automatic updates** (`app/studio/release.js`, `app/main/update.js`). 15 seconds after the start and every 6 hours Studio reads the notice at
+  `updates` in [package.json](package.json), fetches a newer installer in the background and runs it silently when the window is closed, or
+  at once with **Restart and update**. **Help > Update automatically** switches it off; **Check for updates** looks now. The notice must be
+  signed with the key of the offline updates, and the file must match it, before anything is run. A download goes on where it broke; an
+  installer that changed nothing twice is not run again by itself; a version for another Blender is only told of. Nothing about the person
+  or their shots is sent, but the server sees the PC's network address, as with any download. Blender itself still never goes online.
 - Going back a version writes `app/settings/stay.json`, so the window does not put the same version in again. After an update or going
   back Blender closes and the shot is opened again from the window.
-- **Check this PC** and **Make help file** work without opening Blender. Studio repairs its own damaged files when it starts.
+- **Check this PC** and **Make help file** work without opening Blender. When it starts, Studio puts back tool files that are
+  missing or have another size or time than the installer's; a file damaged without a change of either is found only by **Check this PC**.
+- **Two programs change the tool's folder.** `app/studio/setup.js` puts in the version the installer brought, or repairs the same one;
+  `addon/model3d_studio/update.py` (with `recovery.py`) installs a signed update from Blender. They share the layout: the version before is
+  in `app/previous`, and `app/settings` and `app/previous` are never replaced. `.update-journal` belongs to `update.py`, and `setup.js` lets
+  its `recover.py` finish first; `.update-old-previous` belongs to `setup.js`. Change the names in both, and run `test_update.py` and `app.test.js`.
 - Studio has no USB hand-in any more. `upload.py` keeps those functions only for the desktop app, which still uses them.
 
 ```powershell
@@ -65,6 +76,16 @@ npm.cmd ci
 npm.cmd run dist        # dist/setup/Ybtianke-Studio-Setup-<version>.exe
 npm.cmd run test:app    # the window's logic and the workspace
 ```
+
+### Publishing a new version
+
+1. Raise `version` in `package.json`, or only `bundleRevision` for a small correction, and commit.
+2. `npm.cmd run release` builds the installer and writes `dist/setup/studio-release.json`, signed with the update key.
+3. On GitHub make a release for that commit, add **both** files (the installer and `studio-release.json`) and mark it **Latest**.
+
+Every Studio with automatic updates finds it within 6 hours. The repository must be public, for Studio has no account; to publish somewhere
+else, put both files in one folder of an `https` server and change `updates` before the build that is handed out. Studios older than this
+feature need the new installer by hand once.
 
 ### Signing the installer
 

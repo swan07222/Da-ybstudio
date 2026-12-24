@@ -623,6 +623,13 @@ def side_changed(self, context):
         self.m3ds_side = False
         return flow.say(Stop(*checks.NO_VIDEO))
     look.side_by_side(self.m3ds_side)
+    m = model.now
+    if self.m3ds_side:  # the video has its own half: over the camera view it would only be in the way
+        m.over_strength, self.m3ds_video = self.m3ds_video, 0
+        if m.looking == 'lines':
+            m.looking = 'over'
+    elif not self.m3ds_video and m.over_strength:
+        self.m3ds_video = m.over_strength
     if not self.m3ds_side and model.now.showing_cards:
         model.now.no_auto_side = True
 
@@ -643,5 +650,9 @@ def step_tip(n):
     if m.progress or m.preview or m.peek or m.inspecting:
         return t('step_wait_busy')
     if n > m.reached:
-        return t('step_wait_open' if flow.job is None else 'step_wait_names')
+        if flow.job is None:
+            return t('step_wait_open')
+        if not m.all_named():
+            return t('step_wait_names')
+        return t('step_wait_begin') if n == 3 or m.step == 2 else t('step_wait_find', b=t('quick_check'))
     return t(f'step_tip_{n}') if n in (1, 2, 3, 4) else ' '

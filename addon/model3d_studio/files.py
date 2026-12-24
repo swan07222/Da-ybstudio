@@ -370,17 +370,31 @@ def _put_video(job, video):
     """video as the shot's original. Whenever this is cut off, the shot can still be opened: its facts name no digest meanwhile"""
     copy = job.folder / 'target' / f'original{video.suffix.lower()}'
     part = copy.with_name(copy.name + '.new')  # not of a video's name
-    old = [p for p in (job.folder / 'target').glob('original.*') if p != part and p.suffix.lower() in jobs.VIDEO_TYPES]
+    old = [
+        p
+        for p in (job.folder / 'target').glob('original.*')
+        if p not in (part, copy) and p.suffix.lower() in jobs.VIDEO_TYPES
+    ]
+    facts_file, had = job.folder / 'job.json', job.facts
     try:
         fsutil.atomic_copy(video, part)
         facts = {k: v for k, v in job.facts.items() if k != 'no_video'}
         digests = {k: v for k, v in (facts.get('sha256') or {}).items() if k != 'video'}
-        jobs.write_json(job.folder / 'job.json', {**facts, 'sha256': digests})
+        digest = jobs.sha256(part)
+        jobs.write_json(facts_file, {**facts, 'sha256': digests})
+        there = copy.exists()
+        try:
+            for path in old:  # can the old one go at all? A player may hold it
+                os.replace(path, path)
+            fsutil.replace(part, copy)
+        except OSError:
+            if not there:
+                copy.unlink(missing_ok=True)
+            jobs.write_json(facts_file, had)  # the old video, as it was
+            raise
         for path in old:
-            if path != copy:
-                path.unlink()
-        fsutil.replace(part, copy)
-        jobs.write_json(job.folder / 'job.json', {**facts, 'sha256': {**digests, 'video': jobs.sha256(copy)}})
+            fsutil.unlink(path)
+        jobs.write_json(facts_file, {**facts, 'sha256': {**digests, 'video': digest}})
     finally:
         part.unlink(missing_ok=True)
 
@@ -410,7 +424,7 @@ def replace_video(bundle, job, video):
         storage.archive(bundle, job, synchronous=True)
         _put_video(job, video)
         with jobs.STATE_LOCK:
-            of_the_video = ('people', 'last', 'failed', 'uploaded', 'video_digest')
+            of_the_video = ('people', 'last', 'failed', 'uploaded', 'video_digest', 'video', 'length')
             job.write_state({k: v for k, v in job.read_state().items() if k not in of_the_video})
     return {'package': job.package}
 

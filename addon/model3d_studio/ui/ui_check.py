@@ -51,9 +51,11 @@ def prepare(layout, context, m):
             ui.paragraph(layout, context, t('person_n', n=m.asked + 1, of=len(m.people)))
             ui.people_row(layout, m, lambda i, p: str(i + 1))
         ui.paragraph(layout, context, t('describe'))
+        if m.people[min(m.asked, len(m.people) - 1)].object in m.guessed:
+            ui.paragraph(layout, context, t('name_guessed'))
         row = layout.row()
         row.scale_y = ui.BIG
-        row.prop(wm, 'm3ds_who', text='', icon='HAND' if ui.coach_target() == 'name' else 'NONE', translate=False)
+        row.prop(wm, 'm3ds_who', text='', icon='FORWARD' if ui.coach_target() == 'name' else 'NONE', translate=False)
     desk.identify(layout, context)
     ui.button(layout, 'play_video', 'm3ds.play', icon='PLAY')
     if not ui._coaching():  # the first practice shows only what it needs. Side by side is in the top bar
@@ -246,7 +248,7 @@ def final(layout, context, m):
         return
     again = old or outcome == 'unfinished'  # the result does not count for the work as it is now
     if old:
-        ui.paragraph(layout, context, t('stale'))
+        ui.paragraph(layout, context, t('stale', b=t('check_again')))
     if outcome == 'unfinished':
         unfinished(layout, context, m, result)
     elif outcome == 'passed' and not old:
@@ -563,6 +565,12 @@ def settings_box(layout, wm):
             'm3ds.desk', text=label, depress=flow.settings().get('issue_keys', 'off') == mode, translate=False
         )
         item.action, item.arg = 'shortcuts', mode
+    box.label(text=t('expert'), translate=False)
+    row = box.row(align=True)
+    for mode in ('off', 'on'):
+        shown = (mode == 'on') == bool(flow.settings().get('expert'))
+        item = row.operator('m3ds.desk', text=t('expert_' + mode), depress=shown, translate=False)
+        item.action, item.arg = 'expert', mode
     box.label(text=t('text_size'), icon='SMALL_CAPS', translate=False)
     row = box.row(align=True)
     for n in look.SIZES:

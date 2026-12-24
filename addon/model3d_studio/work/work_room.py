@@ -8,7 +8,8 @@ import bpy
 from mathutils import Vector
 
 from .. import flow, look, model
-from ..scene import contact_fixes as CF, fixes, guard, pose_tools as P, scene_tools as S
+from ..scene import contact_fixes as CF, fixes, frames as F, pose_tools as P, scene_tools as S
+from ..scene.preview import directly
 from .. import work
 
 
@@ -128,13 +129,24 @@ def drop_thing():
 def copy_thing():
     o = chosen()
     if o:
-        new = o.copy()
-        new.data = o.data.copy()
-        bpy.context.scene.collection.objects.link(new)
+        new = _copy_of(o)
         new.location += o.matrix_world.to_3x3().col[0].normalized() * (S.size_of(o)[0] + 0.1)
         bpy.context.view_layer.update()
         choose_thing(new)
         work.step('Copy thing')
+
+
+def _copy_of(o, parent=None):
+    """A copy of a thing with all that hangs on it"""
+    new = o.copy()
+    if o.data is not None:
+        new.data = o.data.copy()
+    bpy.context.scene.collection.objects.link(new)
+    if parent is not None:
+        new.parent = parent  # the place on its parent is copied with it
+    for child in o.children:
+        _copy_of(child, new)
+    return new
 
 
 # ---------- Clipping, things in the air, people in the wrong place ----------
@@ -205,7 +217,9 @@ def clip_person(which):
     else:
         colliders = [o for n in info['colliders'] if (o := bpy.data.objects.get(n))]
     limb = info['limb'] if which == 'limb' else None
-    work.preview('clip_person', [rig or root], CF.person_out(root, rig, colliders, None, limb), _card(*CLIPPING))
+    work.preview(
+        'clip_person', [CF.mover_of(root, rig)], CF.person_out(root, rig, colliders, None, limb), _card(*CLIPPING)
+    )
 
 
 def thing_down():
@@ -240,7 +254,10 @@ def place_at(kind, p):
         return work.tell('cannot_pose')
     start = None if bpy.context.window_manager.m3ds_place == 'whole' else work.frame()
     work.preview(
-        'place_person', [rig or root], CF.person_to(root, CF.rig_of(root), p - at, start), _card('alignment_iou')
+        'place_person',
+        [CF.mover_of(root, rig)],
+        CF.person_to(root, CF.rig_of(root), p - at, start),
+        _card('alignment_iou'),
     )
 
 
@@ -257,12 +274,16 @@ def turn_person(way):
     if not P.is_standard(rig):
         return work.tell('cannot_turn')
     start = None if bpy.context.window_manager.m3ds_place == 'whole' else work.frame()
-    if guard.conflict(
-        bpy.context.scene.frame_start if start is None else start, bpy.context.scene.frame_end, cross=False
-    ):
-        return work.tell('protected_motion')
-    P.turn_person(rig, math.radians(TURN if way == 'left' else -TURN), start)
-    bpy.context.view_layer.update()
+
+    def change(preview):
+        frames = P.turn_person(rig, math.radians(TURN if way == 'left' else -TURN), start)
+        yield 1, 1
+        return {'frames': frames}
+
+    try:
+        directly([rig], change, F.protected())
+    except fixes.Stuck as stuck:
+        return work.tell(str(stuck))
     work.step('Turn person')
     work.tell('person_turned')
 
@@ -279,16 +300,8 @@ def nudge_person(way):
     side.z = ahead.z = 0
     by = {'left': -side, 'right': side, 'near': -ahead, 'far': ahead}[way].normalized() * NUDGE
     start = None if bpy.context.window_manager.m3ds_place == 'whole' else work.frame()
-    if guard.conflict(
-        bpy.context.scene.frame_start if start is None else start, bpy.context.scene.frame_end, cross=False
-    ):
-        return work.tell('protected_motion')
-    work_ = CF.person_to(root, rig, by, start)(None)
     try:
-        while True:
-            next(work_)
-    except StopIteration as end:
-        notes = (end.value or {}).get('notes')
+        notes = directly([CF.mover_of(root, rig)], CF.person_to(root, rig, by, start), F.protected()).get('notes')
     except fixes.Stuck as stuck:
         return work.tell(str(stuck))
     work.step('Move person on the floor')

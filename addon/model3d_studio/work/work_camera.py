@@ -8,7 +8,8 @@ import bpy
 from mathutils import Vector
 
 from .. import flow, look, model
-from ..scene import people, pose_tools as P, scene_tools as S
+from ..scene import pose_tools as P, scene_tools as S
+from ..scene.fcurves import has_keys
 from .. import work
 
 
@@ -166,11 +167,13 @@ def _camera_back(which, found):
         )
         == 1
     )
+    zooms = lenses if has_keys(c.data) or len({round(x, 4) for x in lenses.values()}) > 1 else {}
     if which == 'all' and still or which == 'here' and not S.is_moving(c):
         c.matrix_world = places[here]
-    else:
-        S._camera_keys(c, places, lenses if people.curves(c.data) or len(set(lenses.values())) > 1 else {})
-    if not people.curves(c.data):
+        places = {}
+    if places or zooms:
+        S._camera_keys(c, places, zooms)
+    if not has_keys(c.data):
         c.data.lens = lenses[here]
     scene.frame_set(here)
     work.step('Camera back')
@@ -190,7 +193,7 @@ def save_camera():
     camera_rest(True)
     if S.is_moving(c):
         S._camera_keys(
-            c, {work.frame(): c.matrix_world.copy()}, {work.frame(): c.data.lens} if people.curves(c.data) else {}
+            c, {work.frame(): c.matrix_world.copy()}, {work.frame(): c.data.lens} if has_keys(c.data) else {}
         )
         work.step('Save camera')
     work.tell('camera_saved')

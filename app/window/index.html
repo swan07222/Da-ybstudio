@@ -15,6 +15,7 @@
     <button id="language" data-icon="globe" type="button" class="quiet" data-t="otherLanguage"></button>
 </header>
 <div id="busy" role="status" hidden><span class="spin"></span><span id="busy-text"></span><progress id="progress" max="100" hidden></progress><button id="stop" type="button" data-t="stop"></button></div>
+<div id="update" role="status" hidden><span id="update-text"></span><button id="update-now" type="button" class="main" data-t="updateNow"></button></div>
 <div id="notices" aria-live="polite"></div>
 <div id="body">
     <nav>
@@ -98,6 +99,7 @@
         <button id="export-all" type="button" class="main long" data-t="exportAll"></button>
     </aside>
 </div>
+<div id="drop" hidden><p data-t="dropHere"></p></div>
 <div id="menu" role="menu" popover></div>
 
 <dialog id="create-box" aria-labelledby="create-title"><form>

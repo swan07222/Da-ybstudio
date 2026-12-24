@@ -157,9 +157,10 @@ class PoseDrag(pose_tools.Drag):
         from ..scene import guard
         from ..work import editing
 
-        if guard.conflict(frame, frame) or not editing.keep_pins(self.rig, self.before):
+        held = '' if guard.conflict(frame, frame) else editing.keep_pins(self.rig, self.before)
+        if held or guard.conflict(frame, frame):
             self.cancel()
-            return work.tell('protected_motion')
+            return work.tell_held(held)
         pose_tools.commit(self.rig, frame, self.before, bpy.context.window_manager.m3ds_reach)
         work.step('Move ' + self.bone)
         work.tell('pose_saved', n=frame)

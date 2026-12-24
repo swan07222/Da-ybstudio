@@ -107,8 +107,9 @@ TEXTS = {
     ),
     'tip_desk_pin': ('让这只手或脚在移动身体时留在原处', 'Keeps this hand or foot in place while the body moves'),
     'tip_desk_swivel': ('改变肘或膝弯曲的方向', 'Turns the way the elbow or knee bends'),
-    'tip_desk_part': ('选择复制和翻转姿势时包括哪些部位', 'Chooses which body parts copying and mirroring a pose take'),
+    'tip_desk_part': ('选择下面两个按钮改哪些部位', 'Chooses which body parts the two buttons below change'),
     'tip_desk_speed': ('用这个速度播放。■ 是停止。', 'Plays at this speed. ■ stops.'),
+    'tip_desk_expert': ('显示或隐藏高级工具里的精确工具', 'Shows or hides the tools for exact work in Advanced tools'),
     'tip_desk_measure': ('量一量两只脚离地面多远', 'Measures how far both feet are from the floor'),
     'tip_desk_foot': ('只移动这只脚。先给你预览。', 'Moves only this foot. You see a preview first.'),
     'tip_desk_seat': (

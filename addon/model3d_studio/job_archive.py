@@ -18,6 +18,7 @@ RESERVED = re.compile(r'(?:CON|PRN|AUX|NUL|COM\d|LPT\d)(?:\.|$)', re.I)
 
 
 # what lies at the top of a ZIP that is one shot itself
+FOLDERS = ('target', 'model_3d', 'review')  # in a shot these are always folders
 OF_A_SHOT = ('start.blend', 'job.json', 'target', 'model_3d', 'meta')
 
 
@@ -70,6 +71,12 @@ def _plan(archive, single=None):
             continue
         if rel[0].casefold() == 'work':
             continue  # local state, snapshots and check results never come from a batch
+        if len(rel) == 1 and rel[0].casefold() in FOLDERS:
+            raise Stop(
+                f'{package} 的文件不完整，没有解压。请向分发人员重新要一份。',
+                f'The files of {package} are not whole, so nothing was unpacked. Ask your coordinator for a new copy.',
+                f'{info.filename} is a file, not a folder',
+            )
         key = '/'.join((package, *rel)).casefold()
         if key in seen:
             raise Stop(

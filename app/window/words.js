@@ -15,6 +15,10 @@ const WORDS = {
         first: '优先', due: (d) => `截止 ${d}`, late: (d) => `已过期 ${d}`, keptFor: (n) => `留给 ${n}`, keptForMe: '留给你', edit: '编辑任务…', editTitle: '编辑任务', taskTitle: '任务名称', taskFor: '指定成员', anyone: '任何人', taskDue: '截止日期', taskFirst: '标为优先', save: '保存',
         sending: (p) => `正在发送 ${p}%`, sendTrouble: (w) => `发送失败。${w} Studio 将自动重试。`, sendAgain: '现在再发送',
         history: '记录', did: { claimed: '领取', submitted: '提交', returned: '退回', accepted: '接受', released: '释放', 'gave-up': '放弃', lost: '文件丢失' }, lostHere: '这个任务的文件丢失或损坏了，没有人能领取。请删除它，再重新添加。', lostThere: '负责人电脑上的文件丢失或损坏了。请负责人重新添加这个任务。', points: (n) => `${n} 分`,
+        recheck: '在这台电脑上再检查', rechecking: '正在这台电脑上检查提交的作品…', recheckGood: (n) => `“${n}”在这台电脑上也通过了检查。`, recheckBad: (n) => `“${n}”在这台电脑上没有通过检查。原因见任务。`,
+        reported: (n, w) => `${n} 的电脑报告：${w}`, whole: '文件完整，原片一致。还没有在这台电脑上检查。', passedHere: '这台电脑也检查过', failedHere: '在这台电脑上没有通过检查。',
+        dropHere: '松开鼠标，打开文件',
+        spaceWaiting: '等你选择的另一个版本', spaceZips: '已解压的 ZIP', spaceZipsHelp: '里面的镜头都在列表里。',
         space: '磁盘空间', spaceShots: '镜头', spaceKept: '移除的和以前的版本', spaceLeft: '中断后留下的临时文件', reading: '正在计算大小…', nothingKept: '暂无文件。', restore: '恢复', erase: '永久删除', cleanUp: '清理', total: (n) => `共 ${n}`, gb: (n) => `${n} GB`,
         yourName: '你的名字', workspace: '工作区', details: '详情', close: '关闭', cancel: '取消', next: '继续',
         openFile: '打开文件', recent: '最近的文件', noRecent: '暂无最近打开的文件。', create: '创建工作区', join: '加入工作区', reopen: (n) => `重新打开“${n}”`,
@@ -41,6 +45,9 @@ const WORDS = {
         adding: '正在添加…', addedTasks: (n) => `添加了 ${n} 个任务。`, addFailed: (n, w) => `没有添加“${n}”：${w}`, preparing: '正在准备对比视频…',
         added: (n) => `添加了 ${n} 个镜头。`, there: (names) => `已存在，保留当前版本：${names}`, skipped: (names) => `已跳过无法识别的镜头：${names}`, newer: (names) => `检测到新版本，请在列表中选择要使用的版本：${names}`,
         version: '来了另一个版本，你现在的工作没有动', useVersion: '备份并换用', linked: '请在 Ybtianke 桌面应用里更新这个任务。', changing: '正在换用…', changedTo: (n) => `已换用 ${n} 的另一个版本。之前的工作已备份。`,
+        updateNow: '立即重启并更新', updateLooking: '正在检查更新…', updateNone: '你用的已经是最新版本。', updateComing: (v, p) => `正在后台下载 Studio ${v}…${p}%`,
+        updateReady: (v) => `Studio ${v} 已准备好，会在你关闭 Studio 时安装。镜头和设置会保留。`, updateStuck: (v) => `Studio ${v} 没有装上。可以再试一次；仍不行就请分发人员给你安装程序。`,
+        updateBlender: (v) => `有新版本 Studio ${v}，但它需要另一个版本的 Blender。请联系分发人员。`,
         pcCheck: '正在检查这台电脑…可能要一分钟。', fine: '这台电脑已通过检查。', helping: '正在生成求助文件…', helped: (f) => `求助文件已生成：${f}\n请把它发给分发人员。`
     },
     en: {
@@ -57,6 +64,10 @@ const WORDS = {
         first: 'Urgent', due: (d) => `Due ${d}`, late: (d) => `Overdue ${d}`, keptFor: (n) => `Reserved for ${n}`, keptForMe: 'Reserved for you', edit: 'Edit task…', editTitle: 'Edit task', taskTitle: 'Title', taskFor: 'Reserve for', anyone: 'Anyone', taskDue: 'Due date', taskFirst: 'Mark as urgent', save: 'Save',
         sending: (p) => `Sending ${p}%`, sendTrouble: (w) => `Delivery failed. ${w} Studio will retry automatically.`, sendAgain: 'Retry now',
         history: 'History', did: { claimed: 'Claimed', submitted: 'Submitted', returned: 'Returned', accepted: 'Accepted', released: 'Released by owner', 'gave-up': 'Released by assignee', lost: 'Files missing' }, lostHere: 'The files of this task are missing or damaged, so nobody can claim it. Remove it and add it again.', lostThere: 'The files are missing or damaged on the owner\'s PC. Ask the owner to add this task again.', points: (n) => `score ${n}`,
+        recheck: 'Check again on this PC', rechecking: 'Checking the submitted work on this PC…', recheckGood: (n) => `“${n}” passed the check on this PC too.`, recheckBad: (n) => `“${n}” did not pass the check on this PC. The task says why.`,
+        reported: (n, w) => `Reported by ${n}’s PC: ${w}`, whole: 'Complete package, same original video. Not checked on this PC yet.', passedHere: 'Checked on this PC too', failedHere: 'It did not pass the check on this PC.',
+        dropHere: 'Drop to open',
+        spaceWaiting: 'Other versions waiting for your choice', spaceZips: 'ZIPs already unpacked', spaceZipsHelp: 'All their shots are in your list.',
         space: 'Disk space', spaceShots: 'Shots', spaceKept: 'Removed shots and earlier versions', spaceLeft: 'Temporary files', reading: 'Calculating sizes…', nothingKept: 'No files here.', restore: 'Restore', erase: 'Delete permanently', cleanUp: 'Clean up', total: (n) => `${n} total`, gb: (n) => `${n} GB`,
         yourName: 'Your name', workspace: 'Workspace', details: 'Details', close: 'Close', cancel: 'Cancel', next: 'Continue',
         openFile: 'Open file', recent: 'Recent files', noRecent: 'No recent files yet.', create: 'Create workspace', join: 'Join workspace', reopen: (n) => `Open “${n}” again`,
@@ -83,6 +94,9 @@ const WORDS = {
         adding: 'Adding…', addedTasks: (n) => `Tasks added: ${n}.`, addFailed: (n, w) => `“${n}” was not added: ${w}`, preparing: 'Preparing the comparison video…',
         added: (n) => `Shots added: ${n}.`, there: (names) => `Already in your library: ${names}`, skipped: (names) => `Skipped unrecognized files: ${names}`, newer: (names) => `Review new versions of these shots: ${names}`,
         version: 'New version available. Your work is unchanged.', useVersion: 'Back up mine and use it', linked: 'Update this task in the Ybtianke desktop app.', changing: 'Changing the version…', changedTo: (n) => `Switched versions for “${n}”. Your earlier work is backed up.`,
+        updateNow: 'Restart and update', updateLooking: 'Checking for updates…', updateNone: 'You have the newest version.', updateComing: (v, p) => `Downloading Studio ${v} in the background… ${p}%`,
+        updateReady: (v) => `Studio ${v} is ready. It is installed when you close Studio; your shots and settings are kept.`, updateStuck: (v) => `Studio ${v} could not be installed. Try once more, or ask your coordinator for the installer.`,
+        updateBlender: (v) => `Studio ${v} is out, but it needs another version of Blender. Ask your coordinator.`,
         pcCheck: 'Checking this PC… This may take a minute.', fine: 'PC checks passed.', helping: 'Creating the help file…', helped: (f) => `Help file saved to: ${f}\nSend it to your coordinator.`
     }
 };

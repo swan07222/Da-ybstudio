@@ -138,4 +138,4 @@ async function setup(root, source, { check = undefined, run = execFile } = {}) {
     return true;
 }
 
-module.exports = { setup };
+module.exports = { newer, setup };

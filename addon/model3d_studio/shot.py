@@ -27,7 +27,8 @@ VIDEO_TYPES = ('.mp4', '.mov', '.mkv', '.avi', '.m4v')
 NEW, WORKING, PROBLEMS, READY, BROKEN = 'new', 'working', 'problems', 'ready', 'broken'
 # job.json: key -> (type, smallest allowed)
 NUMBERS = {'frames': (int, 1), 'width': (int, 2), 'height': (int, 2), 'characters': (int, 0)}
-TEXTS = ('blender', 'qc_version', 'min_tool_version', 'notes', 'title')
+# job.json: key -> the most letters it may have
+TEXTS = {'blender': 100, 'qc_version': 100, 'min_tool_version': 100, 'notes': 20000, 'title': 20000}
 SHA_RE = re.compile(r'[0-9a-f]{64}')
 # This tool's own versions (app/version.json: 'tool', 'qc'), set at start; a job that asks for others is refused
 OWN = {}
@@ -62,7 +63,7 @@ def _read_dict(path):
         return None, 'missing'
     except OSError:
         return None, 'unreadable'
-    except ValueError:
+    except (ValueError, RecursionError):  # RecursionError: brackets nested thousands deep
         return None, 'damaged'
     return (value, 'ok') if isinstance(value, dict) else (None, 'damaged')
 
@@ -142,8 +143,8 @@ def check_facts(facts, package):
         isinstance(facts['fps'], str) and re.fullmatch(r'[1-9]\d{0,5}(/[1-9]\d{0,5})?', facts['fps'])
     ):
         bad.append('fps')
-    for key in TEXTS:
-        if key in facts and not (isinstance(facts[key], str) and len(facts[key]) <= 20000):
+    for key, most in TEXTS.items():
+        if key in facts and not (isinstance(facts[key], str) and len(facts[key]) <= most):
             bad.append(key)
     hashes = facts.get('sha256', {})
     if (
@@ -168,6 +169,17 @@ class Job:
         self.recovered = ''  # the earlier save open_copy() brought back because the work file was gone
         self.facts = {}
         self._state = {}  # as it was read last
+        try:
+            self._look()
+        except Exception as exc:  # noqa: BLE001 - its files come from a stick: whatever is wrong with one shot must not hide the others
+            self.problem = Stop(
+                '这个镜头的文件不能读取。请向分发人员重新要一份。',
+                'The files of this shot cannot be read. Ask your coordinator for a new copy.',
+                fsutil.described(exc)[:500],
+            )
+
+    def _look(self):
+        """Read job.json and see whether all parts are there; what is wrong goes into problem"""
         damaged = self._mend_state()
         file = self.folder / 'job.json'
         if file.exists():
@@ -210,7 +222,7 @@ class Job:
         return bool(self.facts.get('fix')) or (self.folder / 'review').is_dir()
 
     def _one(self, folder, types, first):
-        if not inside(self.folder, folder):
+        if not inside(self.folder, folder) or not folder.is_dir():
             return None
         files = [p for p in sorted(folder.iterdir()) if p.suffix.lower() in types and p.is_file() and not is_link(p)]
         return next((p for p in files if p.stem == first), files[0] if len(files) == 1 else None)
@@ -411,12 +423,12 @@ class Job:
             # Retain imported files and notes, but never trust another installation's preparation or approvals.
             if state:
                 write_json(self.work_dir / 'imported-state.json', state)
-            self.write_state(
-                {
-                    **{k: v for k, v in state.items() if k in ('links', 'notes', 'bookmarks', 'protected')},
-                    'installation': OWN['installation'],
-                }
-            )
+            kept = {k: v for k, v in state.items() if k in ('links', 'notes', 'bookmarks', 'protected')}
+            last = state.get('last')
+            if isinstance(last, dict) and last.get('zip'):
+                # its ZIP may lie in finished/ and is no result of this installation: storage.reconcile() takes it out
+                kept['old_zip'] = {k: last.get(k) for k in ('zip', 'zip_sha256')}
+            self.write_state({**kept, 'installation': OWN['installation']})
         if not self.blend.exists() and not self._bring_back_newest():
             self.open_check()
             self.work_dir.mkdir(exist_ok=True)

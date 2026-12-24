@@ -5,7 +5,6 @@ from __future__ import annotations
 import contextlib
 import functools
 import hashlib
-import math
 import threading
 
 import bpy
@@ -146,7 +145,25 @@ def poses_to_compare():
     if not flow.job:
         return 0
     seen = flow.job.state.get('looked') or {}
-    return sum(str(f) not in seen for f in look_frames())
+    return sum(str(f) not in seen for f in asked_frames(look_frames()))
+
+
+ASKED = 12  # poses the final check asks about: more are not looked at with care
+
+
+def asked_frames(frames):
+    """The poses the final check asks about: all of a few. Of many: both ends, each cut, and the poses nearest to even steps between them.
+    By their place in the shot alone, so that the same shot always asks the same"""
+    if len(frames) <= ASKED:
+        return list(frames)
+    first, last = frames[0], frames[-1]
+    chosen = {first, last, *guard.cuts()}.intersection(frames)
+    for k in range(1, ASKED - 1):
+        if len(chosen) >= ASKED:
+            break
+        want = first + (last - first) * k / (ASKED - 1)
+        chosen.add(min((f for f in frames if f not in chosen), key=lambda f: (abs(f - want), f)))
+    return sorted(chosen)
 
 
 def look_frames():
@@ -281,8 +298,9 @@ def warm(job):
     _warming[1].start()
 
 
-def compare(check):
+def compare(check, every=False, go_on=False):
     """Show the poses over the video one by one. check: go on to the full check when all were seen; poses already seen are not asked again.
+    every: all poses, not only those the final check asks about. go_on: after a change, with what is left of a comparison
     A task: the video's digest is read beside the window, the poses are looked at a few at a time, with progress and Cancel"""
 
     if flow.job and flow.job.video is None:
@@ -290,21 +308,25 @@ def compare(check):
 
     def ready(identity):
         model.now.video_identity = identity
-        return _compare(check)
+        return _compare(check, every, go_on)
 
     flow.begin('look', lambda tell, cancelled: video_identity(), ready)
 
 
-def _compare(check):
+def _compare(check, every=False, go_on=False):
     m, s = model.now, bpy.context.scene
     here, seen = work.frame(), (flow.job.state.get('looked') or {}) if flow.job else {}
     todo, signs, meshes = [], {}, {}
     frames, done = look_frames(), False
+    asked = set(frames if every else asked_frames(frames))
     try:
         for i, f in enumerate(frames, 1):
             s.frame_set(f)
             signs[f] = _sight(meshes)
-            if not check or seen.get(str(f)) != signs[f]:
+            was = seen.get(str(f))
+            if f not in asked and was is None:  # one answered before and changed since is asked again, wherever it is
+                continue
+            if was != signs[f] or f in asked and not (check or go_on):
                 todo.append(f)
             flow.tell_progress(i, len(frames), 'look')
             yield
@@ -312,17 +334,21 @@ def _compare(check):
     finally:
         if not done:  # cancelled: back on the frame the tasker was on
             s.frame_set(here)
+    m.compare_left = None
     if not todo:
         s.frame_set(here)
+        if not check:
+            return work.tell('all_seen')
         bpy.app.timers.register(_full_check_later, first_interval=0.05)  # once this task has ended: one task at a time
         return
-    m.compare = {'frames': todo, 'signs': signs, 'i': 0, 'check': check, 'here': here}
+    m.compare = {'frames': todo, 'signs': signs, 'i': 0, 'check': check, 'every': every, 'here': here}
     m.page, m.said = '', None
     s.frame_set(todo[0])
     work._through()
     wm = bpy.context.window_manager
-    if wm.m3ds_video < 30:
-        m.compare['video'], wm.m3ds_video = wm.m3ds_video, 50
+    m.compare['beside'], m.compare['video'] = wm.m3ds_side, wm.m3ds_video
+    if wm.m3ds_video < 30 and not wm.m3ds_side:
+        wm.m3ds_video = 50
 
 
 def _full_check_later():
@@ -334,9 +360,9 @@ def _leave_compare():
     """The view as it was before the comparison"""
     m = model.now
     c, m.compare = m.compare, None
-    if c and 'video' in c:
+    if c:
+        looking('beside' if c['beside'] else 'over')
         bpy.context.window_manager.m3ds_video = c['video']
-    looking('over')
 
 
 def compare_stop():
@@ -379,19 +405,36 @@ def compare_back():
         bpy.context.scene.frame_set(m.compare['frames'][m.compare['i']])
 
 
-def compare_fix():
-    """This one does not match: to Work, on this frame"""
-    if not model.now.compare:
+def compare_fix(tab='people'):
+    """This one does not match: to the tools for what is wrong (people, room or camera), on this frame. The rest is kept to go on with"""
+    m = model.now
+    if not m.compare or tab not in ('people', 'room', 'camera'):
         return
     keep_typed(bpy.context.window_manager, 'adjust')
+    c = m.compare
     _leave_compare()
-    work._to_work('people', '')
+    m.compare_left = {'at': c['i'] + 1, 'of': len(c['frames']), 'check': c['check'], 'every': c['every']}
+    work._to_work(tab, '')
+
+
+def compare_go_on():
+    """Back to the comparison left to change a pose: from the first pose without an answer, or changed since"""
+    left = model.now.compare_left
+    if left and flow.can_change():
+        compare(left['check'], left['every'], go_on=True)
+
+
+def looking_now():
+    """over, beside or lines. Beside is Side by side of the top bar: there is one such view"""
+    return 'beside' if bpy.context.window_manager.m3ds_side else model.now.looking
 
 
 def looking(how):
-    """over: the video over the model; beside: next to it; lines: only the lines of the model on the video"""
-    m = model.now
-    m.looking = how
+    """over: the video over the model; beside: next to it, as Side by side of the top bar; lines: only the lines of the model on the video"""
+    m, wm = model.now, bpy.context.window_manager
+    m.looking = 'lines' if how == 'lines' else 'over'
+    if wm.m3ds_side != (how == 'beside'):
+        wm.m3ds_side = how == 'beside'
     area = look.areas().get('view')
     camera = bpy.context.scene.camera
     if not area or not camera:
@@ -402,14 +445,12 @@ def looking(how):
     space.shading.xray_alpha_wireframe = 1
     _bright_lines(how == 'lines')
     for b in camera.data.background_images:
-        b.offset = (1.0, 0) if how == 'beside' else (0, 0)
-        b.alpha = 1 if how in ('beside', 'lines') else bpy.context.window_manager.m3ds_video / 100
+        b.offset = (0, 0)
+        b.alpha = 1 if how == 'lines' else bpy.context.window_manager.m3ds_video / 100
         b.display_depth = 'BACK' if how == 'lines' else 'FRONT'
     from .. import ui
 
     ui.through_camera(True)
-    if how == 'beside':
-        _left_half(area, space.region_3d)
 
 
 _wire = None
@@ -425,29 +466,6 @@ def _bright_lines(on):
         look.change(theme, 'wire', (0.2, 0.95, 1))
     elif not on and _wire is not None:
         theme.wire, _wire = _wire, None
-
-
-def _left_half(area, view):
-    """The camera's picture fills the left half of the view, so that the video has the right half"""
-    from ..picture import camera_frame
-
-    region = next(r for r in area.regions if r.type == 'WINDOW')
-
-    def frame_at(offset):
-        view.view_camera_offset = (offset, 0)
-        view.update()
-        (x0, _), (x1, _) = camera_frame(region, view)
-        return (x0 + x1) / 2, x1 - x0
-
-    view.update()
-    if camera_frame(region, view) is None:
-        return
-    _, wide = frame_at(0)
-    seen = math.sqrt(2) + view.view_camera_zoom / 50  # Blender's own measure: the picture grows with the square of it
-    view.view_camera_zoom = (seen * math.sqrt(min(1, 0.48 * region.width / wide)) - math.sqrt(2)) * 50
-    a, b = frame_at(0)[0], frame_at(0.1)[0]
-    if abs(b - a) > 1e-6:
-        frame_at((0.255 * region.width - a) / (b - a) * 0.1)
 
 
 # ---------- Earlier versions ----------

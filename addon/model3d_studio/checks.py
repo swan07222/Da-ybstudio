@@ -12,7 +12,7 @@ import re
 import shutil
 import zipfile
 
-from . import colours, fsutil, jobs, nowfile, setup_scene, space, storage, upload, versions
+from . import colours, fsutil, jobs, nowfile, setup_scene, space, storage, update, upload, versions
 from .jobs import Job, read_json, sha256, write_json
 from .packcheck import Cancelled, Stop, Tools, deliver, new_folder, pack, pack_and_check, remove_folder
 
@@ -186,13 +186,16 @@ def compare_video(bundle, job, folder, *, progress=None, cancelled=None):
     bundle.temp.mkdir(parents=True, exist_ok=True)
     temp = new_folder(bundle.scratch)
     lock = None
+    in_use = contextlib.ExitStack()
     try:
+        in_use.enter_context(update.in_use(bundle))
         lock = (temp / 'running').open('w')
         tools = tools_of(bundle, temp, progress, cancelled)
         copy, facts = _copy_to_pack(bundle, job, tools, temp)
         made = pack(tools, copy, job.package, temp / 'pack', {'source': job.video}, facts['frames'])
         return take_comparison(made, folder / f'{job.package}.mp4')
     finally:
+        in_use.close()
         if lock:
             lock.close()
         remove_folder(temp)
@@ -202,7 +205,7 @@ def full_check(bundle, job, *, leased=False, expected=None, **options):
     result = None
     nowfile.tell(checking=True)  # the app may show that a check runs (Studio's window only)
     try:
-        with contextlib.nullcontext() if leased else storage.writer(job):
+        with update.in_use(bundle), contextlib.nullcontext() if leased else storage.writer(job):
             if expected is not None and job.stamp() != expected:
                 raise Stop('镜头已改变，请重新加入队列。', 'Shot changed since queueing. Queue this version again.')
             result = _full_check(bundle, job, **options)
@@ -260,6 +263,10 @@ class _Check:
             'left_out': [],
         }
 
+    @property
+    def zip_name(self):
+        return f"{self.job.package}{'-repair' if self.job.fix else ''}.zip"
+
     def unchanged(self):
         if self.cancelled and self.cancelled():
             raise Cancelled()
@@ -287,8 +294,10 @@ class _Check:
         if links is not None and links != job.state.get('links'):
             job.save_state(links=links)
         self.stamp = job.stamp()
+        held = storage.in_the_way((self.finished or bundle.finished) / self.zip_name)
+        if held:
+            raise held  # said now, not after minutes of rendering
         if self.finished is None:
-            storage.recover_delivery(job, bundle.finished)
             storage.reconcile(bundle, job)
         self.temp = new_folder(bundle.scratch)
         self.lock = (self.temp / 'running').open('w')
@@ -335,7 +344,7 @@ class _Check:
         job, result = self.job, self.result
         folder = self.finished or self.bundle.finished
         folder.mkdir(parents=True, exist_ok=True)
-        target = folder / f"{job.package}{'-repair' if job.fix else ''}.zip"
+        target = folder / self.zip_name
         self.unchanged()
         # beside finished/, not in the scratch folder: that may be another disk, and publishing is one rename
         with fsutil.work_folder(self.bundle.temp, 'delivery-') as holder:

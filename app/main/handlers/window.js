@@ -7,11 +7,12 @@ const studio = require('../../studio');
 const { choose } = require('../dialogs');
 const { menu } = require('../menu');
 const { setUp } = require('../setup');
+const { stopLooking, updateView } = require('../update');
 const { state, changed, zh, chooseLanguage, ask } = require('../state');
 
 module.exports = {
     async state() {
-        const out = { lang: zh() ? 'zh' : 'en', blender: '', shots: [], versions: [], errors: [], trouble: state.trouble || state.roomTrouble, setup: !state.session, root: state.root, blenderOpen: false, oneDrive: false };
+        const out = { lang: zh() ? 'zh' : 'en', blender: '', shots: [], versions: [], errors: [], trouble: state.trouble || state.roomTrouble, setup: !state.session, root: state.root, blenderOpen: false, oneDrive: false, update: updateView() };
         if (!state.session) return out;
         const blender = studio.findBlender(state.root);
         Object.assign(out, { blender, blenderOpen: studio.looksOpen(state.root), oneDrive: studio.inOneDrive(state.root) });
@@ -25,7 +26,7 @@ module.exports = {
         }
     },
     workspace: () => (state.session ? state.session.view() : { role: null, tasks: [], members: [], me: '', waiting: [], getting: [] }),
-    cancel() { if (state.long) state.long.stop.abort(); return {}; },
+    cancel() { if (state.long && state.long.name === 'checkUpdate') stopLooking(); if (state.long) state.long.stop.abort(); return {}; },
     setLang(code) {
         if (!['zh', 'en'].includes(code)) throw new Error('no such language');
         chooseLanguage(code);

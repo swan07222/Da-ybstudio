@@ -22,8 +22,8 @@ SECTIONS = [
         [
             (
                 None,
-                '先安装 Blender 5.3，再安装 Ybtianke Studio。Studio 不需要互联网。Studio 会自己找到 Blender；装在别的位置时，点“选择 blender.exe”。',
-                'Install Blender 5.3 first, then Ybtianke Studio. Studio works offline and detects Blender automatically. For a custom installation, select “Choose blender.exe”.',
+                '先安装 Blender 5.3，再安装 Ybtianke Studio。修改和检查不需要互联网，只有自动更新会用到。Studio 会自己找到 Blender；装在别的位置时，点“选择 blender.exe”。',
+                'Install Blender 5.3 first, then Ybtianke Studio. Fixing and checking work offline; only automatic updates use the internet. Studio detects Blender automatically. For a custom installation, select “Choose blender.exe”.',
             ),
             (
                 ('window', 'studio'),
@@ -201,8 +201,8 @@ SECTIONS = [
             ),
             (
                 ('ux', 'tools-precision'),
-                '如果拖动不够准确，打开“高级工具”里的“精调”。选好部位和方向，输入厘米数，再点加号或减号。需要保持不动的手脚可以先固定。',
-                'For small corrections, open “Advanced tools” and choose “Fine moves”. Select a body part and direction, enter a distance in centimetres and press plus or minus. Pin any hands or feet that should stay still first.',
+                '“精调”“接触”“时间”和“对齐与切镜”平时是隐藏的：在“帮助”的“设置”里，把“精确工具”改为“显示”，它们就在“高级工具”里。如果拖动不够准确，用“精调”。选好部位和方向，输入厘米数，再点加号或减号。需要保持不动的手脚可以先固定。',
+                '“Fine moves”, “Contact”, “Timing” and “Camera and cuts” are hidden at first. In “Help”, open “Settings” and set “Tools for exact work” to “Show”; they are then in “Advanced tools”. For small corrections, use “Fine moves”. Select a body part and direction, enter a distance in centimetres and press plus or minus. Pin any hands or feet that should stay still first.',
             ),
             (
                 ('ux', 'tools-contact'),
@@ -242,8 +242,8 @@ SECTIONS = [
             ),
             (
                 ('tools', '14-compare-over'),
-                '每个姿势可以重叠、并排或只看线条来比较，然后点“一样，下一处”或“不一样，去修改”。“停止对照，返回”可以随时停下，已经回答的会保留。',
-                'Compare each pose over the video, beside it, or as lines, then press “It matches, go on” or “It does not match”. “Stop and go back” stops at any time; your answers are kept.',
+                '每个姿势可以重叠、并排或只看线条来比较，然后点“一样，下一处”。不一样时，点不一样的地方：“人物”“物体”或“相机”；改好后点继续对照的按钮，从剩下的姿势接着看。“停止对照，返回”可以随时停下，已经回答的会保留。',
+                'Compare each pose over the video, beside it, or as lines, then press “It matches, go on”. If it is not the same, press what differs: “Person”, “Object” or “Camera”. After the change, the button to go on comparing takes you to the poses that are left. “Stop and go back” stops at any time; your answers are kept.',
             ),
             (
                 ('screens', '{L}-4-checking'),
@@ -313,8 +313,8 @@ SECTIONS = [
             ),
             (
                 None,
-                '负责人点“看对比视频”，然后点“接受”，或写上要改的地方点“退回”。每个任务都有记录：谁在什么时候领取、提交、退回。负责人也可以看到谁在线、在做什么，并点“释放”把任务让给别人。最后点“导出全部已完成的”。',
-                'As the owner, select “Watch comparison” to review a submission. Select “Accept” to approve it, or write revision notes and select “Return”. Task history shows who claimed, submitted or returned work. Use “Release task” to make it available again. To export approved shots, select “Export all finished”.',
+                '别人的电脑说通过了，只是那台电脑说的。负责人的电脑会自己看一遍文件是否完整、是不是这个镜头；点“在这台电脑上再检查”，会在这里重新做一次最终检查。负责人点“看对比视频”，然后点“接受”，或写上要改的地方点“退回”。每个任务都有记录：谁在什么时候领取、提交、退回。负责人也可以看到谁在线、在做什么，并点“释放”把任务让给别人。最后点“导出全部已完成的”。',
+                'That work passed is only what the other PC says. The owner’s PC looks by itself whether the file is whole and of the right shot; “Check again on this PC” does the final check once more here. As the owner, select “Watch comparison” to review a submission. Select “Accept” to approve it, or write revision notes and select “Return”. Task history shows who claimed, submitted or returned work. Use “Release task” to make it available again. To export approved shots, select “Export all finished”.',
             ),
             (
                 None,
@@ -350,8 +350,8 @@ SECTIONS = [
             ),
             (
                 ('screens', '{L}-6-update'),
-                '更新不需要联网。分发人员给你新的安装程序时，关闭 Blender 再运行它；镜头和设置会保留。给你的是 studio-update 开头的 ZIP 时，把它放进 Ybtianke Studio 文件夹，再点“安装更新”。签名不对的更新不会被安装。',
-                'Updating needs no internet. If your coordinator gives you a new installer, close Blender and run it; shots and settings are kept. If it is a ZIP that starts with studio-update, put it into the Ybtianke Studio folder and press “Install the update”. An update without a good signature is refused.',
+                '电脑能上网时，Studio 会自动更新：新版本在后台下载，关闭 Studio 时安装；也可以点“立即重启并更新”。镜头和设置会保留。在 Studio 窗口的“帮助”菜单里，“检查更新”会马上查找，“自动更新”可以关掉。不能上网也可以更新：分发人员给你新的安装程序时，关闭 Blender 再运行它；镜头和设置会保留。给你的是 studio-update 开头的 ZIP 时，把它放进 Ybtianke Studio 文件夹，再点“安装更新”。签名不对的更新不会被安装。',
+                'With an internet connection Studio updates itself: a new version is downloaded in the background and installed when you close Studio, or at once with “Restart and update”. Shots and settings are kept. In the “Help” menu of the Studio window, “Check for updates” looks now, and “Update automatically” can be switched off. Updating also works without internet. If your coordinator gives you a new installer, close Blender and run it; shots and settings are kept. If it is a ZIP that starts with studio-update, put it into the Ybtianke Studio folder and press “Install the update”. An update without a good signature is refused.',
             ),
             (
                 None,

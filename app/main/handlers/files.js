@@ -5,9 +5,10 @@
 const { app, dialog, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
+const { problem } = require('../../common/errors');
 const { fileName } = require('../../common/names');
 const { show, choose, sure, pickVideo } = require('../dialogs');
-const { OPENS, openBlender, openFile, openWanted } = require('../opening');
+const { OPENS, wanted, fileIn, openBlender, openFile, openWanted } = require('../opening');
 const { state, pick, ask } = require('../state');
 const { must } = require('./checked');
 
@@ -20,6 +21,18 @@ module.exports = {
     },
     /** The file the person right-clicked in Windows */
     openWanted,
+    /** Files and shot folders dropped on the window */
+    async openDropped(paths) {
+        const given = (Array.isArray(paths) ? paths : []).filter((p) => typeof p === 'string' && path.isAbsolute(p));
+        const folders = given.filter((p) => fs.statSync(p, { throwIfNoEntry: false })?.isDirectory());
+        const files = fileIn(['', ...given.filter((p) => !folders.includes(p))]);
+        if (!files.length && !folders.length) throw problem('只能打开 .blend、.fbx、.ma、.mb、.zip 文件或镜头文件夹。', 'Only .blend, .fbx, .ma, .mb and .zip files or shot folders can be opened.');
+        const added = folders.length ? await ask(['add', ...folders]) : null;
+        if (!files.length || (added && !added.ok)) return added;
+        wanted.push(...files);
+        const opened = await openWanted();
+        return added && opened.ok ? { ...added, ...opened } : opened;
+    },
     async addFolder() {
         const folders = await choose({ properties: ['openDirectory', 'multiSelections'] });
         return folders ? ask(['add', ...folders]) : { cancelled: true };

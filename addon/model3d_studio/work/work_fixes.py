@@ -8,6 +8,7 @@ import bpy
 
 from .. import flow, model
 from ..scene import fixes, guard, people, pose_tools as P
+from ..scene.contact_fixes import mover_of
 from ..packcheck import Cancelled, Stop
 from .. import work
 from .record import accepted
@@ -221,7 +222,7 @@ def _feet(card, root, rig, near=None):
         return False
     cut = bool(guard.cuts())
     bounds = guard.bounds(card.frame or work.frame()) if cut else (None, None)
-    preview('feet_on_floor', [rig or root], fixes.feet_on_floor(root, rig, *bounds, near=near, whole=cut), card)
+    preview('feet_on_floor', [mover_of(root, rig)], fixes.feet_on_floor(root, rig, *bounds, near=near, whole=cut), card)
 
 
 def _floor(card, root, rig):

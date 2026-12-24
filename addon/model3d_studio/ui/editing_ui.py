@@ -58,8 +58,8 @@ def precision(layout, wm, rig):
     options(layout, 'part', [('R', 'adv_arm_r'), ('L', 'adv_arm_l')], wm.studio_proportion)
     options(layout, 'part', [('legR', 'adv_leg_r'), ('legL', 'adv_leg_l')], wm.studio_proportion)
     row = layout.row()
-    act(row, 'mirror_pose', 'mirror_pose')
-    act(row, 'ready_poses', 'page', PAGE_OF['ready_poses'])
+    act(row, 'mirror_part', 'mirror_pose', 'part')
+    act(row, 'ready_part', 'page', PAGE_OF['ready_part'])
 
 
 def target_field(layout, key='target', text='adv_target'):
@@ -152,7 +152,9 @@ def framing(layout, wm, m):
     if m.wipe:
         prop(layout, 'wipe', *pair('adv_divider'))
     prop(layout, 'contrast', *pair('adv_contrast'))
-    options(layout, 'view', [('over', 'adv_overlay'), ('beside', 'adv_pair'), ('lines', 'adv_lines')], m.looking)
+    options(
+        layout, 'view', [('over', 'adv_overlay'), ('beside', 'adv_pair'), ('lines', 'adv_lines')], work.looking_now()
+    )
     words(layout, *pair('adv_points_about'))
     prop(layout, 'world', *pair('adv_point'))
     prop(layout, 'uv', *pair('adv_uv'))
@@ -195,9 +197,12 @@ def issue_link(layout, card):
 
 
 def tools(layout, context, m):
-    """The problem being fixed, over the tools: always on screen"""
-    if flow.job and m.cards:
-        issue_link(layout, m.cards[m.card])
+    """The problem being fixed, over the tools: always on screen. A note is none, and an open one may be no card any more"""
+    card = m.open_card
+    if card is None or card.level != 'fail':
+        card = next(iter(m.to_fix), None)
+    if flow.job and card:
+        issue_link(layout, card)
 
 
 TABS = {  # the drawers of each tab: (drawer, its name)

@@ -145,6 +145,8 @@ from .work_poses import (  # noqa: E402, F401
     smooth_jitter,
     smooth_range,
     sync_people,
+    tell_held,
+    unpin,
     walk_to,
 )
 from .work_room import (  # noqa: E402, F401
@@ -202,7 +204,10 @@ from .work_checks import (  # noqa: E402, F401
     _same_or_next,
     compare,
     compare_back,
+    ASKED,
+    asked_frames,
     compare_fix,
+    compare_go_on,
     compare_next,
     compare_stop,
     full_result,
@@ -210,6 +215,7 @@ from .work_checks import (  # noqa: E402, F401
     look_frames,
     look_outside,
     looking,
+    looking_now,
     poses_to_compare,
     quick_check,
     thinned,

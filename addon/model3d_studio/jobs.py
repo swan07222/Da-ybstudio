@@ -7,15 +7,12 @@ shot.py; its names are used from here as well.
 from __future__ import annotations
 
 import contextlib
-import lzma
 from pathlib import Path
 import re
 import shutil
 import time
 from types import SimpleNamespace
 import uuid
-import zipfile
-import zlib
 
 from . import fsutil, storage
 from .fsutil import sha256
@@ -179,7 +176,9 @@ def import_zip(file, jobs_dir):
                         revision.mkdir(exist_ok=True, parents=True)
                         if not (revision / package).exists():
                             free = _put(jobs_dir, files, repair, revision / package, free)
-    except (zipfile.BadZipFile, zlib.error, lzma.LZMAError, OSError, RuntimeError, EOFError) as exc:
+    except Stop:
+        raise
+    except Exception as exc:  # noqa: BLE001 - a damaged ZIP raises almost anything, and must not keep the other shots from opening
         raise _not_unpacked(file.name, exc) from exc
     if conflicts:
         names = ', '.join(conflicts)
@@ -314,6 +313,12 @@ def all_here(root, name):
         )
     except (OSError, KeyError, TypeError):
         return False
+
+
+def unpacked_zips(root):
+    """The ZIPs in jobs/ whose shots are all here: only the space they take is left of them"""
+    root = Path(root)
+    return [p for p in sorted(root.glob('*.zip')) if not is_link(p) and all_here(root, p.name)]
 
 
 def shots_in(root):

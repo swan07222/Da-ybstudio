@@ -260,6 +260,7 @@ def story():
             previous = s.frame_current
             wm.m3ds_from, wm.m3ds_to = s.frame_start, min(s.frame_start + 6, s.frame_end)
             wm.studio_target = 'floor'
+            press('m3ds.desk', action='expert', arg='on')
             wm.m3ds_advanced = True
             press('m3ds.desk', action='scan_motion')
             yield from ready()
@@ -273,6 +274,7 @@ def story():
             for mode in ('arrows', 'letters', 'off'):
                 press('m3ds.desk', action='shortcuts', arg=mode)
                 expect('QC shortcuts ' + mode, len(WB._issue_keys) == (0 if mode == 'off' else 2))
+        press('m3ds.desk', action='expert', arg='on')
         wm.m3ds_advanced = True
         drawers = [('people', 'precision'), ('people', 'contact')] if posable is not None else []
         for tab, drawer in [*drawers, ('people', 'time'), ('camera', 'framing'), ('room', 'surface')]:

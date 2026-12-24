@@ -14,8 +14,10 @@ function damaged(root) {
     const version = readJson(path.join(app, 'version.json'));
     if (!version) return ['version.json'];
     const size = (rel) => sizeOf(path.join(app, rel));
-    return [...Object.entries(version.sizes || {}).filter(([rel, n]) => size(rel) !== n).map(([rel]) => rel),
-        ...Object.keys(version.sha256 || {}).filter((rel) => size(rel) < 0)].slice(0, 50);
+    const inside = sizeOf(path.join(app, 'blender')) >= 0; // an update lists Blender's files, which only the portable folder has
+    const ours = (list) => Object.fromEntries(Object.entries(list || {}).filter(([rel]) => inside || !rel.startsWith('blender/')));
+    return [...Object.entries(ours(version.sizes)).filter(([rel, n]) => size(rel) !== n).map(([rel]) => rel),
+        ...Object.keys(ours(version.sha256)).filter((rel) => size(rel) < 0)].slice(0, 50);
 }
 
 const LOG_BYTES = 256 * 1024;

@@ -2,7 +2,7 @@
 
 // Ybtianke Studio's own window: open a Blender or Maya file, fix it in Blender, export it; and the local workspace, where an owner
 // shares tasks with others on the same network. The 3D fixing itself happens in Blender through the model3d_studio add-on, which
-// this window starts. Nothing here uses the internet.
+// this window starts. Only the search for a new version (update.js) uses the internet, and Help switches it off.
 //
 //   main/       this process: the window, its menu, and what the window may ask for (handlers/)
 //   window/     the page, sandboxed; it reaches this process only through preload.js
@@ -18,6 +18,7 @@ const { wanted, fileIn } = require('./opening');
 const { newSession, openWorkspace } = require('./room');
 const { setUp } = require('./setup');
 const { state, send, changed, loadLanguage } = require('./state');
+const { installOnClose, keepUpToDate } = require('./update');
 const { openWindow, toFront } = require('./window');
 
 async function start() {
@@ -34,6 +35,7 @@ async function start() {
     changed();
     await openWorkspace();
     if (state.roomTrouble) changed();
+    keepUpToDate();
 }
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -47,5 +49,9 @@ else {
         if (wanted.length) send('menu', 'openWanted');
     });
     app.whenReady().then(start).catch((e) => { dialog.showErrorBox('Ybtianke Studio', e.message); app.exit(1); });
-    app.on('window-all-closed', () => { if (state.session) state.session.stop().catch(() => {}).finally(() => app.quit()); else app.quit(); });
+    app.on('window-all-closed', async () => {
+        if (state.session) await state.session.stop().catch(() => {});
+        await installOnClose();
+        app.quit();
+    });
 }

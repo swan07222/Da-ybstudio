@@ -120,7 +120,10 @@ def fixes_group():
 
     every = {
         'hold': ('hold', lambda a, b: lambda root, rig: fixes.hold(rig, (a + b) // 2, a, b)),
-        'pin': ('pin_foot', lambda a, b: lambda root, rig: fixes.keep_still(rig, 'foot_ik.L', a, b)),
+        'pin': (
+            'pin_foot',
+            lambda a, b: lambda root, rig: fixes.keep_still(rig, 'hand_ik.L', a, b),
+        ),  # the hand moves; the feet only jump
         'smooth_range': ('smooth_range', lambda a, b: lambda root, rig: fixes.smooth_range(rig, a, b)),
         'jitter': ('smooth_jitter', lambda a, b: lambda root, rig: fixes.smooth_jitter(rig, a, b)),
         'feet': ('feet_on_floor', lambda a, b: lambda root, rig: fixes.feet_on_floor(root, rig, a, b)),

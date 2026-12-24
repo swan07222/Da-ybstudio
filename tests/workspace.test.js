@@ -267,11 +267,13 @@ test('a claimed task becomes a shot here; Finish and submit in Blender sends it;
     await anna.tick();
     assert.deepEqual([boss.view().tasks[0].status, anna.said], ['submitted', []]);
     assert.equal(fs.existsSync(anna.at('work', 'workspace.json')), false);
+    assert.equal(json(anna.at('work', 'submit-result.json')).state, 'sent');
     await assert.rejects(boss.giveBack(task.id, '  '), /Write what/);
     await boss.giveBack(task.id, 'Hand clips');
     await anna.tick();
     assert.equal(fs.readFileSync(anna.at('review', 'notes.txt'), 'utf8'), 'Hand clips');
     assert.equal(fs.existsSync(anna.at('work', 'workspace.json')), true);
+    assert.equal(fs.existsSync(anna.at('work', 'submit-result.json')), false, 'Blender does not say Submitted of returned work');
     await anna.submit(task.id);
     boss.host.accept(task.id);
     assert.equal(JSON.parse(fs.readFileSync(boss.exportItems(), 'utf8'))[0].title, 'Scene');
@@ -285,6 +287,62 @@ test('a claimed task becomes a shot here; Finish and submit in Blender sends it;
 
 const noDisk = Object.assign(new Error('full'), { code: 'full', zh: '满', en: 'full' });
 const json = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+
+test('that work passed is only what the other PC says, until the owner\'s PC has looked at it', async (t) => {
+    const boss = await studio(t, 48990, 'Boss');
+    await boss.create('Room');
+    const id = await addTask(boss.host);
+    const anna = await member(boss.host, 'Anna');
+    const look = () => boss.view().tasks[0].sent.look;
+    const answers = [{ ok: true, whole: false, video: '', zh: '不是 ZIP', en: 'No ZIP' }, { ok: false, zh: '不行', en: 'Cannot' }];
+    const real = boss.ask;
+    boss.ask = async (args, signal) => {
+        if (!/-submission$/.test(args[0])) return real(args, signal);
+        boss.asked.push(args);
+        const r = answers.shift();
+        if (!r.ok) throw Object.assign(new Error(r.en), r);
+        return r;
+    };
+    await anna.claim(id);
+    anna.queue(id, finished('scene_1-1.zip', 'I passed, score 5')); // checked: true, as it says itself
+    await anna.sendWaiting();
+    assert.equal(look(), undefined, 'nobody looked yet');
+    await boss.tick();
+    const task = boss.host.task(id);
+    assert.deepEqual(boss.asked.at(-1), ['look-submission', boss.host.sentFile(task), 'scene_1-1', sha(Buffer.alloc(300e3, 7))]);
+    assert.deepEqual([look().whole, look().en], [false, 'No ZIP']);
+    assert.match(boss.news.at(-1), /problem.*scene_1-1.*No ZIP/);
+    await anna.sync({ name: 'Anna', doing: null });
+    assert.equal(anna.last.tasks[0].sent.look, undefined, 'the owner\'s own business');
+    boss.host.giveBack(id, 'Again');
+    anna.queue(id, finished('scene_1-1.zip', 'PK two'));
+    await anna.sendWaiting();
+    assert.equal(look(), undefined, 'new work: nothing is known of it');
+    const asked = boss.asked.length;
+    await boss.tick();
+    await boss.tick();
+    assert.deepEqual([look(), boss.asked.length - asked], [undefined, 1], 'could not be told: not asked every four seconds');
+    answers.push({ ok: true, whole: true, video: 'same', passed: true, score: 4 });
+    assert.equal((await boss.recheck(id)).passed, true);
+    assert.deepEqual([look().passed, look().score], [true, 4]);
+    boss.host.accept(id);
+    assert.equal(boss.host.accepted()[0].sha256, sha('PK two'), 'an export can tell whether the file is still that one');
+});
+
+test('a workspace that cannot be written closed stays open; an emptied name is not taken', async (t) => {
+    const boss = await studio(t, 49000, 'Boss');
+    await boss.create('Room');
+    await boss.setName('  ');
+    assert.equal(boss.pc.name, 'Boss');
+    const { host } = boss;
+    host.save = () => { throw new Error('disk'); };
+    await assert.rejects(boss.closeWorkspace(), /disk/);
+    assert.equal(boss.host, host);
+    delete host.save;
+    host.state.closed = false;
+    await boss.closeWorkspace();
+    assert.equal(boss.host, null);
+});
 
 test('one task the owner\'s PC does not take keeps nothing else back, and is not offered again at once', async (t) => {
     const host = await room(t);

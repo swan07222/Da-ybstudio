@@ -12,7 +12,7 @@ import time
 import unittest
 import zipfile
 
-from model3d_studio import checks, jobs
+from model3d_studio import checks, jobs, received
 from model3d_studio.bundle import Bundle
 
 TOOL = BUILT_TOOL  # the built programs and skills, whether the add-on comes from source or the build
@@ -164,6 +164,9 @@ class Shots(unittest.TestCase):
             self.assertIsNone(z.testzip())
         self.assertEqual(list(dict.fromkeys(s for s, *_ in stages)), ['copy', 'pack', 'render', 'check', 'deliver'])
         self.assertIn(('render', FRAMES, FRAMES), stages)
+        # the owner of a workspace checks the same ZIP again, with a script that is Studio's own
+        again = received.recheck(self.b, self.b.finished / r['zip'], job.package, jobs.sha256(job.video))
+        self.assertEqual((again['passed'], again['score'], again['video']), (True, r['score'], 'same'))
         # the names are remembered: nobody is asked twice
         again = self.check(job, ask=lambda who: self.fail('asked again'))
         self.assertEqual(again['outcome'], 'passed')

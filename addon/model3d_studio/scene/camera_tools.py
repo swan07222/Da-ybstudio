@@ -9,7 +9,7 @@ from mathutils import Euler, Matrix, Quaternion, Vector
 import numpy as np
 
 from . import frames as F
-from .fcurves import by_index, curves, drop_keys, key_frames, map_key, own_action
+from .fcurves import by_index, curves, drop_curves, has_keys, key_frames, map_key, own_action
 from .preview import as_before, drop_copy, held_copy
 
 
@@ -26,7 +26,7 @@ def new_camera(view=None):
 
 
 def is_moving(camera):
-    return bool(curves(camera) or curves(camera.data))
+    return has_keys(camera) or has_keys(camera.data)
 
 
 def free_camera(camera):
@@ -142,10 +142,8 @@ def clear_camera_keys(camera):
         (camera, ('location', 'rotation_euler', 'rotation_quaternion', 'rotation_axis_angle')),
         (camera.data, ('lens',)),
     ):
-        for c in curves(o):
-            if c.data_path in paths:
-                drop_keys(c, lambda x: True)
-                c.update()
+        own_action(o)
+        drop_curves(o, paths)
 
 
 def camera_frames(camera):

@@ -45,6 +45,9 @@ class Model:
     cut: list = field(default_factory=list)  # shots whose check was cut off
     backups: list = field(default_factory=list)  # (time, folder) of shots another version replaced, the newest first
     asks_video: str = ''  # the file being opened, which has no original video beside it
+    compare_left: dict | None = (
+        None  # {'at', 'of', 'check', 'every'}: a comparison left to change a pose; it can go on from there
+    )
     exported: str = ''  # the file the last export made
     video_guess: str = ''  # the only video in its folder, used only when the tasker says so
     same_file: tuple | None = None  # (file, video, without, choice) that open_path was asked for last
@@ -78,7 +81,8 @@ class Model:
     copied: tuple | None = None  # (pose, frame)
     preview: object = None  # fixes.Preview: a change not decided on yet
     compare: dict | None = None  # {'frames', 'signs', 'i', 'check'}: looking at the poses one by one
-    looking: str = 'over'  # over, beside, lines
+    looking: str = 'over'  # over, lines; beside is the window's m3ds_side (work.looking_now)
+    over_strength: float = 0  # of the video over the camera view, before Side by side
     lines: dict | None = None  # {'lines', 'dots'} in the picture, to match the camera
     clip: dict | None = None  # contact_fixes.describe: the body inside a thing the clipping page shows
     placing: str = ''  # thing, person, walk: the next click on the floor puts it there
@@ -202,6 +206,7 @@ class Model:
         'flash',
         'no_auto_side',
         'exported',
+        'compare_left',
         'asks_video',
         'video_guess',
         'asks_same',

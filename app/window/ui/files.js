@@ -58,7 +58,7 @@ function filesPart() {
         const bad = s.status === 'broken';
         const key = (what) => ({ key: `${s.package}:${what}` });
         const tone = bad ? 'bad' : s.status === 'problems' ? 'warn' : s.status === 'ready' && s.video ? 'good' : '';
-        const buttons = bad ? [] : [button(t.export, () => exportOne(s), '', { ...key('export'), long: true }), button(t.fix, () => openShot(s.package), room.role ? '' : 'main', key('open'))];
+        const buttons = bad ? [] : [button(t.export, () => exportOne(s), '', { ...key('export'), long: true }), button(t.fix, () => openShot(s.package), '', key('open'))];
         const menu = [...(bad || !s.video ? [] : [[t.changeVideo, () => replaceVideo(s), true]]), [t.removeShot, () => removeShot(s), true]];
         return row(s.title, [[t.status[s.status], s.fix ? t.fromReview : '', s.video || bad ? '' : t.notChecked].filter(Boolean).join(' · '), s[lang]], tone, [...buttons, ...more(s.package, menu)]);
     };

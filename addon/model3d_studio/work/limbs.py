@@ -48,15 +48,16 @@ def place(rig, bone, target):
 
 
 def keep_pins(rig, before):
+    """Every pinned hand and foot back at its place. One that cannot reach it: everything as before, and its name; else ''"""
     for key, pos in model.now.pins.get(rig.name, {}).items():
         bpy.context.view_layer.update()
         upper, lower, _ = next(t for t in P.CHAINS if t[-1] == key)
         u, lower_bone = (rig.pose.bones[P.LIMBS[k]] for k in (upper, lower))
         if (inverse(rig.matrix_world) @ pos - u.head).length > u.length + lower_bone.length + 0.003:
             P.put(rig, before)
-            return False
+            return key
         place(rig, key, pos)
-    return True
+    return ''
 
 
 def apply_part(rig, before, mode):
@@ -93,7 +94,7 @@ def nudge(rig, bone, step, swivel=False):
         place(rig, bone, point(rig, bone) + axis.normalized() * (wm.studio_cm / 100 * step))
     else:
         raise Stop('请选择手、脚、胯或全身。', 'Select a hand, foot, hips or body.')
-    if not keep_pins(rig, before):
+    if keep_pins(rig, before):
         raise Stop('固定点超出手脚可达范围。', 'Pinned limb cannot reach. Reduce the move.')
     return work._changed(rig, before, 'Precision move')
 

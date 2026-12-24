@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
-const { app, dialog, shell, BrowserWindow } = require('electron');
+const { app, dialog, shell, BrowserWindow, Menu } = require('electron');
 const lib = require('../app/studio');
 const { Host } = require('../app/workspace/host');
 
@@ -16,7 +16,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ybm '));
 const root = path.join(dir, 'Ybtianke Studio');
 const put = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); return file; };
 app.setPath('userData', path.join(dir, 'profile'));
-Object.assign(process.env, { YBSTUDIO_DOCUMENTS: dir, YBSTUDIO_PORT: String(PORT), YBSTUDIO_APP: '' });
+Object.assign(process.env, { YBSTUDIO_DOCUMENTS: dir, YBSTUDIO_PORT: String(PORT), YBSTUDIO_APP: '', YBSTUDIO_FEED: 'http://127.0.0.1:9/none.json' });
 
 // ---------- Stand-ins ----------
 
@@ -33,6 +33,18 @@ shell.showItemInFolder = () => {};
 app.relaunch = () => { restarts++; };
 app.quit = () => {};
 lib.setup = async () => {};
+const updating = { stage: 'none', installs: [], checks: 0, stops: 0, fail: null };
+lib.Updates = class {
+    constructor(o) { updating.options = o; }
+
+    view() { return { stage: updating.stage, version: '9.9.9', percent: 100 }; }
+
+    async check() { updating.checks++; if (updating.fail) throw updating.fail; return this.view(); }
+
+    stop() { updating.stops++; }
+
+    async install(how) { updating.installs.push(how); return true; }
+};
 lib.running = () => false;
 lib.findBlender = () => 'blender.exe';
 lib.ask = async (_, [what, a, b]) => {
@@ -83,6 +95,16 @@ async function run() {
     await act('export', 'scene_1-1', 'Scene', '.blend');
     assert.deepEqual([question(), exported.splice(0)], [[], [there, `${picked}.blend`]], 'nothing to ask');
 
+    // dropped on the window: files Studio opens, and folders; nothing else, and nothing the page makes up
+    const opened = [];
+    const { ask } = lib;
+    lib.ask = async (at, args, ...more) => { if (['open-file', 'add'].includes(args[0])) { opened.push(args.slice(0, 2)); return { ok: true, added: [], versions: [], there: [], skipped: [] }; } return ask(at, args, ...more); };
+    const text = put(path.join(dir, 'out', 'notes.txt'), 'x');
+    assert.equal((await act('openDropped', [text, 'relative.blend', 5])).ok, false);
+    assert.equal((await act('openDropped', [there, path.dirname(there)])).ok, true);
+    assert.deepEqual(opened, [['add', path.dirname(there)], ['open-file', there]]);
+    lib.ask = ask;
+
     // a task nobody has yet is not removed without a question
     picked = path.join(dir, 'Scene.blend');
     assert.equal((await act('addTasks')).added, 1);
@@ -112,6 +134,26 @@ async function run() {
     assert.deepEqual(fs.readdirSync(root, { recursive: true }).filter((f) => !f.startsWith('tmp')), before);
     assert.equal(fs.existsSync(path.join(dir, 'profile', 'folder.json')), false);
     assert.equal((await act('workspace')).role, 'owner', 'the workspace stays open');
+
+    // a new version: asked for by hand; the switch in Help is kept; "Restart and update" closes, installs and comes back
+    assert.equal((await act('checkUpdate')).stage, 'none');
+    assert.equal(updating.options.have.bundleRevision, require('../package.json').bundleRevision);
+    updating.fail = new Error('net::ERR_INTERNET_DISCONNECTED');
+    const offline = await act('checkUpdate');
+    assert.deepEqual([offline.ok, /could not be reached/.test(offline.en), Boolean(offline.zh)], [false, true, true]);
+    updating.fail = null;
+    const auto = () => Menu.getApplicationMenu().items[2].submenu.items.find((i) => i.label === 'Update automatically');
+    assert.equal(auto().checked, true, 'on until it is switched off');
+    auto().click();
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'app', 'settings', 'window.json'), 'utf8')).autoUpdate, false);
+    await act('setLang', 'en');
+    assert.deepEqual([auto().checked, updating.stops], [false, 1]);
+    assert.deepEqual(await act('restartUpdate'), { cancelled: true }, 'nothing is ready');
+    updating.stage = 'ready';
+    assert.equal((await act('state')).update.version, '9.9.9');
+    act('restartUpdate').catch(() => {}); // the page goes with the window
+    await until('the installer was started', () => updating.installs.length);
+    assert.deepEqual(updating.installs, [{ again: true, by: true }]);
     console.log('Studio main process checks passed.');
 }
 

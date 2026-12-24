@@ -76,6 +76,52 @@ class Flow(unittest.TestCase):
         self.assertTrue(c['thing'])
         self.assertIsNotNone(c['clip'])
 
+    def test_the_everyday_mirror_is_the_whole_person(self):
+        c = self.case['mirror']
+        self.assertTrue({'foot_ik.L', 'foot_ik.R'} <= set(c['everyday']), c)
+        self.assertFalse({'foot_ik.L', 'foot_ik.R'} & set(c['part']), c)
+
+    def test_the_pinned_limb_is_named_and_let_go(self):
+        c = self.case['pin']
+        self.assertEqual(c['said'], ['pin_holds', {'limb': 'hand_ik.L'}])
+        self.assertEqual((c['after'], c['pins']), ('pose_mirrored', 0))
+
+    def test_the_final_check_asks_about_a_few_poses(self):
+        c = self.case['asked']
+        self.assertTrue(c['few'] and c['again'])
+        self.assertEqual((len(c['many']), c['many'][0], c['many'][-1]), (12, c['first'], c['last']))
+
+    def test_a_comparison_goes_on_after_a_change(self):
+        c = self.case['go_on']
+        left, tab, step = c['left']
+        self.assertEqual((left['at'], left['of'], tab, step), (2, len(c['todo']), 'room', 3))
+        self.assertEqual(c['on'], c['todo'][1:])
+        self.assertIsNone(c['over'])
+
+    def test_there_is_one_side_by_side(self):
+        c = self.case['views']
+        self.assertEqual((c['beside'], c['lines'], c['over']), (['beside', 0], ['lines', False], ['over', 60]))
+
+    def test_no_final_check_while_a_problem_is_left(self):
+        c = self.case['check_key']
+        self.assertEqual((c['left'], c['none']), ('quick_check', 'check_work'))
+
+    def test_a_locked_step_says_the_true_reason(self):
+        self.assertNotEqual(self.case['locked']['why'], self.case['locked']['names'])
+
+    def test_notes_that_come_while_the_shot_is_open_are_shown(self):
+        c = self.case['notes']
+        self.assertEqual(
+            (c['first'], c['then'], c['news'], c['said']), ('', 'Hand clips', [True, False], 'sent_back_now')
+        )
+
+    def test_an_old_export_is_not_told_of_for_ever(self):
+        self.assertEqual(self.case['exported']['now'], '')
+
+    def test_a_made_up_name_is_looked_at_before_the_final_check(self):
+        c = self.case['made_up']
+        self.assertEqual((c['step'], c['said'], c['compare']), (2, 'names_guessed', False))
+
     def test_what_hangs_on_the_pointer_is_not_saved(self):
         self.assertFalse(self.case['leave']['hanging'])
         self.assertGreater(self.case['leave']['objects'], 5)

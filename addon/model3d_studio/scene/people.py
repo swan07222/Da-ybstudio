@@ -67,10 +67,39 @@ def _top(o):
     return o
 
 
-def _bound(rig, meshes):
-    return [m for m in meshes if any(x.type == 'ARMATURE' and x.object == rig for x in m.modifiers)] + [
-        m for m in meshes if m.parent == rig and m.parent_type == 'BONE'
+HAND = re.compile(
+    r'hand(?!bag|le)|glove|finger|palm|thumb|手(?!机|提|杖|枪|袋)', re.I
+)  # a mesh of this name on an arm is the hand itself
+
+
+def _bound(doc, rig, meshes):
+    """The meshes that are the body on this rig: those its armature bends, and those that hang on one of its bones. What hangs on a
+    forearm or hand that has its own body part already is held (a cup): no part of the body (see holds)"""
+    skinned = [m for m in meshes if any(x.type == 'ARMATURE' and x.object == rig for x in m.modifiers)]
+    hung = [m for m in meshes if m.parent == rig and m.parent_type == 'BONE' and m not in skinned]
+    if not hung:
+        return skinned
+    named = [m for m in hung if _part(doc, m.name)]
+    arms = {k: v for k, v in _bones(doc, rig).items() if k in FOREARMS}
+
+    def arm_of(m):
+        bone = rig.data.bones.get(m.parent_bone)
+        while bone is not None:
+            for part, ends in arms.items():
+                if bone.name in ends:
+                    return part
+            bone = bone.parent
+        return None
+
+    has = {arm_of(m) for m in named}  # arms whose own part hangs on them too
+    return skinned + [
+        m
+        for m in hung
+        if m in named or HAND.search(m.name) or (arm := arm_of(m)) is None or not (skinned or arm in has)
     ]
+
+
+FOREARMS = ('左小臂', '右小臂')
 
 
 def _bones(doc, rig):
@@ -104,6 +133,22 @@ def _part(doc, name):
     return name[: -len(alias)], part
 
 
+def _apart(doc, top, rigs, meshes):
+    """[(root object, rigs)] of one tree: people put together under one object are people of their own. Several rigs of one person (the one
+    that is posed and the one that is generated) stay together: only one of them has a body"""
+    bodies_ = [r for r in rigs if len(_bones(doc, r)) >= 6 and _bound(doc, r, meshes)]
+    if len(bodies_) < 2 or any(a in b.children_recursive for a in bodies_ for b in bodies_):
+        return [(top, rigs)]
+    out = []
+    for rig in bodies_:
+        root = rig
+        while root.parent and not any(r != rig and r in root.parent.children_recursive for r in bodies_):
+            root = root.parent
+        inside = {root, *root.children_recursive}
+        out.append((root, [r for r in rigs if r in inside]))
+    return out
+
+
 def find(doc, scene):
     """Every person in the scene"""
     found, used = [], set()
@@ -111,17 +156,19 @@ def find(doc, scene):
     trees = {}
     for rig in (o for o in scene.objects if o.type == 'ARMATURE'):
         trees.setdefault(_top(rig), []).append(rig)
-    for top, rigs in trees.items():
-        best = max(rigs, key=lambda r: (bool(_bound(r, meshes)), len(_bones(doc, r)), -len(r.pose.bones)))
+    trees = [part for top, rigs in trees.items() for part in _apart(doc, top, rigs, meshes)]
+    for top, rigs in trees:
+        best = max(rigs, key=lambda r: (bool(_bound(doc, r, meshes)), len(_bones(doc, r)), -len(r.pose.bones)))
         bones = _bones(doc, best)
         if len(bones) < 6:
             continue  # a door or a prop, not a person
-        family = [top, *top.children_recursive]
+        body = _bound(doc, best, meshes)
+        family = list(dict.fromkeys([top, *top.children_recursive, *body]))
         if all(b in best.pose.bones for b in BONES) and NAME.match(top.name):
             kind = 'standard'
         else:
-            kind = 'skinned' if set(bones) == set(PARTS) and _bound(best, meshes) else 'unknown'
-        found.append(Found(kind, top.name, top, best, bones, {}, _bound(best, meshes), family))
+            kind = 'skinned' if set(bones) == set(PARTS) and body else 'unknown'
+        found.append(Found(kind, top.name, top, best, bones, {}, body, family))
         used |= set(family)
     groups = {}
     for o in meshes:

@@ -330,11 +330,46 @@ def _replace(app, new):
         shutil.rmtree(new, ignore_errors=True)
 
 
+IN_USE = (
+    'in-use.lock'  # in app/settings: held together by every check that runs, alone by what exchanges the tool's files
+)
+
+
+@contextlib.contextmanager
+def _lock(how, bundle, zh, en):
+    with contextlib.ExitStack() as stack:
+        try:
+            stack.enter_context(how(bundle.settings / IN_USE))
+        except OSError as exc:
+            raise Stop(zh, en, str(exc)) from exc
+        yield
+
+
+def in_use(bundle):
+    """The tool's files stay as they are for as long as this is held: a check reads them for minutes"""
+    return _lock(
+        fsutil.shared,
+        bundle,
+        'Studio 正在更新。请等它完成后再试。',
+        'Studio is being updated. Wait until that has finished, then try again.',
+    )
+
+
+def exchanging(bundle):
+    """Held while the tool's files are exchanged; refused while a check uses them"""
+    return _lock(
+        fsutil.alone,
+        bundle,
+        '正在检查镜头，现在不能更换 Studio 的版本。请等检查完成后再试。',
+        "A shot is being checked, so Studio's version cannot be changed now. Wait until the check has ended.",
+    )
+
+
 def locked(func):
     def invoke(bundle, *args, **kwargs):
         bundle.settings.mkdir(parents=True, exist_ok=True)
         try:
-            with recovery.exclusive(bundle.app):
+            with exchanging(bundle), recovery.exclusive(bundle.app):
                 recovery.recover(bundle.app)
                 return func(bundle, *args, **kwargs)
         except (OSError, ValueError) as exc:

@@ -143,6 +143,28 @@ def refresh():
             s.status = _status(s.job)
 
 
+_notes_seen = [None, None]  # the open shot, and the reviewer's files in it as they were last
+
+
+def _new_notes():
+    """The reviewer's notes that came while the shot is open here are shown at once. True when there are new ones"""
+    j, m, seen = flow.job, model.now, []
+    with contextlib.suppress(OSError):
+        with os.scandir(j.folder / 'review') as files:
+            seen = sorted((f.name, f.stat().st_size, f.stat().st_mtime_ns) for f in files)
+    from .. import work
+
+    was, _notes_seen[:] = list(_notes_seen), [j.folder, seen]
+    if was[0] != j.folder or was[1] == seen or not seen:
+        return False
+    for i, s in enumerate(m.shots):
+        if s.job and s.job.folder == j.folder:
+            m.shots[i] = _shot(s.job)
+    if not (m.preview or m.compare or m.progress):
+        work.tell('sent_back_now')
+    return True
+
+
 def _take_mark_request(j):
     """The desktop app's "mark as uploaded" for a shot this Studio holds (only a file check when there is none). True when written"""
     try:
