@@ -79,13 +79,17 @@ npm.cmd run test:app    # the window's logic and the workspace
 
 ### Publishing a new version
 
-1. Raise `version` in `package.json`, or only `bundleRevision` for a small correction, and commit.
-2. `npm.cmd run release` builds the installer and writes `dist/setup/studio-release.json`, signed with the update key.
-3. On GitHub make a release for that commit, add **both** files (the installer and `studio-release.json`) and mark it **Latest**.
+```powershell
+npm.cmd run release                                                       # the next version
+npm.cmd run release -- -Version 0.9.0 -NotesEn "New tools" -NotesZh "新工具"   # or a version of your choice
+```
 
-Every Studio with automatic updates finds it within 6 hours. The repository must be public, for Studio has no account; to publish somewhere
-else, put both files in one folder of an `https` server and change `updates` before the build that is handed out. Studios older than this
-feature need the new installer by hand once.
+[release.ps1](release.ps1) publishes Studio on ybtianke.com, as the desktop and mobile apps are: it raises the version, commits **everything**
+in this folder, pushes `main`, builds the installer, signs `studio-release.json` with the update key, copies both to the server
+(with the key in `../website/scripts`) and publishes them with the site's `app-release.js`. The version gets a git tag once it is out. A run
+that failed can be repeated. Every Studio with automatic updates finds it within 6 hours; Studios older than 0.8.6 need the new installer
+by hand once, from the site's download page. Release with this command, not with `release-all.ps1 -Only studio` of the website: that one puts
+the installer on the download page without the signed notice, so installed Studios do not hear of it.
 
 ### Signing the installer
 

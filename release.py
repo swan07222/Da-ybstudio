@@ -1,7 +1,6 @@
-"""Make the notice installed Studios look for: python release.py   (after npm run dist; npm run release does both)
+"""Make the notice installed Studios look for: python release.py   (after npm run dist; release.ps1 does both and publishes)
 Writes dist/setup/studio-release.json: the version of the installer beside it, its size and SHA-256, signed with the key of the offline
-updates (build.py says where it is). Put both files on a GitHub release marked "Latest": from then on installed Studios fetch it.
-Nothing is uploaded from here."""
+updates (build.py says where it is). release.ps1 puts both files on the site, where installed Studios look. Nothing is uploaded from here."""
 
 from __future__ import annotations
 
@@ -56,7 +55,7 @@ def main():
     secret, _ = build.signing_key()
     out = installer.with_name('studio-release.json')
     out.write_bytes(notice(secret, installer, package, built['blender']))
-    print(f'Wrote {out}\nPut it and {installer.name} on a GitHub release marked "Latest".')
+    print(f'Wrote {out}')
 
 
 if __name__ == '__main__':
