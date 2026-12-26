@@ -74,6 +74,7 @@ the `model3d_studio` add-on, which Studio starts with its own settings and never
 ```powershell
 npm.cmd ci
 npm.cmd run dist        # dist/setup/Ybtianke-Studio-Setup-<version>.exe
+npm.cmd run test:packaged   # the built Studio really opens and shows its window
 npm.cmd run test:app    # the window's logic and the workspace
 ```
 
@@ -85,7 +86,7 @@ npm.cmd run release -- -Version 0.9.0 -NotesEn "New tools" -NotesZh "新工具" 
 ```
 
 [release.ps1](release.ps1) publishes Studio on ybtianke.com, as the desktop and mobile apps are: it raises the version, commits **everything**
-in this folder, pushes `main`, builds the installer, signs `studio-release.json` with the update key, copies both to the server
+in this folder, pushes `main`, builds the installer, opens the built Studio to see that its window is not empty, signs `studio-release.json` with the update key, copies both to the server
 (with the key in `../website/scripts`) and publishes them with the site's `app-release.js`. The version gets a git tag once it is out. A run
 that failed can be repeated. Every Studio with automatic updates finds it within 6 hours; Studios older than 0.8.6 need the new installer
 by hand once, from the site's download page. Release with this command, not with `release-all.ps1 -Only studio` of the website: that one puts

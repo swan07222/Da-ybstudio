@@ -1,6 +1,6 @@
 {
   "name": "model3d-offline-studio",
-  "version": "0.8.6",
+  "version": "0.8.7",
   "bundleRevision": 7,
   "updates": "https://ybtianke.com/app/download/ybstudio/studio-release.json",
   "private": true,
@@ -12,6 +12,7 @@
     "test": "python tests/run.py",
     "test:ui": "electron tests/renderer.cjs && electron tests/main.cjs",
     "test:app": "node --test \"tests/*.test.js\"",
+    "test:packaged": "node tests/packaged.cjs",
     "test:full": "python tests/run.py --full",
     "test:screens": "python tests/screens.py spike-out/screens",
     "test:use": "python tests/use.py spike-out/use"
@@ -60,7 +61,7 @@
       "enableNodeCliInspectArguments": false,
       "enableEmbeddedAsarIntegrityValidation": true,
       "onlyLoadAppFromAsar": true,
-      "grantFileProtocolExtraPrivileges": false
+      "grantFileProtocolExtraPrivileges": true
     },
     "win": {
       "target": [

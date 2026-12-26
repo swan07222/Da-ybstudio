@@ -48,6 +48,7 @@ git push origin main; Check 'git push'
 Step 'Build and sign'
 if (-not (Test-Path node_modules)) { npm.cmd ci; Check 'npm ci' }
 npm.cmd run dist; Check 'Build'
+node tests/packaged.cjs; Check 'Opening the built Studio' # an installer whose window stays empty is never published
 python release.py; Check 'Sign'
 
 Step 'Publish on ybtianke.com'
