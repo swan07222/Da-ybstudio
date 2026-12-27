@@ -7,23 +7,26 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { problem, cancelled } = require('../common/errors');
-const { writeText } = require('../common/files');
+const { readJson, writeText } = require('../common/files');
 const { clean } = require('../common/names');
 const { heartbeat } = require('../studio/heartbeat');
+const { backUp, putBack } = require('./backup');
 const { find, addresses, readAddress } = require('./discovery');
 const { Host } = require('./host');
-const { Member } = require('./member');
-const { PORT, going } = require('./protocol');
+const { Member, Left } = require('./member');
+const { PORT, WRONG, about, going } = require('./protocol');
 const { readKept, writeJson } = require('./storage');
 
 const EVERY = 4000; // ms between two words with the owner's PC
 
 class Session {
-    /** ask(args, onPercent): a `studio.py window` command → its answer. onChange(): draw again. onSaid({zh, en, details}): tell the person */
-    constructor(root, { ask, onChange = () => {}, onPercent = () => {}, onSaid = () => {}, onNews = () => {}, port = PORT }) {
-        Object.assign(this, { root, onChange, onPercent, onSaid, onNews, port });
-        this.ask = async (args, signal) => {
-            const r = await ask(args, onPercent, signal);
+    /** ask(args, { onPercent, signal, low }): a `studio.py window` command → its answer; low: whatever else runs on this PC goes first.
+     * onChange(): draw again. onSaid({zh, en, details}): tell the person. mayCheck(): nothing the person started is in the way of checking
+     * submitted work in the background */
+    constructor(root, { ask, onChange = () => {}, onPercent = () => {}, onSaid = () => {}, onNews = () => {}, mayCheck = () => false, port = PORT }) {
+        Object.assign(this, { root, onChange, onPercent, onSaid, onNews, mayCheck, port });
+        this.ask = async (args, signal, more = {}) => {
+            const r = await ask(args, { onPercent: signal ? onPercent : null, signal, ...more }); // only what the person started shows how far it is
             if (r.cancelled) throw cancelled();
             if (!r.ok) throw problem(r.zh, r.en, { details: r.details });
             return r;
@@ -38,6 +41,9 @@ class Session {
         this.getting = new Set(); // tasks whose files are on their way
         this.gave = new Set(); // tasks this person gave up: no news to them
         this.lookedAt = new Set(); // submissions looked at since the start, also in vain
+        this.checkedAt = new Set(); // and those checked in the background
+        this.checking = null; // { id, sha256, percent, stop, done }: the one being checked in the background
+        this.left = new Left(path.join(this.settings, 'workspace-left.json'));
         this.sending = null; // { id, percent }: finished work on its way
     }
 
@@ -70,6 +76,7 @@ class Session {
 
     async stop() {
         clearInterval(this.timer);
+        await this.stopChecking();
         if (this.host) await this.host.close();
     }
 
@@ -88,7 +95,7 @@ class Session {
         else await this.tick();
     }
 
-    needName() { if (!this.pc.name) throw problem('请先写上你的名字。', 'Type your name first.'); }
+    needName() { if (!this.pc.name) throw problem('请先在“文件 > 设置”里写上你的名字。', 'Write your name under File > Settings first.'); }
 
     alone() { if (this.host || (this.member && !this.member.out)) throw problem('请先离开现在的工作区。', 'Leave the workspace you are in first.'); }
 
@@ -109,8 +116,24 @@ class Session {
         host.save(); // when that fails it stays open, here and at the next start
         this.unmark();
         this.host = null;
+        await this.stopChecking();
         await host.close();
         this.onChange();
+    }
+
+    /** A copy of the workspace, with every task's files and all submitted work, in a new folder inside to. → { folder, missing } */
+    backUp(to, signal) { return backUp(this.host, to, { outside: this.root, onPercent: this.onPercent, signal }); }
+
+    /** Go on, on this PC, with the workspace a backup holds. The one that was closed here before is put aside, not lost */
+    async openCopy(from, signal) {
+        this.needName();
+        this.alone();
+        const { missing } = await putBack(from, this.folder, { onPercent: this.onPercent, signal });
+        const host = this.newHost();
+        host.state.closed = false;
+        host.rename({ owner: this.pc.name });
+        await this.hostNow(host);
+        return { missing };
     }
 
     find() { return find({ port: this.port }); }
@@ -122,15 +145,19 @@ class Session {
         const member = this.newMember();
         await member.join({ ...where, code, name: this.pc.name });
         this.member = member;
+        this.left.drop(member.state.id);
         await this.tick();
     }
 
+    /** → { later: true } when the owner's PC could not be told now: it is told as soon as it can be reached */
     async leave() {
         const { member } = this;
         this.unmark();
         this.member = null;
-        await member.leave();
+        const later = await member.leave();
+        this.left.add(later);
         this.onChange();
+        return later ? { later: true } : {};
     }
 
     // ---------- Shots that are tasks ----------
@@ -140,8 +167,13 @@ class Session {
     /** The shot of that task is on this PC */
     here(t) { return fs.existsSync(path.join(this.root, 'jobs', t.package)); }
 
-    /** work/workspace.json tells Blender that the shot is submitted here, so it shows "Finish and submit" */
-    mark(t) { if (this.here(t)) writeJson(this.work(t, 'workspace.json'), { task: t.id }); }
+    /** work/workspace.json tells Blender that the shot is submitted here, so it shows "Finish and submit", and what the owner said of it */
+    mark(t) {
+        if (!this.here(t)) return;
+        const file = this.work(t, 'workspace.json');
+        const now = { task: t.id, instructions: t.instructions || '', due: t.due || '', urgent: Boolean(t.urgent) };
+        if (JSON.stringify(readJson(file)) !== JSON.stringify(now)) writeJson(file, now);
+    }
 
     unmark(tasks = this.tasks()) { for (const t of tasks) for (const f of ['workspace.json', 'workspace.json.bak']) fs.rmSync(this.work(t, f), { force: true }); }
 
@@ -160,6 +192,7 @@ class Session {
     }
 
     async look() {
+        this.left.tell().catch(() => {}); // nothing waits for it
         try {
             if (this.member) await this.sync();
             if (this.member && this.member.out) { this.unmark((this.member.last || {}).tasks || []); return; }
@@ -167,14 +200,14 @@ class Session {
                 const mine = t.mine && going(t);
                 const marked = fs.existsSync(this.work(t, 'workspace.json'));
                 if (marked && !mine) this.unmark([t]);
-                else if (!marked && mine && !this.getting.has(t.id)) this.mark(t);
+                else if (mine && !this.getting.has(t.id)) this.mark(t);
                 const asked = this.work(t, 'submit-request.json');
                 if (marked && fs.existsSync(asked)) { // "Finish and submit" was pressed in Blender
                     fs.rmSync(asked, { force: true });
                     if (mine) await this.submit(t.id, { saved: true });
                 }
             }
-            if (this.host) await this.lookAtNew();
+            if (this.host) { await this.lookAtNew(); this.checkNext(); }
             if (this.member && this.member.online && Object.keys(this.member.state.waiting).length) await this.send();
         } catch (e) {
             if (!e.quiet && !e.cancelled) this.onSaid(e.zh ? e : problem('操作没有完成。请重试。', `That did not work. Try again. (${e.message})`));
@@ -190,13 +223,13 @@ class Session {
 
     /** What became of the person's tasks since the owner's PC was asked last */
     tell(before, now) {
-        const news = (zh, en) => this.onNews({ zh, en });
+        const news = (zh, en, task) => this.onNews({ zh, en, about: task && about(task) });
         for (const was of before) if (was.mine && going(was) && !now.some((t) => t.id === was.id)) news(`负责人删除了任务“${was.title}”。你电脑上的文件会保留。`, `The owner removed the task “${was.title}”. Your files stay on this PC.`);
         for (const t of now) {
             const was = before.find((x) => x.id === t.id);
-            if (t.mine && t.status === 'returned' && !(was && was.status === 'returned' && was.round === t.round)) news(`“${t.title}”被退回了：${t.notes.slice(0, 120)}`, `“${t.title}” was returned: ${t.notes.slice(0, 120)}`);
-            else if (t.mine && t.status === 'accepted' && was && was.status !== 'accepted') news(`“${t.title}”已被接受。`, `“${t.title}” was accepted.`);
-            else if (t.forMe && t.status === 'available' && !(was && was.forMe)) news(`负责人把“${t.title}”留给了你。`, `The owner kept “${t.title}” for you.`);
+            if (t.mine && t.status === 'returned' && !(was && was.status === 'returned' && was.round === t.round)) news(`“${t.title}”被退回了：${t.notes.slice(0, 120)}`, `“${t.title}” was returned: ${t.notes.slice(0, 120)}`, t);
+            else if (t.mine && t.status === 'accepted' && was && was.status !== 'accepted') news(`“${t.title}”已被接受。`, `“${t.title}” was accepted.`, t);
+            else if (t.forMe && t.status === 'available' && !(was && was.forMe)) news(`负责人把“${t.title}”留给了你。`, `The owner kept “${t.title}” for you.`, t);
             else if (was && was.mine && going(was) && !t.mine && !this.gave.delete(t.id)) news(`“${t.title}”不再是你的任务了。`, `“${t.title}” is no longer yours.`);
         }
     }
@@ -212,19 +245,59 @@ class Session {
             if (this.host !== host) return;
             if (!look || typeof look.whole !== 'boolean') continue;
             host.looked(t.id, sha256, look);
-            if (!look.whole) this.onNews({ zh: `“${t.title}”提交的文件有问题：${look.zh}`, en: `There is a problem with what was submitted for “${t.title}”: ${look.en}` });
+            if (!look.whole) this.onNews({ zh: `“${t.title}”提交的文件有问题：${look.zh}`, en: `There is a problem with what was submitted for “${t.title}”: ${look.en}`, about: about(t) });
         }
     }
 
-    /** The final check on submitted work, by this PC's own checker */
+    /** The final check on submitted work, by this PC's own checker, because the person asked for it */
     async recheck(id, signal) {
+        await this.stopChecking();
+        return this.check(id, signal);
+    }
+
+    async check(id, signal, more = {}) {
         const { host } = this;
         const t = host.task(id);
         if (!t.sent || !t.sent.checked) throw problem('这个提交不能检查：没有原片。', 'This submission cannot be checked: it has no original video.');
         const { sha256 } = t.sent;
-        const look = await this.ask(['recheck-submission', host.sentFile(t), t.package, host.videoSha(t)], signal);
+        const look = await this.ask(['recheck-submission', host.sentFile(t), t.package, host.videoSha(t)], signal, more);
         host.looked(id, sha256, look);
         return look;
+    }
+
+    /** Work that came in is checked here too, without anybody asking: one after another, for each takes minutes, and only while nothing the
+     * person does is in the way. What cannot be checked stays "not checked on this PC", with the button to do it by hand */
+    checkNext() {
+        const { host, checking } = this;
+        if (checking) {
+            const t = host.state.tasks.find((x) => x.id === checking.id);
+            if (!t || !t.sent || t.sent.sha256 !== checking.sha256 || !['submitted', 'accepted'].includes(t.status)) checking.stop.abort(); // nobody needs it any more
+            return;
+        }
+        if (!this.mayCheck() || (heartbeat(this.root) || {}).busy === 'check') return;
+        const t = host.toCheck().find((x) => !this.checkedAt.has(x.sent.sha256));
+        if (!t) return;
+        const now = { id: t.id, sha256: t.sent.sha256, percent: 0, stop: new AbortController() };
+        const onPercent = (n) => { if (n !== now.percent) { now.percent = n; this.onChange(); } };
+        this.checking = now;
+        this.checkedAt.add(now.sha256);
+        now.done = this.check(t.id, now.stop.signal, { onPercent, low: true }).then((look) => {
+            if (!look.passed) this.onNews({ zh: `“${t.title}”在这台电脑上没有通过检查。原因见任务。`, en: `“${t.title}” did not pass the check on this PC. The task says why.`, about: about(t) });
+        }, (e) => {
+            if (e.cancelled) this.checkedAt.delete(now.sha256); // it begins again later
+        }).finally(() => {
+            this.checking = null;
+            this.onChange();
+        });
+        this.onChange();
+    }
+
+    /** The check in the background gives way: to one the person asks for, to new tool files, to the end of Studio */
+    async stopChecking() {
+        const { checking } = this;
+        if (!checking) return;
+        checking.stop.abort();
+        await checking.done;
     }
 
     /** work/submit-result.json: what became of "Finish and submit", for Blender to show */
@@ -294,13 +367,21 @@ class Session {
         if (this.member) this.tick();
     }
 
-    /** Finished work to the owner. → { waiting: true } when the owner's PC cannot be reached now: it goes by itself later */
-    async submit(id, { signal, saved = false } = {}) {
+    /** That work is what was submitted before: the same file, or nothing was saved since. An owner's Studio before 0.8.8 does not say what it has */
+    asBefore(t, work) {
+        const { sha256, at = 0 } = (this.member && this.member.state.sent[t.id]) || (t.sent && { sha256: t.sent.sha256, at: this.host ? t.sent.at : 0 }) || {};
+        return Boolean(sha256) && (work.sha256 === sha256 || (at > 0 && work.saved > 0 && work.saved <= at));
+    }
+
+    /** Finished work to the owner. saved: asked for in Blender, which saved first. again: also when nothing changed since it was returned.
+     * → { waiting: true } when the owner's PC cannot be reached now: it goes by itself later */
+    async submit(id, { signal, saved = false, again = false } = {}) {
         const t = this.find1(id);
         if (!saved && this.unsaved(t)) throw problem('这个镜头在 Blender 里有没保存的修改。请先在 Blender 里保存（Ctrl+S），再提交。', 'This shot has changes in Blender that are not saved. Save it there first (Ctrl+S), then submit.');
         this.result(t, 'sending');
         try {
             const w = await this.ask(['submission', t.package, path.join(this.root, 'tmp', 'submit')], signal);
+            if (t.status === 'returned' && !again && this.asBefore(t, w)) throw WRONG.unchanged();
             if (this.host) {
                 await this.host.submit(id, 'owner', fs.createReadStream(w.file), { ...w, name: path.basename(w.file) });
                 this.unmark([t]);
@@ -308,7 +389,11 @@ class Session {
                 return {};
             }
             this.member.queue(id, { file: w.file, size: w.size, sha256: w.sha256, checked: w.checked, score: w.score });
-        } catch (e) { this.result(t, 'failed', e); throw e; }
+        } catch (e) {
+            if (e.code === 'unchanged' && !saved) fs.rmSync(this.work(t, 'submit-result.json'), { force: true }); // the window asks what to do
+            else this.result(t, 'failed', e);
+            throw e;
+        }
         return this.send(signal);
     }
 
@@ -337,14 +422,15 @@ class Session {
 
     // ---------- The owner's ----------
 
-    /** A file as a new task. → {} or { need_video: true } when no original was found and nobody said to go on without */
+    /** A file as a new task. → { turned } (its video was stored sideways), or { need_video: true } when no original was found and nobody said
+     * to go on without */
     async addTask(file, { video = '', without = false, signal } = {}) {
         const { id, folder } = this.host.newFolder();
         try {
             const r = await this.ask(['make-task', file, folder, ...(video ? ['--video', video] : []), ...(without ? ['--without'] : [])], signal);
             if (r.need_video) { fs.rmSync(folder, { recursive: true, force: true }); return { need_video: true, guess: r.guess || '' }; }
             await this.host.addTask(id, r);
-            return {};
+            return { turned: Boolean(r.turned) };
         } catch (e) {
             fs.rmSync(folder, { recursive: true, force: true });
             throw e;
@@ -358,14 +444,28 @@ class Session {
         if (t.mine) { await this.notes(t); this.mark(t); }
     }
 
-    /** The accepted work, whatever kind; or, in no workspace of one's own, null: every finished shot of this PC */
-    exportItems() {
+    /** The shots in ZIPs and folders, each as a file for addTask(). → { files, failed, done() }: done() takes the unpacked ones away */
+    async unpack(paths, signal) {
+        const holder = path.join(this.root, 'tmp', `task-in-${crypto.randomBytes(4).toString('hex')}`);
+        const done = () => fs.rmSync(holder, { recursive: true, force: true });
+        try { return { ...await this.ask(['unpack-tasks', holder, ...paths], signal), done }; } catch (e) { done(); throw e; }
+    }
+
+    /** The accepted work, whatever kind; or, in no workspace of one's own, null: every finished shot of this PC. onlyNew: what was not
+     * exported before */
+    exportItems(onlyNew = false) {
         if (!this.host) return null;
         const file = path.join(this.root, 'tmp', 'export.json');
-        const items = this.host.accepted();
+        const items = this.host.accepted(onlyNew);
         if (!items.length) throw problem('还没有接受的任务可以导出。', 'No task is accepted yet, so there is nothing to export.');
         writeText(file, JSON.stringify(items));
         return file;
+    }
+
+    /** tasks: those of the last exportItems() whose work is where the owner wanted it */
+    exported(tasks) {
+        const items = readJson(path.join(this.root, 'tmp', 'export.json')) || [];
+        if (this.host) this.host.exported(items.filter((x) => tasks.includes(x.task)));
     }
 
     /** For the window */
@@ -375,6 +475,7 @@ class Session {
             const { port } = this.host;
             return {
                 ...base, ...this.host.view('owner'), role: 'owner', online: true, known: true, getting: [...this.getting], waiting: [],
+                checking: this.checking && { id: this.checking.id, percent: this.checking.percent },
                 code: this.host.state.code.replace(/(....)/, '$1-'), address: addresses().map((a) => (port === PORT ? a.address : `${a.address}:${port}`)), searchable: Boolean(this.host.search)
             };
         }

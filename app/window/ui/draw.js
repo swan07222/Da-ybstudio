@@ -12,6 +12,7 @@ function drawPlace() {
     const owner = role === 'owner';
     set($('me'), room.me);
     set($('room'), room.name);
+    $('me-part').hidden = !inside;
     $('room-part').hidden = !inside;
     $('room').disabled = !owner;
     $('link').textContent = !inside ? '' : owner ? t.onlineOwner : room.online ? t.onlineMember : (room.error && room.error[lang]) || t.offline;
@@ -21,14 +22,44 @@ function drawPlace() {
     $('create').replaceChildren(icon('plus'), room.mineBefore ? t.reopen(room.mineBefore) : t.create);
     $('leave').hidden = !inside;
     $('leave').replaceChildren(icon('leave'), owner ? t.closeIt : t.leaveIt);
-    const recent = files.shots.filter((s) => s.status !== 'broken').slice(0, 8);
-    $('recent').replaceChildren(...recent.map((s) => {
-        const b = button('', () => openShot(s.package), '', { key: `recent:${s.package}` });
-        b.append(icon('cube'), make('span', '', s.title));
-        b.title = `${s.title} · ${t.status[s.status]}`;
+    const waits = whatWaits();
+    $('waiting').replaceChildren(...waits.map(([key, title, why, name]) => {
+        const b = button('', () => goTo(key), '', { key: `waits:${key}` });
+        b.append(icon(name), make('span', '', '', make('span', '', title), make('small', '', why)));
+        b.title = `${title} · ${why}`;
         return make('li', '', '', b);
     }));
-    $('no-recent').hidden = recent.length > 0;
+    $('waiting-part').hidden = !waits.length;
+}
+
+/** What waits for this person: [[the row to go to, its title, why, its symbol]]. Work to look at first, then what was sent back */
+function whatWaits() {
+    const { role, out } = room;
+    const inside = role && !out ? room.tasks : [];
+    const mine = inside.filter((x) => x.mine && ['claimed', 'returned'].includes(x.status) && !(room.waiting || []).includes(x.id));
+    const shotOf = (x) => files.shots.find((s) => s.package === x.package) || {};
+    const toSend = (x) => { const s = shotOf(x); return x.video && s.status === 'ready' && !s.asReturned; };
+    const others = files.shots.filter((s) => s.status !== 'broken' && !inside.some((x) => x.mine && x.package === s.package));
+    return [
+        ...(role === 'owner' ? inside.filter((x) => x.status === 'submitted') : []).map((x) => [x.id, x.title, t.toLookAt, 'team']),
+        ...mine.filter((x) => x.status === 'returned' && !toSend(x)).map((x) => [x.id, x.title, t.fromReview, 'warning']),
+        ...mine.filter(toSend).map((x) => [x.id, x.title, t.toSubmit, 'check']),
+        ...others.filter((s) => s.fix && s.status !== 'ready').map((s) => [s.package, s.title, t.fromReview, 'warning']),
+        ...others.filter((s) => s.exported === false).map((s) => [s.package, s.title, t.toExport, 'export'])
+    ];
+}
+
+/** To the row of something, also when a search hides it */
+function goTo(key) {
+    const find = () => [...document.querySelectorAll('[data-row]')].find((el) => el.dataset.row === key);
+    if (!find()) { $('find').value = ''; drawList(); }
+    const at = find();
+    if (!at) return;
+    at.scrollIntoView({ block: 'center' });
+    at.classList.add('shown');
+    setTimeout(() => at.classList.remove('shown'), 1600);
+    const b = at.querySelector('.buttons button:not(:disabled)');
+    if (b) b.focus({ preventScroll: true });
 }
 
 /** On the right: the workspace's code and its members */
@@ -37,8 +68,10 @@ function drawSide() {
     $('side').hidden = !room.role || Boolean(room.out);
     $('invite').hidden = !owner;
     $('export-all').hidden = !owner;
-    $('export-all').dataset.off = room.tasks.some((x) => x.status === 'accepted') ? '' : '1';
     if (owner) {
+        const { all } = toExport();
+        $('export-all').dataset.off = all ? '' : '1';
+        $('export-all').textContent = t.exportAll(all);
         $('code').textContent = room.code;
         $('address').textContent = (room.address || []).slice(0, 2).join('\n');
         $('invite-help').textContent = [t.inviteHelp, room.searchable ? '' : t.noSearch, room.members.length ? '' : t.firewall].filter(Boolean).join(' ');
@@ -58,20 +91,28 @@ function drawMain() {
     $('blender').classList.toggle('stage', emptyLibrary);
     $('blender').classList.toggle('card', !emptyLibrary);
     $('blender').hidden = Boolean(files.blender) || setup;
-    $('blender-open').hidden = !files.blenderOpen;
+    const { open, shot, look } = files.now || {};
+    $('blender-open').hidden = !open;
+    $('blender-open').textContent = shot || look ? t.blenderHas(titleOf(shot || look)) : t.blenderOpen;
     $('welcome').hidden = !home;
     $('support').hidden = home;
     $('title-line').hidden = setup;
     $('title').textContent = role && !out ? t.tasks : t.myFiles;
     $('add').hidden = role !== 'owner' || out;
     $('open').hidden = emptyLibrary;
-    $('open').classList.toggle('main', $('add').hidden);
+    $('open').classList.toggle('main', $('add').hidden && !nextShot()); // else a row has the button to press now
     for (const b of [$('add'), $('open'), ...document.querySelectorAll('[data-action="practice"], [data-action="addFolder"]')]) b.dataset.off = off;
     $('onedrive').hidden = !files.oneDrive || setup || localStorage.getItem('onedrive') === 'later';
     orders();
     const searchable = files.shots.length || (!out && room.tasks.length);
     if (!searchable) $('find').value = '';
     $('tools').hidden = setup || !searchable;
+}
+
+/** Blender starts, or opens the shot it was asked for */
+function drawOpening() {
+    $('opening').hidden = !opening;
+    if (opening) $('opening-text').textContent = [t.openingIt(titleOf(opening.shot)), opening.asked ? t.asked : ''].filter(Boolean).join(' ');
 }
 
 /** A new version of Studio: on its way, or ready to be put in */
@@ -99,7 +140,7 @@ function keepingPlace(parts) {
 const putList = () => $('list').replaceChildren(...list());
 /** Only the list: something was searched for, or it has another order */
 const drawList = () => keepingPlace(putList);
-const draw = () => keepingPlace(() => { drawPlace(); drawUpdate(); drawSide(); drawMain(); putList(); });
+const draw = () => keepingPlace(() => { drawPlace(); drawOpening(); drawUpdate(); drawSide(); drawMain(); putList(); });
 
 let drawn = '';
 let pressing = false;
@@ -112,24 +153,37 @@ function redraw() {
     draw();
 }
 
+let spoken = ''; // the language the fixed words of the page are in
 function speak(code) {
     lang = code;
+    spoken = code;
     t = WORDS[lang];
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
     for (const el of document.querySelectorAll('[data-t]')) {
         el.textContent = t[el.dataset.t];
         if (el.dataset.icon) el.prepend(icon(el.dataset.icon));
     }
-    $('progress').setAttribute('aria-label', t.progress);
+    for (const id of ['progress', 'opening-bar']) $(id).setAttribute('aria-label', t.progress);
+    $('settings').title = `${t.settings} (Ctrl+,)`;
     $('found').setAttribute('aria-label', t.found);
     $('find').placeholder = t.find;
     $('find').setAttribute('aria-label', t.find);
     $('find').title = `${t.find} (Ctrl+F)`;
     busyLine();
+    sayAgain();
 }
 
 let reading = false; // the shots are being read
 let again = false; // and must be read once more after that
+
+/** What was said about a task (“was returned”) goes when that task went on (it was submitted again) */
+function oldNews(before, now) {
+    for (const el of notices()) {
+        const [what, id, status] = el.dataset.key.split(':');
+        const stands = (r) => r.tasks.some((x) => x.id === id && x.status === status);
+        if (what === 'task' && stands(before) && !stands(now)) el.remove();
+    }
+}
 
 async function refreshRoom() {
     const r = await window.studio.do('workspace').catch(() => null);
@@ -137,6 +191,7 @@ async function refreshRoom() {
     const mine = (x) => JSON.stringify(x.tasks.filter((y) => y.mine).map((y) => [y.id, y.status]));
     const news = mine(r) !== mine(room);
     if (room.role !== r.role || room.out !== r.out) $('find').value = '';
+    oldNews(room, r);
     room = r;
     redraw();
     if (news) refresh(); // a task came or went: its shot on this PC did too
@@ -149,12 +204,12 @@ async function refresh() {
     const s = await run('state');
     reading = false;
     if (s && s.shots) {
-        if (s.lang !== lang || !drawn) speak(s.lang);
+        if (s.lang !== spoken) speak(s.lang); // also the first time: the workspace may have been drawn before
         if (s.trouble) {
             const waits = s.trouble.code === 'blender-open'; // nothing is wrong: an update waits until Blender closes
-            notice(waits ? 'info' : 'error', waits ? t.goesOn : s.trouble[lang], waits ? '' : s.trouble.details, 'list');
+            notice(waits ? 'news' : 'error', () => (waits ? t.goesOn : s.trouble[lang]), waits ? '' : s.trouble.details, 'list');
             // not read: the list stays as it was
-            files = s.shots.length || !files.shots.length ? s : { ...files, setup: s.setup, blender: s.blender };
+            files = s.shots.length || !files.shots.length ? s : { ...files, setup: s.setup, blender: s.blender, now: s.now };
         } else {
             unsay('list');
             files = s;

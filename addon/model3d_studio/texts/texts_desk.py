@@ -43,10 +43,6 @@ TEXTS = {
     'help_inside': ('求助文件里有什么', 'What goes in it'),
     'settings': ('设置', 'Settings'),
     'about_fold': ('关于', 'About'),
-    'drag_keys': (
-        '拖动时按住 Ctrl 旋转，Alt 上下。其他按键：按 H。',
-        'Drag with Ctrl to rotate or Alt to move vertically. Press H for shortcuts.',
-    ),
     'read_only_copy': ('只读副本 · {name}', 'Read-only copy · {name}'),
     'shot_gone': (
         '这个镜头已经不在列表里了。请从列表里选一个。',

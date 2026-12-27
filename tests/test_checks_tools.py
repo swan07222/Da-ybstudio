@@ -1,5 +1,6 @@
 """The shared helpers around the pack and check skills: the watchdog, the rebuild script's hash, work folder names, the video probe"""
 
+import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -68,6 +69,18 @@ class Helpers(unittest.TestCase):
         folder = packcheck.new_folder(self.dir)
         self.assertEqual(len(folder.name), 12)
         self.assertNotEqual(packcheck.new_folder(self.dir), folder)
+
+    def test_why_packing_failed_is_said_in_both_languages(self):
+        said = 'noise\n' + json.dumps({'reasons': ['fps is 24, not 25', 'no camera']})
+        tools = packcheck.Tools(skills=self.dir)
+        for output, why in ((said, 'fps is 24, not 25'), ('Traceback\nMemoryError', 'MemoryError')):
+            with (
+                mock.patch.object(packcheck, 'run', lambda *a, _said=output, **k: (1, _said)),
+                self.assertRaises(Stop) as stop,
+            ):
+                packcheck.pack(tools, self.dir, 'p1_t001-1', self.dir / 'out')
+            self.assertIn(why, stop.exception.zh)
+            self.assertIn(why, stop.exception.en)
 
     def test_probe_reads_stdout_only_and_checks_the_answer(self):
         def fake_run(answer):

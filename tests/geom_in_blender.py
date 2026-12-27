@@ -430,10 +430,10 @@ def clip_steps():
 
 
 class Mouse:
-    """A drag without a window: the mouse is a number of metres"""
+    """A drag without a window: the mouse is a number of metres, or two of them"""
 
     def _along(self, xy):
-        return float(xy[0] if isinstance(xy, tuple) else xy)
+        return float(xy[0] if hasattr(xy, '__len__') else xy)
 
 
 class Arrow(Mouse, picture.AxisDrag):
@@ -442,7 +442,7 @@ class Arrow(Mouse, picture.AxisDrag):
 
 class Face(Mouse, picture.ThingDrag):
     def _floor(self, xy, z):
-        return Vector((*xy, z)) if isinstance(xy, tuple) else Vector((0, 0, z))
+        return Vector((*xy, z)) if hasattr(xy, '__len__') else Vector((0, 0, z))
 
     def _ray(self, xy):
         return Vector((*xy, 50)), Vector((0, 0, -1))

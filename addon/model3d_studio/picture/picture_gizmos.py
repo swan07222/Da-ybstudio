@@ -3,6 +3,8 @@ camera's path and the tools' marks."""
 
 from __future__ import annotations
 
+import itertools
+
 import bpy
 from bpy_extras.view3d_utils import location_3d_to_region_2d
 import gpu
@@ -51,8 +53,33 @@ class _Handles:
     def add(self, bone, radius, square=False):
         g = self.gizmos.new('M3DS_GT_handle')
         g.bone, g.radius, g.problem, g.square, g.held = bone, radius, False, square, None
+        g.origin, g.off, g.size, g.others, g.shown = None, None, 1, (), True
         g.use_draw_modal = True
         self.handles.append(g)
+
+
+def _size(region, view, rig):
+    """How large the circles of a person are: 1 for one who is TALL on the screen, less for a smaller one, so that they do not cover them.
+    Measured as if they stood upright in the picture: the circles stay as they are when somebody sits down or is seen from above"""
+    height = sum(rig.data.bones[b].length for b in ('shin.L', 'thigh.L', 'pelvis', 'chest', 'head'))
+    hips = rig.matrix_world @ rig.pose.bones['pelvis'].head
+    up = view.view_matrix.inverted().to_3x3() @ Vector((0, height * rig.matrix_world.median_scale, 0))
+    low, top = (location_3d_to_region_2d(region, view, p) for p in (hips, hips + up))
+    if low is None or top is None:
+        return 1
+    return max(picture.LEAST, min(1, (top - low).length / look.px(picture.TALL)))
+
+
+def _spot(region, view, rig, name):
+    """Where the part of a person that a circle moves is in the view, or None"""
+    bone = rig.pose.bones.get(name)
+    if not bone:
+        return None
+    middle = bone.head if name in picture.AT_HEAD else (bone.head + bone.tail) / 2
+    if name == 'master':  # under the hips: the master bone itself may lie anywhere on the floor
+        hips = rig.pose.bones['pelvis'].head
+        middle = Vector((hips.x, hips.y, bone.head.z))
+    return location_3d_to_region_2d(region, view, rig.matrix_world @ middle)
 
 
 class M3DS_GGT_handles(_Handles, bpy.types.GizmoGroup):
@@ -76,30 +103,81 @@ class M3DS_GGT_handles(_Handles, bpy.types.GizmoGroup):
     def draw_prepare(self, context):
         _, rig = picture.person()
         wrong = _wrong_foot(rig, _gap(context))
-        placed = []
+        region, view = context.region, context.region_data
+        size = _size(region, view, rig) if rig else 1
+        px, placed = look.px(size), []
+        spots = {g.bone: _spot(region, view, rig, g.bone) if rig else None for g in self.handles}
+        sight = any(
+            p is not None and 0 < p.x < region.width and 0 < p.y < region.height
+            for name, p in spots.items()
+            if name != 'master'
+        )
         for g in self.handles:
-            bone = rig.pose.bones.get(g.bone) if rig else None
-            at = None
-            if bone:
-                middle = bone.head if g.bone in picture.AT_HEAD else (bone.head + bone.tail) / 2
-                if g.bone == 'master':  # under the hips: the master bone itself may lie anywhere on the floor
-                    hips = rig.pose.bones['pelvis'].head
-                    middle = Vector((hips.x, hips.y, bone.head.z))
-                at = location_3d_to_region_2d(context.region, context.region_data, rig.matrix_world @ middle)
+            g.size, g.others, g.off, g.origin = size, placed, None, None
+            at = spots[g.bone]
             g.hide = at is None
             if at is not None:
                 if g.bone == 'master':
-                    at = at - Vector((0, look.px(34)))  # below the feet, so that it does not cover them
+                    own = at - Vector((0, 34 * px))  # below the feet, so that it does not cover them
+                    at = _in_reach(region, own) if sight else own  # a near shot has the feet below the picture
+                    g.off = own - at
+                    if g.off.length > 1:
+                        g.origin = own
                 origin = at.copy()
-                g.origin = None
                 for i in range(8):
-                    if not any((at - other).length < look.px(18) for other in placed):
+                    if not any((at - other).length < 18 * px for other in placed):
                         break
                     g.origin = origin
-                    at = origin + Vector((look.px(34) * (-1 if g.bone.endswith('.L') else 1), look.px(32) * i))
+                    at = origin + Vector((34 * px * (-1 if g.bone.endswith('.L') else 1), 32 * px * i))
                 placed.append(at)
                 g.matrix_basis = Matrix.Translation((*at, 0))
                 g.problem = g.bone == wrong
+
+
+def _in_reach(region, spot):
+    """The place for a circle whose own spot is out of the view: the nearest one inside, over the line of help at the bottom"""
+    near, edge, low = look.px(18), look.px(24), look.px(62)
+    if near <= spot.x <= region.width - near and near <= spot.y <= region.height - near:
+        return spot
+    return Vector((max(edge, min(region.width - edge, spot.x)), max(low, min(region.height - edge, spot.y))))
+
+
+def thing_places(region, view, o):
+    """Where the circles and squares of a thing are in the view: {which: (place, the way from there to its own spot)}. In a near shot the
+    foot of the furniture is below the picture: while something of the thing is in sight, its circles then wait at the edge"""
+    from .. import work
+
+    def seen(x, y, z):
+        return location_3d_to_region_2d(region, view, o.matrix_world @ Vector((x, y, z)))
+
+    lo, hi = scene_tools.box_of(o)
+    mid = (lo + hi) / 2
+    corners = [p for p in (seen(*c) for c in itertools.product(*zip(lo, hi))) if p is not None]
+    sight = corners and all(
+        min(p[i] for p in corners) < size and max(p[i] for p in corners) > 0
+        for i, size in enumerate((region.width, region.height))
+    )
+    places = {}
+    for key, spot in {'move': seen(mid.x, mid.y, lo.z), 'scale': seen(*hi)}.items():
+        if spot is not None:
+            at = _in_reach(region, spot) if sight else spot
+            places[key] = at, spot - at
+    if 'move' in places:
+        at, beside = places['move'][0], look.px(48)
+        side = -beside if at.x < region.width < at.x + beside + look.px(14) else beside
+        places['turn'] = at + Vector((side, 0)), Vector((0, 0))
+    if work.has_sides(o):  # a square changes one mesh: a thing of parts has none
+        lo, hi = scene_tools.box_of(o, [o])
+        mid = (lo + hi) / 2
+        for key, spot in {
+            '+x': (hi.x, mid.y, mid.z),
+            '-x': (lo.x, mid.y, mid.z),
+            '+y': (mid.x, hi.y, mid.z),
+            '-y': (mid.x, lo.y, mid.z),
+            '+z': (mid.x, mid.y, hi.z),
+        }.items():
+            places[key] = seen(*spot), Vector((0, 0))
+    return places
 
 
 class M3DS_GGT_thing(_Handles, bpy.types.GizmoGroup):
@@ -128,27 +206,12 @@ class M3DS_GGT_thing(_Handles, bpy.types.GizmoGroup):
     def draw_prepare(self, context):
         from .. import work
 
-        o = work.chosen()
-        lo, hi = scene_tools.box_of(o)
-        mid = (lo + hi) / 2
-        spots = {
-            'move': Vector((mid.x, mid.y, lo.z)),
-            'turn': None,
-            'scale': Vector((hi.x, hi.y, hi.z)),
-            '+x': Vector((hi.x, mid.y, mid.z)),
-            '-x': Vector((lo.x, mid.y, mid.z)),
-            '+y': Vector((mid.x, hi.y, mid.z)),
-            '-y': Vector((mid.x, lo.y, mid.z)),
-            '+z': Vector((mid.x, mid.y, hi.z)),
-        }
+        places = thing_places(context.region, context.region_data, work.chosen())
         for g in self.handles:
-            key = g.bone[6:]
-            p = spots[key] or spots['move']
-            at = location_3d_to_region_2d(context.region, context.region_data, o.matrix_world @ p)
+            at, g.off = places.get(g.bone[6:], (None, None))
             g.hide = at is None
             if at is not None:
-                if key == 'turn':
-                    at = at + Vector((look.px(48), 0))
+                g.origin = at + g.off if g.off.length > 1 else None
                 g.matrix_basis = Matrix.Translation((*at, 0))
 
 
@@ -194,7 +257,7 @@ class M3DS_GGT_lines(_Handles, bpy.types.GizmoGroup):
 
     @classmethod
     def poll(cls, context):
-        return _free_hands() and model.now.lines is not None and context.region_data.view_perspective == 'CAMERA'
+        return _free_hands() and model.now.matching and context.region_data.view_perspective == 'CAMERA'
 
     def setup(self, context):
         self.handles = []
@@ -229,10 +292,10 @@ def _changed(*_):
 
 
 def _gap(context):
-    """(height in metres, point on the body, point on the floor) when the open card is about the floor and this is one of its frames.
+    """(height in metres, point on the body, point on the floor) when the problem worked on is about the floor and this is one of its frames.
     Measured once per frame and change of the scene: the handles and the drawing of the view both ask on every redraw"""
     m = model.now
-    card = m.open_card if m.showing_cards and m.progress is None and not m.preview else None
+    card = m.in_hand if m.progress is None and not m.preview else None
     key = (_changes[0], context.scene.frame_current, id(card), m.asked, len(m.people))
     if _gap_seen[0] != key:
         _gap_seen[:] = [key, _measure_gap(context, card)]
@@ -452,6 +515,26 @@ def _draw_tools(region, view, m, wm):
         _draw_trail(region, view, m.trail)
     if m.placing == 'thing':
         _draw_footprint(region, view, m)
+
+
+PINNED = (0.29, 0.93, 0.76, 1)  # as the protected poses on the timeline: what stays where it is
+
+
+def _draw_pins(region, view):
+    """The place where each pinned hand and foot of the person is held, with a line to it on the frames where it is still somewhere else"""
+    from ..work.editing import handle_name, point
+
+    _, rig = picture.person()
+    for bone, place in model.now.pins.get(rig.name, {}).items() if rig else ():
+        at, now = (location_3d_to_region_2d(region, view, p) for p in (place, point(rig, bone)))
+        if at is None:
+            continue
+        if now is not None and (now - at).length > 1:
+            picture._line([now, at], PINNED, look.px(2))
+        picture._tris(picture._sign('box', at.x, at.y, look.px(5)), PINNED)
+        words = t('pinned_here', limb=handle_name(bone))
+        left = min(at.x + look.px(20), region.width - picture._width(words, 13) - look.px(24))
+        _tag(Vector((left, at.y - look.px(8))), words)
 
 
 def _draw_wipe(frame, m, ratio):

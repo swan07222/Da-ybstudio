@@ -37,7 +37,7 @@ class Measure:
         """{part: (begin, end)} of loose parts, from their boxes and from what hangs on what"""
         far, world = {}, {}
         for part, o in self.person.parts.items():
-            low, high = geometry.box_of(o)
+            low, high = geometry.box_of(o, [o])
             size, mid = [(high[i] - low[i]) * o.matrix_world.to_scale()[i] for i in range(3)], (low + high) / 2
             axis = 2 if part == HEAD else size.index(max(size))
             a, b = mid.copy(), mid.copy()

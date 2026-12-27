@@ -9,7 +9,7 @@ import traceback
 
 import bpy
 
-from .. import jobs, model, nowfile, status, texts
+from .. import jobs, model, nowfile, status, taskbar, texts
 from ..packcheck import Stop
 from .. import flow
 
@@ -43,6 +43,8 @@ class Going:
     state: str = WANTED
     card: str | None = None  # the problem and the frame the app asked for
     frame: int | None = None
+    look: bool = False  # only to look at: a read-only copy of its saved work
+    asked: bool = False  # by the app, whose window is in front: the taskbar button blinks once the shot is here
     since: float = field(default_factory=time.monotonic)
 
     @property
@@ -57,24 +59,29 @@ def go(going):
         bpy.app.timers.register(_go, first_interval=0.1, persistent=True)  # opening a file drops every other timer
 
 
-def want(package, card=None, frame=None):
-    """Open this shot as soon as nothing else runs"""
-    go(Going(package, card=card, frame=frame))
+def want(package, card=None, frame=None, look=False):
+    """The app asks for this shot: open it as soon as nothing else runs. look: read only"""
+    go(Going(package, card=card, frame=frame, look=look, asked=True))
 
 
 def _take_open_request():
     """app/settings/open.json: the app's "Open in Studio" for a shot, also while Studio is open already"""
     asked = nowfile.read_request(flow.bundle.settings)
     if asked:
-        want(asked['package'], asked['card'], asked['frame'])
+        want(**asked)
 
 
 def _go():
+    going = flow.going
     try:
         _go_once()
-    except Exception:  # noqa: BLE001 - a timer that raises is dropped, and going would never end
+    except Exception as exc:  # noqa: BLE001 - a timer that raises is dropped, and going would never end
         traceback.print_exc()
         flow.going = None
+        flow.say(Stop(*flow.WRONG, f'{type(exc).__name__}: {exc}{flow.where(exc)}'))
+    if going and going.asked and (flow.going is None or going.state in (LANDING, CHECKING)):
+        going.asked = False
+        taskbar.flash()  # the shot is here, or the reason why not
     return 0.3 if flow.going else None
 
 
@@ -83,6 +90,10 @@ def _go_once():
     going, m = flow.going, model.now
     if going is None:
         return
+    if m.peek and not (flow.working() or m.unfit or m.restart):
+        from ..work import desk  # a copy only to look at makes way: nothing in it is kept
+
+        desk.dispatch('back', '', bpy.context)
     if going.state == WANTED and time.monotonic() - going.since > PATIENCE:
         flow.going = None
         return flow.say(Stop(*texts.TEXTS[_why_not()], going.package))
@@ -99,7 +110,7 @@ def _why_not():
     m = model.now
     if m.unfit or m.restart:
         return 'open_waited_restart'
-    if m.peek or m.inspecting:
+    if m.inspecting:
         return 'open_waited_copy'
     return 'open_waited_preview' if m.preview or m.placing else 'open_waited_busy'
 
@@ -112,7 +123,25 @@ def _wanted(going, m):
     flow.look_again()
 
 
+def _look(going, m):
+    """Only to look at: the saved work of a shot, also of the open one, or a copy sent for review (jobs/.incoming/<folder>/<shot>)"""
+    from ..work import desk
+
+    flow.going = None
+    if '/' in going.package:
+        found = next((j for j in m.incoming if j.folder.parent.name + '/' + j.package == going.package), None)
+    else:
+        found = next((s.job for s in m.shots if s.name == going.package), None)
+    if found is None or found.problem:
+        return flow.say(found.problem if found else Stop(*texts.TEXTS['shot_gone'], going.package))
+    m.help = m.first = False
+    bpy.context.window_manager.m3ds_side = False  # beside it stood the video of the shot that was open
+    desk.peek(found)
+
+
 def _listed(going, m):
+    if going.look or '/' in going.package:  # the app's "Review" names a copy, never a working shot
+        return _look(going, m)
     if flow.job and flow.job.package == going.package:
         m.help = m.first = False
         if going.placed:
@@ -122,17 +151,6 @@ def _listed(going, m):
         if m.step < 3:
             m.step = min(3, m.reached)
         return
-    if (
-        '/' in going.package
-    ):  # the app's "Review": a read-only copy in jobs/.incoming/<folder>/<shot>, never a working shot
-        flow.going = None
-        found = next((j for j in m.incoming if j.folder.parent.name + '/' + j.package == going.package), None)
-        if found is None:
-            return flow.say(Stop(*texts.TEXTS['shot_gone'], going.package))
-        m.help = m.first = False
-        from ..work import desk
-
-        return desk.peek(found)
     index = next((i for i, s in enumerate(m.shots) if s.name == going.package), None)
     if index is None:
         flow.going = None

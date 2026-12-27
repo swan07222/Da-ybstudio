@@ -20,14 +20,23 @@ from .. import flow
 # ---------- The original behind the camera ----------
 
 
+def video_cameras():
+    """The cameras the original stands behind: that of the picture and, with camera cuts, those the markers name"""
+    s = bpy.context.scene
+    named = (s.camera, *(marker.camera for marker in s.timeline_markers))
+    return list(dict.fromkeys(c.data for c in named if c and c.type == 'CAMERA'))
+
+
 def show_video():
     """Put the original behind the camera. It is taken out again whenever the file is saved"""
     from .. import ui
 
-    camera = bpy.context.scene.camera
-    if not (flow.job and flow.job.video and camera and camera.type == 'CAMERA') or any(
-        b.image and b.image.name.startswith(flow.VIDEO) for b in camera.data.background_images
-    ):
+    without = [
+        c
+        for c in video_cameras()
+        if not any(b.image and b.image.name.startswith(flow.VIDEO) for b in c.background_images)
+    ]
+    if not (flow.job and flow.job.video and without):
         return
     image = next(
         (i for i in bpy.data.images if i.name == flow.VIDEO and _same_file(i.filepath, flow.job.video)), None
@@ -35,10 +44,12 @@ def show_video():
     if image is None:
         image = bpy.data.images.load(str(flow.job.video))
         image.name = flow.VIDEO
-    back = camera.data.background_images.new()
-    back.image, back.display_depth, back.frame_method = image, 'FRONT', 'FIT'
-    back.image_user.frame_duration, back.image_user.frame_start = flow.facts['frames'], bpy.context.scene.frame_start
-    back.image_user.use_auto_refresh = True
+    for camera in without:
+        back = camera.background_images.new()
+        back.image, back.display_depth, back.frame_method = image, 'FRONT', 'FIT'
+        user = back.image_user
+        user.frame_duration, user.frame_start = flow.facts['frames'], bpy.context.scene.frame_start
+        user.use_auto_refresh = True
     ui.set_video(bpy.context.window_manager, bpy.context)
     look.link_video()
 
@@ -52,6 +63,7 @@ def _same_file(path, other):
 def hide_video(keep=False):
     """Take the original out from behind the camera. keep: the loaded video stays in memory, unused, so that it need not be read
     again after a save; an unused picture is not written into the file. When something still uses it, it goes all the same"""
+    look.hold_video()
     for camera in bpy.data.cameras:
         for back in [b for b in camera.background_images if b.image and b.image.name.startswith(flow.VIDEO)]:
             camera.background_images.remove(back)
@@ -249,15 +261,29 @@ def _before_frame(*_):
     work.camera_hold()
 
 
+_playhead = [None]  # where it was when an undo or redo began
+
+
+@persistent
+def _before_undo(*_):
+    from .. import work
+
+    work.camera_rest(True)  # a camera number changed just now becomes its own step first: it is the one to undo
+    _playhead[0] = bpy.context.scene.frame_current
+    look.hold_video()
+
+
 @persistent
 def _after_undo(*_):
+    from .. import work
+
+    work._forget_camera()  # nothing from before the undo may be written into the camera of after it
     m = model.now
     m.motion_review = None
+    m.said = None  # it told of the change that is gone now
     if m.wipe:
         bpy.context.window_manager.m3ds_video = m.old_opacity
     m.wipe, m.wipe_image = False, None  # its picture may be gone from the file with the undo
-    from .. import work
-
     p = model.now.preview
     if p is not None:  # undone or redone past a shown fix (Ctrl+Z and Ctrl+Shift+Z drop it first): finished as not kept
         try:  # while what it holds is still there; its files are let go of either way
@@ -269,6 +295,12 @@ def _after_undo(*_):
     model.now.preview = None
     work.sync_people()
     show_video()
+    look.link_video()
+    # the step brings the playhead of the edit before it along. Only the edit goes or comes back: what is looked at stays (in Advanced
+    # a step can be a move of the playhead alone)
+    if look.is_simple() and _playhead[0] not in (None, bpy.context.scene.frame_current):
+        bpy.context.scene.frame_set(_playhead[0])
+    _playhead[0] = None
 
 
 @persistent
@@ -380,6 +412,8 @@ def _checked(result):
 
 def last_result():
     """The newest finished check of the open shot, and whether the work has changed since"""
+    from .. import work
+
     m = model.now
     last = flow.job.state.get('last') or {}
     folder = flow.job.work_dir / 'checks' / str(last.get('check', '-'))
@@ -387,7 +421,7 @@ def last_result():
     m.report = jobs.read_json(folder / 'checker-raw.qc.json')
     m.checked_stamp = last.get('stamp')
     m.failed = flow.job.state.get('failed')
-    m.cards = cards.cards(m.report, m.names()) if m.report else []
+    m.cards = cards.cards(m.report, m.names(), called=work.thing_names) if m.report else []
     m.card, m.cancelled, m.quick, m.full, m.said = 0, False, None, None, None
     m.issues = False
     _update_stale()
@@ -461,6 +495,8 @@ def reopen():
             person.kind = 'standard' if p.kind == 'standard' else 'kept'
         m.people.append(person)
     m.known, m.asked = {p.object: p for p in m.people}, 0
+    if people.quaternions(p.name for p in found):
+        m.unsaved = True
     flow.job.save_state(
         people=[
             {

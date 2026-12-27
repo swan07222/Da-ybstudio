@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import time
 
 from .. import cards, flow, look, texts
 from ..icons import sign
@@ -135,9 +136,8 @@ def trouble_box(layout, context, m):
 
 def passed_block(layout, context, m, result):
     """The check passed and the ZIP is made: what it is, then the one thing to do next"""
-    if m.practice:
+    if m.practice:  # the line at the top says what comes next
         ui.heading(layout, t('practice_done'), sign('good'))
-        ui.paragraph(layout, context, t('practice_next'))
         ui.button(layout, 'choose_real', 'm3ds.step', main=True, n=1)
         return
     job = flow.job
@@ -207,10 +207,14 @@ def submit_part(layout, context, m, about):
 def check(layout, context, m):
     from . import ui_work
 
-    ui.notes_box(layout, context, ui.open_shot(m))
+    unchecked = m.step == 4 and flow.job and flow.job.video is None
+    if (
+        unchecked or not m.to_fix
+    ):  # else they stand after the problems (card_list): the blue button of the first one stays on screen
+        ui.notes_box(layout, context, m)
     if m.quick and m.step != 4:
         ui_work.quick(layout, context, m)
-    elif flow.job and flow.job.video is None:
+    elif unchecked:
         ui.no_video(layout, context)
         ui_work.act(layout, 'quick_check', 'quick_check', main=not flow.is_task(flow.job))
         submit_part(layout, context, m, 'submit_unchecked')
@@ -227,7 +231,7 @@ def before_final(layout, context, m):
     ui.heading(layout, t('finish_title'))
     ui.paragraph(layout, context, t('quick_about'))
     if m.to_fix:
-        ui.do(layout, 'to_problems', 'issues', text=t('to_problems', n=len(m.to_fix)), main=True)
+        ui.do(layout, 'to_problems', 'issues', text=t('to_problems', n=sum(ui.left(m))), main=True)
     ui_work.check_button(layout, context, m, main=not m.to_fix)
     compare_video_button(layout, context, m)
 
@@ -237,7 +241,7 @@ def final(layout, context, m):
     from . import ui_work
 
     ui_work.said(layout, context)
-    n, result = len(m.to_fix), m.result or {}
+    result = m.result or {}
     outcome, old = result.get('outcome'), flow.changed()
     before_result(layout, context, m, outcome)
     if not outcome:
@@ -256,9 +260,7 @@ def final(layout, context, m):
     if again:
         ui.do(layout, 'check_again', 'check', main=True)
         ui_work.poses_line(layout, context)
-    if n or outcome != 'unfinished':
-        ui.heading(layout, count(n), sign('bad' if n else 'good'))
-    card_list(layout, context, m)
+    card_list(layout, context, m, '' if outcome == 'unfinished' else t('quick_notes' if m.cards else 'count_0'))
     score_box(layout, context, m)
     if outcome == 'passed':
         ui.paragraph(layout, context, t('no_proof'))
@@ -298,11 +300,6 @@ def unfinished(layout, context, m, result):
         ui.details(layout, context, m, m.card, more, 'error_details')
 
 
-def count(n):
-    """How many problems there are to fix, in words"""
-    return t('count_0') if not n else t('count_1') if n == 1 else t('count_n', n=n)
-
-
 def score_box(layout, context, m):
     """The score of the check and its parts"""
     points, total = cards.score(m.report or {})
@@ -313,7 +310,10 @@ def score_box(layout, context, m):
     history = _history_line(m)
     if history:
         ui.paragraph(box, context, history, inset=20)
-    grid = box.grid_flow(row_major=True, columns=2, even_columns=True, align=False)
+    columns = (
+        2 if context.region.width >= look.px(430) else 1
+    )  # "Scene and camera" has no room in half of a narrower strip
+    grid = box.grid_flow(row_major=True, columns=columns, even_columns=True, align=False)
     for part, got in points:
         if got is not None:
             ui.status_row(grid, t(part), f'{got:g}', 'good' if got >= 5 else 'warn' if got >= 4 else 'bad')
@@ -370,49 +370,82 @@ def coordinator_text(m, card, also=()):
     return '\n'.join(lines)
 
 
+TO_COMPARE = 'alignment_unverified'  # the card that asks to compare with the video: the poses are answered one by one (work.compare)
+
+
+def compared():
+    """How many poses of the open shot were compared with the video, once that is done; until then 0. Read once a second"""
+    from .. import work
+
+    return _cached('compared', (str(flow.job and flow.job.folder), int(time.monotonic())), work.poses_compared) or 0
+
+
+def answered(card):
+    """The card asks for something that is done: it is not open any more"""
+    return card.id == TO_COMPARE and card.level != 'fail' and bool(compared())
+
+
 def listing(m):
     """How the problems are listed: ({i: [the notes shown inside card i]}, {section: [i]}, is the section 'other' open, [i of the cards
     the arrows go through])"""
     inside = related(m.cards)
     folded = {j for js in inside.values() for j in js}
+    folded.update(i for i, c in enumerate(m.cards) if answered(c))
     part = {s: [i for i, c in enumerate(m.cards) if i not in folded and cards.section(c) == s] for s in cards.SECTIONS}
     opened = bool(m.show_others) or (not m.quick and (m.result or {}).get('outcome') == 'unfinished')
     return inside, part, opened, part['fix'] + part['look'] + (part['other'] if opened else [])
 
 
-def card_list(layout, context, m):
-    """The problems in three groups: to fix (everything that stops the ZIP is here), to look at yourself, and what the work did not cause
-    (closed: one line, until it is opened). One card is open; the arrows go through the groups that are shown"""
-    from ..scene import review_tools
+def which_line(layout, m, must, visible, none):
+    """The one line over the cards: which problem is open, "Problem 1 of 3", or how many there are while another card is open, and the
+    arrows to the cards before and after it. Only what must be fixed (must) counts as a problem. none: the words when nothing must"""
+    row = layout.row(align=True)
+    row.scale_y = ui.ACTION
+    if m.card in must:
+        text = t('finding_n', n=must.index(m.card) + 1, of=len(must))
+    else:
+        text = ui.words_of('n_problems', len(must)) if must else none
+    row.label(text=text, icon_value=sign('bad' if must else 'good') if text else 0, translate=False)
+    if len(visible) > 1:
+        at, arrows = visible.index(m.card), row.row(align=True)
+        arrows.scale_x = 1.4
+        arrows.operator('m3ds.card', text='', icon='TRIA_LEFT').n = visible[at - 1]
+        arrows.operator('m3ds.card', text='', icon='TRIA_RIGHT').n = visible[(at + 1) % len(visible)]
 
-    review_tools.draw_timeline(layout, context, m)
+
+def card_list(layout, context, m, none=''):
+    """The problems in three groups: to fix (everything that stops the ZIP is here, and after it what the reviewer asked for), to look at
+    yourself, and what the work did not cause (closed: one line, until it is opened). One card is open; the arrows go through the
+    groups that are shown. none: what the line over them says when nothing must be fixed"""
     inside, part, opened, visible = listing(m)
     m.card = next((i for i, js in inside.items() if m.card in js), m.card)
     if visible and m.card not in visible:
         m.card = visible[0]
-    if len(visible) > 1:
-        at = visible.index(m.card)
-        row = layout.row(align=True)
-        row.scale_y = ui.BIG
-        row.operator('m3ds.card', text='', icon='TRIA_LEFT').n = visible[at - 1]
-        row.label(text=t('finding_n', n=at + 1, of=len(visible)), translate=False)
-        row.operator('m3ds.card', text='', icon='TRIA_RIGHT').n = visible[(at + 1) % len(visible)]
-    for name in cards.SECTIONS:
-        shown = part[name]
-        if not shown:
-            continue
-        if name == 'look':
-            layout.label(text=t('group_look', n=len(shown)), icon='HIDE_OFF', translate=False)
-        elif name == 'other':
-            ui.fold_row(layout, t('group_other', n=len(shown)), opened).open = 'others'
-            if not opened:
-                continue
-            ui.paragraph(layout, context, t('group_other_about'), inset=20)
+    must = [i for i in part['fix'] if m.cards[i].level == 'fail']
+    if none or visible:
+        which_line(layout, m, must, visible, none)
+
+    def draw(shown):
         for i in shown:
             if i == m.card:
                 draw_card(layout, context, m, i, [m.cards[j] for j in inside.get(i, [])])
             else:
                 closed_card(layout, i, m.cards[i])
+
+    draw(must)
+    if must:  # with no problem left they stand at the top (check)
+        ui.notes_box(layout, context, m)
+    draw(part['fix'][len(must) :])
+    if part['look']:
+        layout.label(text=t('group_look', n=len(part['look'])), icon='HIDE_OFF', translate=False)
+        draw(part['look'])
+    if any(map(answered, m.cards)):
+        ui.heading(layout, t('compared_n', n=compared()), sign('good'))
+    if part['other']:
+        ui.fold_row(layout, t('group_other', n=len(part['other'])), opened).open = 'others'
+        if opened:
+            ui.paragraph(layout, context, t('group_other_about'), inset=20)
+            draw(part['other'])
 
 
 def closed_card(layout, i, card):
@@ -431,6 +464,8 @@ LABEL = {'you': 'improve', 'tool': 'by_tool', 'eyes': 'by_eye', 'video': 'from_v
 
 def draw_card(layout, context, m, i, also):
     """The open card. also: the notes shown inside it"""
+    from ..scene import review_tools
+
     card = m.cards[i]
     box = layout.box()
     must = card.level == 'fail' and card.group in ('you', 'tool')
@@ -453,6 +488,7 @@ def draw_card(layout, context, m, i, also):
     ui.button(row, 'how_to', 'm3ds.card', n=i, open='how', icon='HELP')
     if m.open == 'how':
         how_to(box, context, m, card)
+    review_tools.draw_frames(box, context, card)
     ui.details(box, context, m, i, '\n'.join(f'{c.id}: {c.message}' for c in (card, *also)))
     if m.open == 'details':
         copied = m.copied_card == card.id
@@ -475,6 +511,8 @@ def cost(m, card):
 
 def fix_button(box, context, m, card, must):
     """The one button that mends the problem, when there is one"""
+    from ..scene import review_tools
+
     # floating, clipping and a person out of place have a fix of one click: it is the blue button even on a warning
     first = (
         (must or card.fix in ('feet_on_floor', 'object_down', 'clip', 'place'))
@@ -492,6 +530,7 @@ def fix_button(box, context, m, card, must):
         ui.button(box, 'fix_' + card.fix, 'm3ds.work', main=first, what='fix', arg=card.fix)
         if card.fix == 'feet_on_floor':  # the button above: only the stretch of this problem
             ui.button(box, 'fix_feet_everywhere', 'm3ds.work', what='fix', arg='feet_everywhere')
+            review_tools.batch_button(box, m)
 
 
 def how_to(box, context, m, card):

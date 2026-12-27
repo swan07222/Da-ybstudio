@@ -117,7 +117,7 @@ def selection(scope):
     if scope == 'all':
         return s.frame_start, s.frame_end
     m = model.now
-    frames = m.preview.facts['frames'] if m.preview else m.cards[m.card].frames if m.cards else []
+    frames = m.preview.facts['frames'] if m.preview else m.in_hand.frames if m.in_hand else []
     return (min(frames), max(frames)) if frames else work.span()
 
 
@@ -151,6 +151,12 @@ def _review_range(context, arg):
         s.frame_set(a)
 
 
+def _use_frame(context, arg):
+    """arg 'from' or 'to': that end of the range is the frame in the picture; the first or last one when it is outside the shot"""
+    s = context.scene
+    setattr(context.window_manager, 'm3ds_' + arg, min(max(work.frame(), s.frame_start), s.frame_end))
+
+
 def _protect(context, arg):
     """The pose of this frame may not be changed, or may be again"""
     local(protected=sorted(set(model.now.local.get('protected', [])) ^ {work.frame()}))
@@ -173,7 +179,7 @@ def _range(context, arg):
     work._drop_before(p)
     p.finish(False)
     m.preview, m.play_range = None, None
-    work.preview(p.key, p.owners, ON_RANGE[p.key](root, rig, a, b, p), p.card)
+    work.preview(p.key, p.owners, ON_RANGE[p.key](root, rig, a, b, p), p.card, asked=(a, b), was=p.was)
 
 
 def _mark_scene(context, arg):
@@ -196,7 +202,9 @@ def _shift(root, rig, context, arg):
 @work.needs_rig
 def _single(root, rig, context, arg):
     f = work.frame()
-    shift_range(rig, [f] if f in P.pose_frames(rig) else [], int(arg))
+    if f not in P.pose_frames(rig):
+        return work.tell('no_pose_here')
+    shift_range(rig, [f], int(arg))
 
 
 @work.needs_rig
@@ -218,6 +226,7 @@ def _clear_trail(context, arg):
 ACTIONS = {
     'jump': _jump,
     'review_range': _review_range,
+    'use_frame': _use_frame,
     'protect': _protect,
     'zoom': lambda context, arg: timeline_zoom(arg),
     'speed': lambda context, arg: run_loop(float(arg)),

@@ -12,7 +12,7 @@ from bpy.props import BoolProperty, IntProperty, StringProperty
 from mathutils import Euler, Vector
 
 from .. import cards, checks, flow, look, model, texts
-from ..scene import pose_tools
+from ..scene import people, pose_tools
 from ..flow import redraw
 from ..packcheck import Stop
 from ..texts import Told, t
@@ -53,6 +53,8 @@ class M3DS_OT_step(Told, bpy.types.Operator):
         if self.n == 1 and context.window_manager.m3ds_side:
             context.window_manager.m3ds_side = False
         if self.n <= m.reached or self.n == m.step + 1:
+            if m.showing_cards:  # the tools go on with the problem that was open
+                m.by_hand = m.open_card
             m.step, m.reached, m.open, m.trouble = self.n, max(m.reached, self.n), '', None
             m.issues = False
             m.asks_video = m.asks_same = m.helped = ''
@@ -123,6 +125,8 @@ class M3DS_OT_simple(Told, bpy.types.Operator):
         if flow.job:
             from ..work import desk
 
+            if people.quaternions(p.object for p in model.now.people):  # a rig may have been changed over there
+                model.now.unsaved = True
             desk.audit()
         return {'FINISHED'}
 
@@ -180,9 +184,11 @@ class M3DS_OT_card(Told, bpy.types.Operator):
 
 
 class M3DS_OT_show(Told, bpy.types.Operator):
-    """Go to the worst frame of the open card, look through the camera and outline the body part"""
+    """Go to the worst frame of the open card, look through the camera and outline the body part. near: closer to it too; else the whole
+    picture stays"""
 
     bl_idname, bl_label, bl_options = 'm3ds.show', 'Show me', {'INTERNAL'}
+    near: BoolProperty(default=True)
 
     def execute(self, context):
         m = model.now
@@ -191,7 +197,8 @@ class M3DS_OT_show(Told, bpy.types.Operator):
         through_camera(True)
         point = problem_point()
         if point is not None:
-            zoom_to(point)
+            if self.near:
+                zoom_to(point, whole())
             m.flash = (point, time.monotonic())
             if not bpy.app.timers.is_registered(_flashing):  # a second press only starts the flash again
                 bpy.app.timers.register(_flashing, first_interval=0.04)
@@ -225,6 +232,23 @@ def _flashing():
     return 0.04
 
 
+def _meshes(name):
+    """What is seen of this person"""
+    root = bpy.data.objects.get(name or '')
+    return [o for o in ((root, *root.children_recursive) if root else ()) if o.type == 'MESH' and not o.hide_render]
+
+
+def _corners(objects):
+    """The corners of the boxes round these objects as they stand now, in the world"""
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    return [e.matrix_world @ Vector(c) for e in (o.evaluated_get(depsgraph) for o in objects) for c in e.bound_box]
+
+
+def _about(card):
+    """The body part or the thing a card is about, else None"""
+    return bpy.data.objects.get(f'{card.who}_{card.part}') or bpy.data.objects.get(card.object or '')
+
+
 def problem_point():
     """Where in the world the open card's problem is: its body part, the gap under the feet, or the middle of the person"""
     from ..picture import _gap
@@ -236,58 +260,69 @@ def problem_point():
     gap = _gap(bpy.context)
     if gap:
         return gap[1]
-    part = bpy.data.objects.get(f'{card.who}_{card.part}') or bpy.data.objects.get(card.object or '')
-    root = bpy.data.objects.get(card.who or '')
-    meshes = (
-        [part]
-        if part and part.type == 'MESH'
-        else [o for o in ((root, *root.children_recursive) if root else ()) if o.type == 'MESH' and not o.hide_render]
-    )
-    if not meshes:
-        return None
-    depsgraph = bpy.context.evaluated_depsgraph_get()
-    points = [
-        e.matrix_world @ Vector(c) for e in (o.evaluated_get(depsgraph) for o in meshes[:20]) for c in e.bound_box
-    ]
-    return sum(points, Vector()) / len(points)
+    part = _about(card)
+    points = _corners([part] if part and part.type == 'MESH' else _meshes(card.who)[:20])
+    return sum(points, Vector()) / len(points) if points else None
 
 
-def zoom_to(point, times=2.2):
-    """In the camera view: about twice as close, with the point in the middle"""
+def whole():
+    """The corners of what stays in view while Show me goes closer: the whole person, so that it is plain who it is, else the thing"""
+    card = model.now.open_card
+    return _corners(_meshes(card.who) or [o for o in (_about(card),) if o and o.type == 'MESH'])
+
+
+NEAR, FAR = 2.2, 0.4  # Show me goes so much closer at most, or away, when the problem is outside the picture
+EDGE = 0.07  # of the view stays free on each side
+
+
+def closer(box, point, view, frame):
+    """(how much closer, what stands in the middle) to look at the point with the whole box in view. box (x0, y0, x1, y1), point and the
+    middle are places in the camera's picture (0 to 1), view and frame the sizes of the view and of the whole picture in it"""
+    sides = [(min(box[k], point[k]), max(box[k + 2], point[k]), view[k], frame[k]) for k in (0, 1)]
+    times = min(NEAR, *(room * (1 - 2 * EDGE) / max(1e-6, (b - a) * size) for a, b, room, size in sides))
+    middle = []
+    for p, (a, b, room, size) in zip(point, sides):
+        half = room * (0.5 - EDGE) / (size * times)  # of what is seen then
+        middle.append(min(max(p, b - half), a + half))
+    return times, middle
+
+
+def _box(scene, points):
+    """What these places in the world take up of the camera's picture: (x0, y0, x1, y1) in it, the whole of it when that is not plain"""
+    from bpy_extras.object_utils import world_to_camera_view
+
+    seen = [world_to_camera_view(scene, scene.camera, p) for p in points]
+    if not seen or min(p.z for p in seen) <= 0:
+        return 0, 0, 1, 1
+    low = [max(0, min(p[k] for p in seen)) for k in (0, 1)]
+    high = [min(1, max(p[k] for p in seen)) for k in (0, 1)]
+    return (*low, *high) if low[0] < high[0] and low[1] < high[1] else (0, 0, 1, 1)
+
+
+def zoom_to(point, around=()):
+    """From the whole picture in the camera view: closer to the point, as far as everything around it (places in the world) stays in view"""
     from bpy_extras.object_utils import world_to_camera_view
 
     area, scene = look.areas().get('view'), bpy.context.scene
-    if not (area and scene.camera):
+    region = next((r for r in area.regions if r.type == 'WINDOW'), None) if area else None
+    if not (region and scene.camera):
         return
-    view = area.spaces.active.region_3d
-    p = world_to_camera_view(scene, scene.camera, point)
+    view, p = area.spaces.active.region_3d, world_to_camera_view(scene, scene.camera, point)
     if p.z <= 0:
         return
-    z0 = view.view_camera_zoom
-    view.view_camera_zoom = min(600, 50 * (math.sqrt(times) * (math.sqrt(2) + z0 / 50) - math.sqrt(2)))
-    view.view_camera_offset = ((p.x - 0.5) / 2.2, (p.y - 0.5) / 2.2)  # a first guess; _centre puts it right once drawn
+    render = scene.render
+    aspect = render.resolution_x * render.pixel_aspect_x / (render.resolution_y * render.pixel_aspect_y)
+    wide = min(region.width, region.height * aspect)  # the whole picture in the view (through_camera)
+    size, frame = (region.width, region.height), (wide, wide / aspect)
+    times, middle = closer(_box(scene, around), p[:2], size, frame)
+    if times < FAR or 1 / 1.1 < times < 1.1:  # as good as the whole picture, which stays then
+        return
+    root = math.sqrt(2)
+    scale = (root + view.view_camera_zoom / 50) ** 2 / 4  # Blender's own scale of the camera view
+    view.view_camera_zoom = min(600, 50 * (2 * math.sqrt(scale * times) - root))
+    view.view_camera_offset = [(middle[k] - 0.5) * frame[k] / (2 * scale * size[k]) for k in (0, 1)]
     model.now.zoomed = True
     area.tag_redraw()
-    tries = [4]
-
-    def centre():
-        from bpy_extras.view3d_utils import location_3d_to_region_2d
-
-        region = next((r for r in area.regions if r.type == 'WINDOW'), None)
-        at = location_3d_to_region_2d(region, view, point) if region else None
-        tries[0] -= 1
-        if at is None or not model.now.zoomed:
-            return None
-        dx, dy = at.x - region.width / 2, at.y - region.height / 2
-        if (abs(dx) < 8 and abs(dy) < 8) or tries[0] < 0:
-            return None
-        zoomfac = (math.sqrt(2) + view.view_camera_zoom / 50) ** 2 / 4  # Blender's own scale of the camera view
-        ox, oy = view.view_camera_offset
-        view.view_camera_offset = (ox + dx / (zoomfac * region.width), oy + dy / (zoomfac * region.width))
-        area.tag_redraw()
-        return 0.05
-
-    bpy.app.timers.register(centre, first_interval=0.05)
 
 
 # button -> what it does; the work is in flow.py
@@ -399,6 +434,7 @@ class M3DS_OT_do(Told, bpy.types.Operator):
     what: StringProperty()
     TIPS = {'help': 'stuck_tip', 'close_help': 'stuck_tip', 'save': 'save_tip'}  # the others: tip_do_<what>
     ASKS = ('install_update', 'go_back')  # a pressed button asks first: ask_<what>, _about, _go
+    ENDS = ('check', 'submit')  # these ask only while a request of the reviewer is open
 
     @classmethod
     def description(cls, context, properties):
@@ -406,9 +442,18 @@ class M3DS_OT_do(Told, bpy.types.Operator):
         return t(key) if key in texts.TEXTS else ' '
 
     def invoke(self, context, event):
-        if self.what not in self.ASKS:
-            return self.execute(context)
-        return ask(self, context, event, 'ask_' + self.what, version=asked_version(self.what))
+        if self.what in self.ASKS:
+            return ask(self, context, event, 'ask_' + self.what, version=asked_version(self.what))
+        asked = ui.left(model.now)[1] if self.what in self.ENDS else 0
+        if asked:
+            return ask(self, context, event, 'ask_' + self.what, what=ui.words_of('n_requests', asked))
+        return self.execute(context)
+
+    def cancel(self, context):
+        """The question was not answered with a yes: back to the requests it was about"""
+        if self.what in self.ENDS:
+            context.window_manager.m3ds_fold_notes = True
+            redraw()
 
     def execute(self, context):
         DO[self.what]()
@@ -533,6 +578,9 @@ def show_card():
     """Stand on the open card's worst frame and outline what it is about"""
     m = model.now
     card = m.open_card if m.showing_cards else None
+    if card and ui.answered(card):  # it is listed no more: the first one that is, or none
+        m.card = next(iter(ui.listing(m)[3]), m.card)
+        card = m.open_card if not ui.answered(m.open_card) else None
     if card is None:
         return mark(set())
     if flow.job and not m.preview:
@@ -548,7 +596,7 @@ def show_card():
     wm = bpy.context.window_manager
     if needs_eyes(card) and has_original() and not wm.m3ds_side and not m.no_auto_side and m.preview is None:
         wm.m3ds_side = True
-    part = bpy.data.objects.get(f'{card.who}_{card.part}') or bpy.data.objects.get(card.object or '')
+    part = _about(card)
     if part:
         mark({part})
     else:
@@ -614,8 +662,8 @@ def use_language():
 
 
 def has_original():
-    """The open shot has its original video (a sample screen shows one too)"""
-    return flow.job is None or flow.job.video is not None
+    """The open shot has its original video (a sample screen shows one too; a read-only copy comes without)"""
+    return flow.job.video is not None if flow.job else not model.now.peek
 
 
 def side_changed(self, context):
@@ -635,10 +683,9 @@ def side_changed(self, context):
 
 
 def set_video(self, context):
-    camera = context.scene.camera
-    if camera:
-        camera.data.show_background_images = self.m3ds_video > 0
-        for image in camera.data.background_images:
+    for camera in flow.video_cameras():
+        camera.show_background_images = self.m3ds_video > 0
+        for image in camera.background_images:
             image.alpha = self.m3ds_video / 100
 
 
@@ -655,4 +702,6 @@ def step_tip(n):
         if not m.all_named():
             return t('step_wait_names')
         return t('step_wait_begin') if n == 3 or m.step == 2 else t('step_wait_find', b=t('quick_check'))
+    if n == 3 and any(ui.left(m)):
+        return t('to_problems', n=sum(ui.left(m)))
     return t(f'step_tip_{n}') if n in (1, 2, 3, 4) else ' '

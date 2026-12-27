@@ -89,9 +89,12 @@ def move_person(root, rig, change, off, any_location=False):
     if first and scene.frame_start not in need:
         need.add(scene.frame_start)
         want.setdefault(scene.frame_start, was[min(was)])
-    spare = set(change) - need
+    # also the keys between two frames (of a file whose speed was changed): the way goes straight from one frame that is needed to the next
+    stretches = runs(change)
     for c in mine.values():
-        drop_keys(c, lambda x: round(x) in spare)
+        drop_keys(
+            c, lambda x: any(a <= x <= b for a, b in stretches) and not (round(x) in need and abs(x - round(x)) < 0.01)
+        )
         c.update()
     for f in sorted(need):
         if not still:
@@ -124,19 +127,37 @@ def shift(root, rig, change):
     move_person(root, rig, dict(change), 0.001)
 
 
+def _coming(a, b, before, after, lo, hi):
+    """{frame: weight 0..1}: 1 from a to b, coming smoothly over so many frames before and going over so many after; only from lo to hi"""
+    out = {}
+    for f in range(max(lo, a - before), min(hi, b + after) + 1):
+        x = 1 - (a - f) / (before + 1) if f < a else 1 - (f - b) / (after + 1) if f > b else 1.0
+        out[f] = x * x * (3 - 2 * x)
+    return out
+
+
 def _eased(stretches, size, ease, first, last, bounds=None):
     """{frame: weight 0..1}: 1 on the stretches, coming and going smoothly over ease frames around them"""
     w = {}
     for a, b in stretches:
-        lo, hi = bounds(a) if bounds else (first, last)
-        for f in range(max(lo, a - ease), min(hi, b + ease) + 1):
-            if a <= f <= b:
-                x = 1.0
-            else:
-                x = 1 - (a - f) / (ease + 1) if f < a else 1 - (f - b) / (ease + 1)
-                x = x * x * (3 - 2 * x)
+        for f, x in _coming(a, b, ease, ease, *(bounds(a) if bounds else (first, last))).items():
             w[f] = max(w.get(f, 0.0), x)
     return w
+
+
+def _offsets(moves):
+    """{frame: offset} of a move that is another one on each stretch ({(first, last): Vector}): all of it on the stretch, coming and going
+    smoothly around it, within its camera shot. Between two stretches close together it goes over from the one to the other: they never add
+    up to more than the larger of them"""
+    out, known, stretches = {}, F.cuts(), sorted(moves)
+    for n, (a, b) in enumerate(stretches):
+        by, (lo, hi) = moves[a, b], F.bounds(a, known)
+        ease = _ease_for(by.length)
+        before = min([ease] + [a - end - 1 for _, end in stretches[:n] if end >= lo])
+        after = min([ease] + [start - b - 1 for start, _ in stretches[n + 1 :] if start <= hi])
+        for f, w in _coming(a, b, before, after, lo, hi).items():
+            out[f] = out.get(f, Vector()) + by * w
+    return out
 
 
 def _ease_for(metres):
@@ -144,13 +165,13 @@ def _ease_for(metres):
 
 
 def _together(frames, gap=3):
-    """Runs of frames, with short gaps closed"""
-    out = []
-    for a, b in runs(frames):
-        if out and a - out[-1][1] <= gap:
-            out[-1][1] = b
+    """Runs of frames, with short gaps closed, each within one camera shot"""
+    out, known = [], F.cuts()
+    for f in sorted(frames):
+        if out and f - out[-1][1] <= gap and F.bounds(f, known)[0] <= out[-1][1]:
+            out[-1][1] = f
         else:
-            out.append([a, b])
+            out.append([f, f])
     return out
 
 

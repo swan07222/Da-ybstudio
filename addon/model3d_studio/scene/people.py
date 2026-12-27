@@ -11,7 +11,7 @@ import re
 
 import bpy
 
-from . import bodies
+from . import bodies, pose_keys
 from .fcurves import curves as curves, own_action as own_action
 from .people_build import build, difference
 from .people_limits import KEEP, NEAR
@@ -369,6 +369,13 @@ def _compare(measures, copies, frames, scene):
         _, peak = max((0, frames[0]), *((max(g[i]), frames[i]) for i in range(count)))
         out.append((off, peak))
     return out
+
+
+def quaternions(names):
+    """The people of these names who are on the standard rig turn by quaternions from now on: so the tools read and save their poses. True
+    when somebody did not, and the file is another one now"""
+    rigs = [rig_of(bpy.data.objects.get(name)) for name in names]
+    return any([pose_keys.by_quaternions(rig) for rig in rigs if pose_keys.is_standard(rig)])
 
 
 def prepare_people(doc, scene, only=None):

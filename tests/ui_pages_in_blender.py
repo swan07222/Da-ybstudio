@@ -161,6 +161,12 @@ def models():
         work(m)
         m.trouble = {'text': ['没有保存', 'Not saved'], 'details': '', 'retry': 'save'}
 
+    def several_fixed(m):  # a change shown for two people, one of whom needed nothing
+        work(m)
+        people = {'A': {1, 2}, 'B': set()}
+        facts = {'frames': [1, 2], 'cm': 20.0, 'per_actor': people, 'left_out': {'B': 'only_jumps'}, 'notes': []}
+        m.preview = SimpleNamespace(key='batch_feet', card=None, shown='after', size=0, facts=facts)
+
     def gone_page(m):
         work(m)
         m.page = 'no_such_page'
@@ -231,9 +237,15 @@ def pages():
 def open_ones(context):
     """The pages of an open shot: they draw, and the button named at the top of the strip is one of them"""
     failed = []
-    kept = {name: getattr(flow, name) for name in ('job', 'changed', 'is_task', 'submit_state')}
+    kept = {name: getattr(flow, name) for name in ('job', 'changed', 'is_task', 'submit_state', 'task_words')}
     poses, work.poses_to_compare = work.poses_to_compare, lambda: 12
     flow.is_task = lambda j: bool(j) and j.task
+    said = {
+        'instructions': 'Keep the left hand on the table.\nThe head stays still.',
+        'due': '2026-01-05',
+        'urgent': True,
+    }
+    flow.task_words = lambda: said if flow.is_task(flow.job) else None
     try:
         for name, job, make, changed in open_shots():
             for sending in SENDING if job.task else SENDING[:1]:

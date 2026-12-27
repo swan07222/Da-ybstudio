@@ -25,8 +25,9 @@ def load(folder):
             'working',
             True,
             [
-                '人物在接近结尾时离开了地面。其他地方不要改。',
-                'The person is above the floor near the end. Keep everything else the same.',
+                '人物在接近结尾时离开了地面。\n第 12 到 20 帧，左手要放在桌子上面。\n0:01.2 时头要看向桌子。',
+                'The person is above the floor near the end.\nFrames 12 to 20: the left hand belongs on top of the table.\n'
+                'At 0:01.2 the head looks at the table.',
             ],
             1,
         ),

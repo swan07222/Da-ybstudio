@@ -2,6 +2,8 @@
 
 // Studio's Python (studio.py), run with Blender's own, and what it may know of this PC
 
+const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
 const { cancelled } = require('../common/errors');
@@ -21,8 +23,9 @@ function toolEnv(root, base = process.env) {
     return { ...env, PATH: `${windows}\\System32;${windows}`, TEMP: path.join(root, 'tmp'), TMP: path.join(root, 'tmp'), PYTHONUTF8: '1', PYTHONNOUSERSITE: '1', PYTHONDONTWRITEBYTECODE: '1', PYTHONIOENCODING: 'utf-8', YB_MAYA_ENV: mayaEnv(base) };
 }
 
-/** studio.py with Blender's Python: its standard output, when it ends. onLine: each whole line as it comes. signal: stops it */
-function studioPy(root, args, { timeout = 60 * 60e3, onLine = null, signal = undefined } = {}) {
+/** studio.py with Blender's Python: its standard output, when it ends. onLine: each whole line as it comes. signal: stops it. low: it and
+ * what it starts run only while the PC has nothing better to do */
+function studioPy(root, args, { timeout = 60 * 60e3, onLine = null, signal = undefined, low = false } = {}) {
     if (signal && signal.aborted) return Promise.reject(cancelled());
     const python = pythonOf(findBlender(root));
     if (!python) return Promise.reject(noBlender());
@@ -32,6 +35,7 @@ function studioPy(root, args, { timeout = 60 * 60e3, onLine = null, signal = und
             else if (err) reject(Object.assign(new Error(String(stderr || err.message).slice(-2000)), { code: err.killed ? 'timeout' : 'tool' }));
             else resolve(String(stdout));
         });
+        if (low && proc.pid) { try { os.setPriority(proc.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch (_) { /* it has ended already */ } }
         if (onLine && proc.stdout) {
             let rest = '';
             proc.stdout.on('data', (text) => {
@@ -57,4 +61,7 @@ async function ask(root, args, { onPercent = null, ...options } = {}) {
     }
 }
 
-module.exports = { toolEnv, ask };
+/** The tool that is in place has that command: it is an older one when the person went back to the version before */
+const knows = (root, word) => { try { return fs.readFileSync(path.join(root, 'app', 'studio.py'), 'utf8').includes(`'${word}'`); } catch (_) { return false; } };
+
+module.exports = { toolEnv, ask, knows };

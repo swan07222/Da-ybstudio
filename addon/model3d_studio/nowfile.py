@@ -28,7 +28,7 @@ import uuid
 from . import fsutil
 
 FILE = 'now.json'
-OPEN = 'open.json'  # the app asks Studio to open a shot: {"package": ..., "at": ..., "card": ..., "frame": ...} (card, frame: optional)
+OPEN = 'open.json'  # the app asks Studio to open a shot: {"package", "at"} and, if it wants, "card", "frame", "look"
 CARD = re.compile(r'[a-z0-9_]{1,60}')  # a finding id of the checker
 MOST_FRAMES = 1_000_000
 STEPS = {1: 'choose', 2: 'prepare', 3: 'work', 4: 'check'}
@@ -71,8 +71,9 @@ def write(folder, value):
 
 def read_request(folder):
     """What the app asked for in app/settings/open.json, and the request taken away: None, or
-    {"package": "p1_t001-1", "card": "foot_slide" | None, "frame": 137 | None}. card is the finding id of the problem to stand on
-    (the app takes it from the shot's last check), frame a frame to go to; both are only asked, Studio decides"""
+    {"package": "p1_t001-1", "card": "foot_slide" | None, "frame": 137 | None, "look": False}. card is the finding id of the problem to
+    stand on (the app takes it from the shot's last check), frame a frame to go to; both are only asked, Studio decides. look: the saved
+    work is only to be looked at (it is submitted), read only"""
     file = Path(folder) / OPEN
     # claimed first by renaming it: a request the app writes while this one is read is a new file, never deleted unread
     claimed = file.with_name(f'{OPEN}.{os.getpid()}-{uuid.uuid4().hex[:8]}.taken')
@@ -101,6 +102,7 @@ def read_request(folder):
         'frame': frame
         if isinstance(frame, int) and not isinstance(frame, bool) and 0 <= frame <= MOST_FRAMES
         else None,
+        'look': value.get('look') is True,
     }
 
 

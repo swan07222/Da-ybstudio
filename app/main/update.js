@@ -1,7 +1,7 @@
 'use strict';
 
 // Studio keeps itself up to date: looked for a little after the start and every few hours, fetched in the background, installed when the
-// window is closed (or at once, with "Restart now"). Help has the switch; off, Studio asks the internet for nothing by itself
+// window is closed (or at once, with "Restart now"). Settings have the switch; off, Studio asks the internet for nothing by itself
 
 const { app, net } = require('electron');
 const path = require('path');
@@ -22,6 +22,7 @@ const engine = () => {
         have: { tool: app.getVersion(), bundleRevision },
         feed,
         blender: () => (readJson(path.join(state.root, 'app', 'version.json')) || {}).blender,
+        pc: () => (readJson(path.join(state.root, 'app', 'settings', 'pc.json')) || {}).id || '',
         fetch: (...args) => net.fetch(...args), // through the proxy Windows is set to
         onChange: () => send('update', made.view()), // not a change of the shots: they are not read again for it
         log: (what, text) => studio.log(state.root, what, text)
@@ -49,7 +50,7 @@ function setAutoUpdate(on) {
 }
 
 /** The person asked. → view(), or null when this Studio has nowhere to look */
-const lookNow = async () => (feed ? engine().check() : null);
+const lookNow = async () => (feed ? engine().check({ by: true }) : null);
 const stopLooking = () => { if (made) made.stop(); };
 
 /** Studio is closing. A Windows that shuts down is not held up */

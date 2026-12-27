@@ -95,6 +95,26 @@ class Space(Shots):
         self.assertTrue((root / '.open-young').is_dir() and (self.bundle.temp / 'submit').is_dir())
         self.assertTrue((self.bundle.temp / 'window.log').is_file())
 
+    def test_what_the_window_left_goes_after_a_day(self):
+        temp, old = self.bundle.temp, time.time() - 30 * 86400
+        half = temp / 'task-1234abcd-t3/p1_t001-1/target/original.mp4.part'  # a broken download
+        goes_on = temp / 'task-1234abcd-t4/p1_t002-1/target/original.mp4.part'  # one tried again just now
+        seen, sent, waits = temp / 'watch-t3.mp4', temp / 'submit/p1_t001-1.blend', temp / 'submit/p1_t002-1.blend'
+        for file in (half, goes_on, seen, sent, waits):
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(b'1234567890')
+            for path in (file, *file.parents):
+                if path == temp:
+                    break
+                os.utime(path, (old, old))
+        os.utime(goes_on)
+        jobs.write_json(self.bundle.settings / 'workspace.json', {'waiting': {'t2': {'file': str(waits)}}})
+        self.assertEqual(space.sizes(self.bundle)['leftovers'], 30)
+        self.assertEqual(space.clean(self.bundle), {'freed': 30})
+        self.assertFalse(half.exists() or seen.exists() or sent.exists())
+        self.assertTrue(goes_on.is_file())
+        self.assertTrue(waits.is_file(), 'finished work that waits for the owner is not thrown away')
+
     def test_a_cut_off_check_does_not_block_another_version(self):
         job = self.shot()
         job.save_state(running='251212090000')

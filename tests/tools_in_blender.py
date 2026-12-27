@@ -122,6 +122,9 @@ def story():
     picture_of('01-work')
     yield from keyboard(wm, s, m)
     yield from posing(wm, s, m)
+    yield from refused(wm, s, m)
+    yield from taking(wm, s, m)
+    yield from small_person(wm, s, m)
     yield from people(wm, s, m)
     yield from room(wm, s, m)
     yield from camera(wm, s, m)
@@ -137,6 +140,81 @@ def key(name, **more):
     w.event_simulate(type='MOUSEMOVE', value='NOTHING', x=x, y=y)
     for value in ('PRESS', 'RELEASE'):
         w.event_simulate(type=name, value=value, x=x, y=y, **more)
+
+
+def ruler(frames, high=None):
+    """Press in the ruler of the timeline, over the first of these frames, move to the others, let go. high: not in the ruler, but this
+    share of the timeline's height above its lower edge"""
+    area = look.areas()['time']
+    region = next(r for r in area.regions if r.type == 'WINDOW')
+    w = bpy.context.window_manager.windows[0]
+
+    def simulate(kind, value, frame):
+        x = region.view2d.view_to_region(frame, 0, clip=False)[0]
+        w.event_simulate(
+            type=kind,
+            value=value,
+            x=int(region.x + max(2, min(region.width - 3, x))),
+            y=region.y + int(region.height * high if high else region.height - look.px(8)),
+        )
+
+    simulate('MOUSEMOVE', 'NOTHING', frames[0])
+    yield 0.15
+    simulate('LEFTMOUSE', 'PRESS', frames[0])
+    yield 0.15
+    for frame in frames[1:]:
+        simulate('MOUSEMOVE', 'NOTHING', frame)
+        yield 0.15
+    simulate('LEFTMOUSE', 'RELEASE', frames[-1])
+    yield 0.3
+
+
+def frames(s):
+    """Left, Right and the ruler: they stay in the shot, and Ctrl+Z is for the last edit, wherever the playhead has gone since"""
+
+    def sitting(f=20):
+        here = s.frame_current
+        s.frame_set(f)
+        now = P.values(rig())
+        s.frame_set(here)
+        return max(abs(a - b) for k, v in now.items() for a, b in zip(v, before[k])) > 1e-3
+
+    s.frame_set(20)
+    before = P.values(rig())
+    for name, away in (
+        ('three presses of Right', lambda: [key('RIGHT_ARROW') for _ in range(3)] and ()),
+        ('a drag in the ruler', lambda: ruler((20, 21, 23))),
+    ):
+        s.frame_set(20)
+        press('ready_pose', 'sit')
+        yield 0.2
+        yield from away()
+        yield 0.4
+        expect(name + ' go to frame 23', s.frame_current == 23 and sitting(), s.frame_current)
+        key('Z', ctrl=True)
+        yield 0.4
+        expect('after them one Ctrl+Z undoes the pose', not sitting() and s.frame_current == 23, s.frame_current)
+        key('RIGHT_ARROW')
+        yield 0.3
+        key('Z', ctrl=True, shift=True)
+        yield 0.4
+        expect('and Ctrl+Shift+Z brings it back', sitting() and s.frame_current == 24, s.frame_current)
+        key('Z', ctrl=True)
+        yield 0.4
+    for name, start, more, end in (
+        ('RIGHT_ARROW', s.frame_end - 1, {}, s.frame_end),
+        ('LEFT_ARROW', s.frame_start + 1, {}, s.frame_start),
+        ('RIGHT_ARROW', 20, {'shift': True}, s.frame_end),
+        ('LEFT_ARROW', 20, {'shift': True}, s.frame_start),
+    ):
+        s.frame_set(start)
+        for _ in range(3):
+            key(name, **more)
+        yield 0.4
+        expect(f'{name} {more or ""} stops at frame {end}', s.frame_current == end, s.frame_current)
+    yield from ruler((40, s.frame_end + 30))
+    expect('the ruler stops at the last frame', s.frame_current == s.frame_end, s.frame_current)
+    s.frame_set(20)
 
 
 def keyboard(wm, s, m):
@@ -161,11 +239,16 @@ def keyboard(wm, s, m):
         v.view_perspective,
         s.frame_current,
     )
+    expect('H opens the list of keys', picture.legend_on())
     picture_of('01-keys')
+    key('H')
+    yield 0.3
+    expect('and H puts it away', not picture.legend_on())
     for name, frame in (('RIGHT_ARROW', 21), ('LEFT_ARROW', 20), ('UP_ARROW', 24), ('DOWN_ARROW', 12)):
         key(name)
         yield 0.3
         expect(f'key {name}', s.frame_current == frame, s.frame_current)
+    yield from frames(s)
     key('SPACE')
     yield 0.5
     expect('Space plays', bpy.context.screen.is_animation_playing)
@@ -354,6 +437,101 @@ def posing(wm, s, m):
     yield 0.2
 
 
+def refused(wm, s, m):
+    """A circle that may not be taken says why, and the press is not taken for a click on what lies behind it, which would end the answer"""
+    s.frame_set(s.frame_end + 12)
+    yield 0.4
+    yield from drag(on_screen(hand('L')), (30, 10))
+    expect('after the last frame a circle says why', said() == 'outside_shot' and wm.m3ds_tab == 'people', said())
+    picture_of('02-outside')
+    s.frame_set(20)
+    yield 0.2
+
+
+def taking(wm, s, m):
+    """A circle taken while the frames play slowly stands still with them. A pinned hand has its sign and its button, and is not taken"""
+    wm.m3ds_from, wm.m3ds_to = 12, 30
+    s.frame_set(20)
+    bpy.ops.m3ds.desk(action='speed', arg='0.25')
+    first = s.frame_current
+    for _ in range(20):  # longer on a busy PC
+        yield 0.2
+        if s.frame_current > first + 1:
+            break
+    expect('¼× plays', m.play_range is not None and s.frame_current > first, first, s.frame_current)
+    b = rig().pose.bones['pelvis']
+    at = on_screen(rig().matrix_world @ ((b.head + b.tail) / 2))
+    for x in (0, 1):
+        mouse('MOUSEMOVE', 'NOTHING', (at[0] + x, at[1]))
+        yield 0.15
+    mouse('LEFTMOUSE', 'PRESS', at)
+    yield 0.1
+    taken = s.frame_current
+    for k in range(1, 7):
+        mouse('MOUSEMOVE', 'NOTHING', (at[0] + 6 * k, at[1] + 2 * k))
+        yield 0.1
+    mouse('LEFTMOUSE', 'RELEASE', (at[0] + 36, at[1] + 12))
+    yield 0.4
+    expect(
+        'a circle taken while they play is saved on the frame it was taken on',
+        m.said == ('pose_saved', {'n': taken}) and s.frame_current == taken and m.play_range is None,
+        taken,
+        s.frame_current,
+        m.said,
+    )
+    undo()
+    yield 0.2
+    s.frame_set(20)
+    wm.studio_handle = 'hand_ik.L'
+    bpy.ops.m3ds.desk(action='pin')
+    yield 0.4
+    picture_of('02-pinned')
+    s.frame_set(4)
+    yield 0.4
+    was = hand('L').copy()
+    yield from drag(on_screen(was), (50, 40))
+    expect('a pinned hand is not taken', said() == 'pin_stays' and (hand('L') - was).length < 1e-5, said())
+    picture_of('02-pinned-elsewhere')
+    press('unpin', 'hand_ik.L')
+    expect('and is let go', not m.pins.get(rig().name), m.pins)
+
+
+def small_person(wm, s, m):
+    """Side by side in the largest text: the circles are small as the person is, and the mouse takes the right one all the same"""
+    look.set_size(150)
+    wm.m3ds_side = True
+    yield 0.3
+    yield from ready()
+    yield 0.8
+
+    def half():
+        """The video beside the camera view: is it there, and how large"""
+        space = next(
+            a for a in bpy.context.window_manager.windows[0].screen.areas if a.type == 'IMAGE_EDITOR'
+        ).spaces.active
+        return [space.image and space.image.name, round(space.zoom[0], 3)]
+
+    fitted = half()
+    for bone in ('hand_ik.R', 'foot_ik.L', 'shin.R'):
+        s.frame_set(4)
+        yield 0.2
+        before = P.values(rig())
+        yield from drag(on_screen(rig().matrix_world @ rig().pose.bones[bone].head), (16, 8))
+        expect(f'{bone} of a small person', wm.studio_handle == bone and not steady(before), wm.studio_handle, said())
+        picture_of(f'02-small-{bone}')
+        key('Z', ctrl=True)
+        yield 0.3
+        expect('Ctrl+Z leaves the video beside it as it was', half() == fitted and fitted[1] < 0.9, fitted, half())
+    m.unsaved = True
+    expect('and so does a save', flow.save() and half() == fitted, fitted, half())
+    look.set_size(100)
+    wm.m3ds_side = False
+    yield 0.3
+    yield from ready()
+    yield 0.8
+    s.frame_set(20)
+
+
 def people(wm, s, m):
     press('page', 'add_remove')
     yield 0.3
@@ -408,6 +586,18 @@ def room(wm, s, m):
         S.size_of(o)[2] > size[2] + 0.05 and abs(S.bottom(o)) < 0.002,
         [round(x, 2) for x in S.size_of(o)],
     )
+    # the Delete key while the next one hangs on the pointer is for that one
+    n = len(s.objects)
+    bpy.ops.m3ds.place('INVOKE_DEFAULT', kind='chair')
+    yield 0.2
+    mouse('MOUSEMOVE', 'NOTHING', on_screen(at))
+    yield 0.2
+    mouse('DEL', 'PRESS', on_screen(at))
+    yield 0.3
+    expect(
+        'Delete takes the new thing off the pointer', not m.placing and len(s.objects) == n, m.placing, len(s.objects)
+    )
+    o = work.chosen()
     # onto the table: it must stand on it
     foot = on_screen(o.matrix_world @ Vector((0, 0, 0)))
     to = on_screen(Vector((1.35, 0.9, 0.75)))
@@ -440,6 +630,7 @@ def room(wm, s, m):
         not any(o.get(S.KIND) for o in bpy.context.scene.objects),
         [o.name for o in bpy.context.scene.objects if o.get(S.KIND)],
     )
+    yield from made_of_parts(wm)
     # ready-made models: one from the library, and one added from a model file
     from model3d_studio.scene import models
 
@@ -545,6 +736,45 @@ def room(wm, s, m):
         [x.name for x in bpy.context.scene.objects if x.get(models.MODEL)],
     )
     wm.m3ds_tab = 'people'
+
+
+def made_of_parts(wm):
+    """A chair of three boxes on one object, as in generated shots, is one thing for the mouse"""
+    s = bpy.context.scene
+    chair = bpy.data.objects.new('obj_08_auto_armchair_0', None)
+    s.collection.objects.link(chair)
+    chair.location, chair.rotation_euler.z = (-1.3, 0.2, 0), 0.4
+    for name, size, at in (
+        ('seat', (0.6, 0.6, 0.12), (0, 0, 0.38)),
+        ('back', (0.6, 0.12, 0.5), (0, 0.24, 0.44)),
+        ('foot', (0.5, 0.5, 0.38), (0, 0, 0)),
+    ):
+        o = S.make('box', size, at)
+        o.name, o.parent = f'{chair.name}_{name}', chair
+    bpy.context.view_layer.update()
+    work.step('Chair of parts')
+    yield 0.2
+    yield from click(on_screen(chair.matrix_world @ Vector((0, 0.24, 0.8))))
+    o = work.chosen()
+    expect('a click on one part chooses the whole chair', o == chair, model.now.thing)
+    yield 0.3
+    picture_of('08-parts')
+    foot, to = o.matrix_world.translation.copy(), Vector((-0.7, -0.5, 0))
+    yield from drag(on_screen(foot), on_screen(to) - on_screen(foot))
+    o = work.chosen()
+    expect(
+        'the big circle carries all of it',
+        (o.location - to).length < 0.08 and abs(S.bottom(o)) < 0.002,
+        [round(x, 3) for x in o.location],
+    )
+    n = len(bpy.context.scene.objects)
+    key('DEL')
+    yield 0.3
+    expect('Delete takes all of it', len(bpy.context.scene.objects) == n - 4, n, len(bpy.context.scene.objects), said())
+    for _ in range(3):
+        undo()
+        yield 0.1
+    expect('and Ctrl+Z three times all of that', 'obj_08_auto_armchair_0' not in bpy.data.objects)
 
 
 def camera(wm, s, m):
@@ -697,6 +927,37 @@ def earlier(wm, s, m):
     expect('through the camera again', view()[1].view_perspective == 'CAMERA')
 
 
+def in_hand(wm, s, m):
+    """ "Edit manually" with a problem open: its red height stands beside the circles, and P, N and a click on its red frames work"""
+    c = m.open_card
+    go_step(3)
+    s.frame_set(36)
+    yield 0.8
+    gap = picture._gap(bpy.context)
+    expect('the red height stays', not m.showing_cards and gap is not None and abs(gap[0] - 0.1) < 0.02, gap and gap[0])
+    picture_of('11-by-hand')
+    key('P')
+    yield 0.4
+    loop = picture._loop
+    expect('P plays its frames', loop is not None and loop['a'] <= 34 and 38 <= loop['b'] < s.frame_end, loop)
+    key('P')
+    yield 0.3
+    s.frame_set(12)
+    key('N')
+    yield 0.4
+    expect('N goes to it', s.frame_current == c.frame and not m.showing_cards, s.frame_current)
+    yield from ruler((35,), 0.4)
+    expect('a click on its red frames goes there', s.frame_current == 35, s.frame_current)
+    press('page', 'feet')
+    yield 0.4
+    expect('its frames are in From and To', wm.m3ds_from <= 34 and wm.m3ds_to == 38, wm.m3ds_from, wm.m3ds_to)
+    picture_of('11-by-hand-feet')
+    press('page', 'feet')
+    bpy.ops.m3ds.do(what='issues')
+    yield 0.4
+    expect('back in the list it is open', m.showing_cards and m.open_card is c, m.card)
+
+
 def fixing(wm, s, m):
     # back to the shot as it came, so that the fix is all that changes
     version = versions.all_of(flow.job)[-1]
@@ -713,6 +974,7 @@ def fixing(wm, s, m):
     expect('issues open in Fix', m.step == 3 and m.issues and m.showing_cards)
     picture_of('11-quick')
     m.card = next(i for i, c in enumerate(m.cards) if c.id == 'contact')
+    yield from in_hand(wm, s, m)
     bpy.ops.m3ds.show()
     press('fix', 'feet_on_floor')
     yield from ready()

@@ -43,8 +43,9 @@ def batch_feet():
     preview('batch_feet', [rig for _, rig in actors], fixes.floor_batch(actors), card)
 
 
-def preview(key, owners, change, card=None, size=0):
-    """Make a change and show it; the tasker decides"""
+def preview(key, owners, change, card=None, size=0, asked=None, was=None):
+    """Make a change and show it; the tasker decides. asked: the frames typed for it, which stay in From and To; else they show what
+    changed. was: From, To and the playhead before the first try, when this one follows another"""
     m = model.now
     if not flow.can_change():
         return
@@ -56,7 +57,9 @@ def preview(key, owners, change, card=None, size=0):
     if card and flow.job and before is None:
         return flow.say(Stop('无法备份，请检查空间。', 'Cannot back up this fix. Check disk space.'))
     p = fixes.Preview(key, [o for o in owners if o], change, size)
-    p.card, p.before = card, before
+    p.card, p.before, p.asked = card, before, asked
+    wm = bpy.context.window_manager
+    p.was = was or (wm.m3ds_from, wm.m3ds_to, work.frame())
 
     def made(_):
         from .. import storage
@@ -71,8 +74,7 @@ def preview(key, owners, change, card=None, size=0):
             p.facts.get('shown') or p.facts.get('frames') or []
         )  # 'shown': what the tasker looks at, when more frames than that change
         if near:
-            wm = bpy.context.window_manager
-            wm.m3ds_from, wm.m3ds_to = min(near), max(near)
+            wm.m3ds_from, wm.m3ds_to = asked or (min(near), max(near))
         if (
             near
             and p.key not in ('framing', 'timing')
@@ -84,6 +86,7 @@ def preview(key, owners, change, card=None, size=0):
         _drop_before(p)
         p.finish(False)
         m.preview = None
+        _as_before(p)
         if isinstance(stop, fixes.Stuck):
             work.tell(str(stop))
         elif not isinstance(stop, Cancelled):
@@ -132,6 +135,13 @@ def _drop_before(p):
             p.before.unlink()
 
 
+def _as_before(p):
+    """The change is not kept: From, To and the playhead are where they were before it was tried"""
+    wm = bpy.context.window_manager
+    wm.m3ds_from, wm.m3ds_to, frame = p.was
+    work.goto(frame)
+
+
 def preview_keep():
     m = model.now
     p = m.preview
@@ -150,7 +160,7 @@ def preview_keep():
     m.play_range = None
     p.finish(True)
     work.step('Fix')
-    m.page = ''
+    m.page, m.lines = '', None
     if p.card:
         accepted(p)
         work.quick_check(p.card)
@@ -165,6 +175,7 @@ def preview_drop():
         m.play_range = None
         _drop_before(p)
         p.finish(False)
+        _as_before(p)
         if getattr(p, 'saved', False):
             work.step('Fix dropped')
         work.tell('fix_dropped')
@@ -178,7 +189,7 @@ def preview_wider():
         model.now.preview = None
         _drop_before(p)
         p.finish(False)
-        preview(p.key, p.owners, p.work, p.card, size)
+        preview(p.key, p.owners, p.work, p.card, size, p.asked, p.was)
 
 
 # fixes that work from the frames of the report, so that it has to be of the work as it is now
@@ -213,7 +224,7 @@ def no_shift(camera):
 
 
 def _place(card, root, rig):
-    _to_work('people', 'place')
+    _to_work('people', 'place', card)
     work.looking('over')
 
 
@@ -260,7 +271,7 @@ def _smooth_camera(card, root, rig):
     if not c:
         return False
     if card.frame is None:
-        return _to_work('camera', '')
+        return _to_work('camera', '', card)
     if c.parent or c.constraints:
         return work.tell('camera_locked')
     preview('smooth_camera', [c, c.data], fixes.smooth_camera(c, card.frame), card)
@@ -268,9 +279,9 @@ def _smooth_camera(card, root, rig):
 
 # button of a card (cards.json) -> what it does, from the card, the person and their rig; False when it cannot be done here
 FIXES = {
-    'clip': lambda card, root, rig: _to_work('people', 'clip'),
+    'clip': lambda card, root, rig: _to_work('people', 'clip', card),
     'place': _place,
-    'object_down': lambda card, root, rig: work.thing_down(),
+    'object_down': lambda card, root, rig: work.thing_down(card),
     'feet_on_floor': lambda card, root, rig: _feet(card, root, rig, near=card.frames or None),
     'feet_everywhere': _feet,
     'add_floor': _floor,
@@ -278,16 +289,15 @@ FIXES = {
     'pin_foot': _pin_foot,
     'camera_shift': _camera_shift,
     'smooth_camera': _smooth_camera,
-    'choose_camera': lambda card, root, rig: _to_work('camera', 'cameras'),
+    'choose_camera': lambda card, root, rig: _to_work('camera', 'cameras', card),
     'compare': lambda card, root, rig: work.compare(False),
 }
 
 
 def fix(kind):
-    """The button of a card"""
-    m = model.now
-    card = m.open_card if m.showing_cards else None
-    if card is None:
+    """The button of a card. compare: also a button of the page Place, with or without a problem"""
+    card = model.now.in_hand
+    if card is None and kind != 'compare':
         return
     root, rig = work.who()
     if kind in FROM_REPORT and flow.changed():  # its frames are of the work before: looked at again first, then fixed
@@ -296,9 +306,25 @@ def fix(kind):
         work.tell('cannot_pose')
 
 
-def _to_work(tab, tool):
+def _to_work(tab, tool, card=None):
+    """The tools of Fix on screen instead of the list, for this problem"""
     m = model.now
-    m.step, m.page, m.issues = 3, tool, False
+    m.step, m.page, m.issues, m.by_hand = 3, tool, False, card
     bpy.context.window_manager.m3ds_tab = tab
     if tool == 'clip':
-        work.clip_measure()
+        work.clip_measure(card)
+
+
+def take(i):
+    """With the tools on screen another problem (its place among the cards) is the one worked on: its person, and its worst frame"""
+    m = model.now
+    m.card, m.by_hand, m.said = i, m.cards[i], None
+    at = next((n for n, p in enumerate(m.people) if p.object == m.by_hand.who), m.asked)
+    if at != m.asked:
+        flow.ask(at)
+    if m.by_hand.frame is not None:
+        work.goto(m.by_hand.frame)
+    if m.page == 'clip':  # it shows what was measured for the one before
+        m.page, m.clip = '', None
+    work.offer_range()
+    flow.redraw()

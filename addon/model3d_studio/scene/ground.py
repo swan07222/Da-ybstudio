@@ -11,6 +11,11 @@ from .pose_keys import _rest, is_standard
 
 FLAT = 0.5  # a surface carries when the up part of its normal is more than this (60 degrees from level): the checker's SUPPORT_MIN_NZ
 SEAT = 0.25  # metres: hips this close above a surface sit on it
+SLAB = 0.5  # metres: something solid that ends this close above a point is a slab the point is in or under, not a room or a car around it
+SUNK = 0.2  # metres: who is less than this deep in a floor belongs on top of it, also when another surface lies nearer, close under it
+STANDS = 0.02  # metres: who is this close to a surface stands on it
+# metres long and wide: something solid as large as this is a floor, a pavement or a step, not a thing that lies there
+FLOOR = 0.8, 0.25
 
 
 def body_meshes(root):
@@ -46,29 +51,44 @@ def surface_bounds(objects, depsgraph, skip=(), still=None):
         yield e, lo, hi
 
 
-def surface_hit(bounds, at, above=0.5, top_only=False):
-    """(height, object) of the level surface nearest to a point, from `above` it down. The checker counts the underside of a slab too, and
-    so does this; top_only: only what faces up, for putting a thing on it"""
-    best, support = None, None
-    top = at.z + above
+def _is_floor(lo, hi):
+    wide = sorted(np.subtract(hi, lo)[:2])
+    return wide[1] > FLOOR[0] and wide[0] > FLOOR[1]
+
+
+def surface_hit(bounds, at, above=0.5):
+    """(height, object) of the surface that carries a point, looked for from `above` it down: the nearest level one that is a top. The underside
+    of a slab is level as well (the checker counts it), and for somebody deep in the slab it is the nearer one, but nobody stands on it: it
+    counts when there is nothing else. A sheet turned inside out also faces down; it has no top above it, and counts as one"""
+    tops, undersides, floors = [], [], []
     for e, lo, hi in bounds:
-        if not (lo[0] <= at.x <= hi[0] and lo[1] <= at.y <= hi[1] and lo[2] <= top):
+        if not (lo[0] <= at.x <= hi[0] and lo[1] <= at.y <= hi[1] and lo[2] <= at.z + above):
             continue  # the line straight down from the point misses its box: nothing to meet
         back = e.matrix_world.inverted_safe()
         start, way = back @ (at + Vector((0, 0, above))), back.to_3x3() @ Vector((0, 0, -1))
+        top = None  # of the slab the line is in
         for _ in range(40):
             hit, p, normal, _ = e.ray_cast(start, way)
             if not hit:
                 break
             z = (e.matrix_world @ p).z
             up = (back.transposed().to_3x3() @ normal).normalized().z
-            flat = (up if top_only else abs(up)) > FLAT
-            if flat and (best is None or abs(z - at.z) < abs(best - at.z)):
-                best, support = z, e
+            out = up < 0 and top is not None and top - at.z < SLAB
+            if abs(up) > FLAT:
+                (undersides if out else tops).append((z, e))
+            if out and _is_floor(lo, hi):
+                floors.append((top, z, e))
             if z < at.z:
                 break
+            top = z if up > FLAT else None
             start = p + way * 0.0005
-    return best, support
+    z, support = min(tops or undersides, key=lambda s: abs(s[0] - at.z), default=(None, None))
+    if z is not None and abs(z - at.z) > STANDS:
+        # the point, or the surface found for it, may be inside a floor that lies on another one: then on top of that floor, and of the next
+        for top, bottom, e in sorted(floors, key=lambda s: s[0]):
+            if bottom - STANDS <= max(z, at.z) < top < max(z, at.z) + SUNK:
+                z, support = top, e
+    return z, support
 
 
 def gap(scene, root, skip, still=None):

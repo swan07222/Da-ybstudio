@@ -11,6 +11,8 @@ from mathutils import Vector
 from .. import model
 from . import camera_tools
 
+# each number and its unit. The unit stands beside the name (texts cam_...), as Blender's own would follow the settings of each file: one
+# without units, or in centimetres, would show something else than the metres of all other words here
 CAMERA = {'turn': 'deg', 'tilt': 'deg', 'lean': 'deg', 'side': 'm', 'forward': 'm', 'height': 'm', 'zoom': 'mm'}
 
 
@@ -40,8 +42,8 @@ def numbers():
 def change(key, value):
     from .. import work
 
-    c = bpy.context.scene.camera
-    if c is None or model.now.preview or bpy.context.window_manager.studio_lock:
+    c, wm = bpy.context.scene.camera, bpy.context.window_manager
+    if c is None or model.now.preview or wm.studio_lock or wm.m3ds_span != 'whole' and work.outside(c):
         return
     work.free_camera()
     work.camera_before()

@@ -13,6 +13,7 @@ const source = app.isPackaged ? path.join(process.resourcesPath, 'studio', 'app'
 async function setUp() {
     state.settling = true;
     try {
+        if (state.session) await state.session.stopChecking(); // it uses the very files that are exchanged
         await studio.setup(state.root, source);
         state.trouble = null;
     } catch (e) {
@@ -25,6 +26,7 @@ async function setUp() {
 async function retrySetUp() {
     if (state.settling || state.long || !state.session || !state.trouble || state.trouble.code !== 'blender-open') return;
     await setUp();
+    state.drawMenu(); // another version is the one before now
     changed();
 }
 

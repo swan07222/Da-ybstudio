@@ -142,6 +142,8 @@ def camera_back(which):
     if not flow.can_change():
         return
     camera_rest(True)
+    if which == 'here' and work.outside(c):
+        return
     frames = [work.frame()] if which == 'here' else list(range(scene.frame_start, scene.frame_end + 1))
     work.slow(original_camera(frames), lambda found: _camera_back(which, found))
 
@@ -191,6 +193,8 @@ def save_camera():
     if c is None:
         return work.tell('no_camera_yet')
     camera_rest(True)
+    if work.outside(c):
+        return
     if S.is_moving(c):
         S._camera_keys(
             c, {work.frame(): c.matrix_world.copy()}, {work.frame(): c.data.lens} if has_keys(c.data) else {}
@@ -199,18 +203,37 @@ def save_camera():
     work.tell('camera_saved')
 
 
+def _use(c):
+    """The camera of the picture from now on. With camera cuts (markers that name a camera) it is that of the stretch between two cuts the
+    playhead is in: on the next frame Blender would go back to the one its marker names -> the answer to give"""
+    s = bpy.context.scene
+    s.camera = c
+    cuts = {}
+    for marker in s.timeline_markers:
+        if marker.camera and not marker.camera.hide_render:  # as Blender asks them: the first one on a frame counts
+            cuts.setdefault(marker.frame, marker)
+    if not cuts:
+        return 'camera_chosen', {}
+    first = min(cuts)  # its camera is used on the frames before it too
+    at = max((f for f in cuts if f <= s.frame_current), default=first)
+    cuts[at].camera, c.hide_render = c, False
+    after = min((f for f in cuts if f > at), default=s.frame_end + 1)
+    a, b = s.frame_start if at == first else at, min(after - 1, s.frame_end)
+    return 'camera_chosen_cut', {'a': a, 'b': b}
+
+
 def use_camera(name):
     c = bpy.data.objects.get(name)
     if c:
         camera_rest(True)
         flow.hide_video()
-        bpy.context.scene.camera = c
+        key, values = _use(c)
         flow.show_video()
         bpy.context.window_manager.m3ds_span = S.camera_span(c)
         _through()
         work.step('Choose camera')
         _has_camera()
-        work.tell('camera_chosen')
+        work.tell(key, **values)
 
 
 def add_camera():
@@ -221,14 +244,14 @@ def add_camera():
     camera_rest(True)
     flow.hide_video()
     c = S.new_camera(at)
-    bpy.context.scene.camera = c
+    key, values = _use(c)
     if at is not None:
         c.data.lens = area.spaces.active.lens / 2
     flow.show_video()
     _through()
     work.step('Add camera')
     _has_camera()
-    work.tell('camera_chosen')
+    work.tell(key, **values)
 
 
 def _has_camera():
@@ -287,6 +310,8 @@ def use_lines():
         return
     if ends is None:
         return work.tell('lines_person')
+    if bpy.context.window_manager.m3ds_span != 'whole' and work.outside(camera):
+        return
     free_camera()
     before, lens = camera.matrix_world.copy(), camera.data.lens
     shift = camera.data.shift_x, camera.data.shift_y

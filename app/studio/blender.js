@@ -31,6 +31,13 @@ function findBlender(root, env = process.env) {
     return found.find((exe) => fits(exe, series)) || '';
 }
 
+/** Where the makers of Blender have the installer of the version the tool is made for */
+function blenderPage(root) {
+    const version = String((readJson(path.join(root, 'app', 'version.json')) || {}).blender || '');
+    const [, series] = /^(\d{1,2}\.\d{1,2})\.\d{1,3}$/.exec(version) || [];
+    return series ? `https://download.blender.org/release/Blender${series}/blender-${version}-windows-x64.msi` : 'https://www.blender.org/download/';
+}
+
 const noBlender = () => Object.assign(new Error('Blender is not installed'), { code: 'no-blender' });
 
 /** Remember the Blender the person picked → true when it is one this Studio can use */
@@ -51,4 +58,4 @@ function pythonOf(blender) {
     return '';
 }
 
-module.exports = { findBlender, noBlender, chooseBlender, pythonOf };
+module.exports = { findBlender, blenderPage, noBlender, chooseBlender, pythonOf };

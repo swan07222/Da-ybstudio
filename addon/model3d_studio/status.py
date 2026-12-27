@@ -4,9 +4,9 @@ stopped answering (the "at" stamp gets old).
 
     {"pid": 1234, "at": "2026-12-18T10:00:00Z", "version": "0.8.2", "shot": "p1_t001-1" | null,
      "step": "choose" | "prepare" | "work" | "check" | null, "busy": "check" | null, "progress": 0.4 | null,
-     "error": {"zh": "...", "en": "..."} | null, "unsaved": true}
+     "error": {"zh": "...", "en": "..."} | null, "unsaved": true, "look": "p1_t001-1" | null}
 
-unsaved: the open shot has changes that are not in its file yet.
+unsaved: the open shot has changes that are not in its file yet. look: the shot whose saved work is open read only (then "shot" is null).
 
 Pure Python (no bpy): flow_app.py feeds it from model.now, the tests use it directly. The file is replaced whole (written beside it,
 then renamed), so a reader never sees half of it. A write or a removal that fails is let go: it never stops Studio.
@@ -24,7 +24,7 @@ from . import fsutil
 FILE = 'studio-status.json'
 EVERY = 3.0  # seconds between writes
 STEPS = {1: 'choose', 2: 'prepare', 3: 'work', 4: 'check'}
-KEYS = ('pid', 'at', 'version', 'shot', 'step', 'busy', 'progress', 'error', 'unsaved')
+KEYS = ('pid', 'at', 'version', 'shot', 'step', 'busy', 'progress', 'error', 'unsaved', 'look')
 
 
 def stamp(when=None):
@@ -79,6 +79,7 @@ def value(m, shot=None, version=None, pid=None, when=None, unsaved=False):
         'progress': far,
         'error': error,
         'unsaved': bool(unsaved),
+        'look': getattr(m, 'peek', '') or None,
     }
 
 

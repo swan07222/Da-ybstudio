@@ -14,7 +14,7 @@ from .. import cards, checks, flow, look, model, quick, versions
 from ..scene import guard, pose_tools as P, scene_tools as S
 from ..packcheck import Stop
 from .. import work
-from .record import keep_typed, outcome
+from .record import keep_typed, local, outcome
 
 
 # ---------- Quick check ----------
@@ -51,6 +51,8 @@ def _after_fix(card, was):
 
 
 def _show_open_card():
+    """The whole picture on the worst frame of the open problem, with rings where it is: who it is about is seen first. Show me goes
+    closer"""
     from .. import ui
 
     m = model.now
@@ -59,7 +61,7 @@ def _show_open_card():
         ui.through_camera(True)
     ui.show_card()
     if m.open_card and m.open_card.frame is not None and not m.practice and not m.stale:
-        bpy.ops.m3ds.show()
+        bpy.ops.m3ds.show(near=False)
 
 
 def quick_check(card=None, then_fix=''):
@@ -83,7 +85,7 @@ def quick_check(card=None, then_fix=''):
         m.full = report if not (report or {}).get('quick') else m.full
         # saved: the time of the save it looked at
         m.report, m.quick = raw, {'before': None, 'after': None, 'saved': saved}
-        m.cards = cards.cards(raw, m.names())
+        m.cards = cards.cards(raw, m.names(), called=work.thing_names)
         m.card, m.step, m.reached, m.open, m.page, m.shown = _same_or_next(was, at, m.cards), 3, 4, '', '', False
         m.quick_stamp, m.issues = stamp, True
         focus = m.resume_at
@@ -146,6 +148,13 @@ def poses_to_compare():
         return 0
     seen = flow.job.state.get('looked') or {}
     return sum(str(f) not in seen for f in asked_frames(look_frames()))
+
+
+def poses_compared():
+    """How many poses were compared with the video, once none is left that Final check would ask about; until then 0"""
+    seen = (flow.job.state.get('looked') or {}) if flow.job else {}
+    asked = asked_frames(look_frames()) if seen else []
+    return len(asked) if all(str(f) in seen for f in asked) else 0
 
 
 ASKED = 12  # poses the final check asks about: more are not looked at with care
@@ -336,6 +345,7 @@ def _compare(check, every=False, go_on=False):
             s.frame_set(here)
     m.compare_left = None
     if not todo:
+        _notes_done()
         s.frame_set(here)
         if not check:
             return work.tell('all_seen')
@@ -373,6 +383,17 @@ def compare_stop():
         work.goto(c['here'])
 
 
+def _notes_done(frame=None):
+    """What was noted while comparing is done once the pose of its frame matches; None: every pose does"""
+    notes = model.now.local.get('bookmarks', [])
+    done = [
+        {**n, 'done': True} if n.get('kind') in ('adjust', 'uncertain') and frame in (None, n['frame']) else n
+        for n in notes
+    ]
+    if flow.job and done != notes:
+        local(bookmarks=done)
+
+
 def compare_next(confirmed=True):
     """This pose matches"""
     m, s = model.now, bpy.context.scene
@@ -387,6 +408,10 @@ def compare_next(confirmed=True):
         else:
             seen.pop(str(f), None)
         flow.job.save_state(looked=seen)
+        if all(seen.get(str(x)) == c['signs'][x] for x in c['frames']):
+            _notes_done()
+        elif confirmed:
+            _notes_done(f)
     c['i'] += 1
     if c['i'] < len(c['frames']):
         s.frame_set(c['frames'][c['i']])
@@ -444,7 +469,7 @@ def looking(how):
     space.shading.show_xray_wireframe = False
     space.shading.xray_alpha_wireframe = 1
     _bright_lines(how == 'lines')
-    for b in camera.data.background_images:
+    for b in (b for c in flow.video_cameras() for b in c.background_images):
         b.offset = (0, 0)
         b.alpha = 1 if how == 'lines' else bpy.context.window_manager.m3ds_video / 100
         b.display_depth = 'BACK' if how == 'lines' else 'FRONT'

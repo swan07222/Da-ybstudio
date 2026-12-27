@@ -53,6 +53,16 @@ def frame():
     return bpy.context.scene.frame_current
 
 
+def outside(o=None):
+    """Is the playhead before or after the shot? What is kept there bends the first or last frames and nobody sees it: the reason is told,
+    and True. o: the camera or thing to be changed; one that stands still is the same on every frame"""
+    s, f = bpy.context.scene, frame()
+    if s.frame_start <= f <= s.frame_end or o is not None and not (S.is_moving(o) or o.parent or o.constraints):
+        return False
+    tell('outside_shot', n=f, a=s.frame_start, b=s.frame_end)
+    return True
+
+
 def span():
     wm = bpy.context.window_manager
     s = bpy.context.scene
@@ -60,17 +70,29 @@ def span():
     return max(s.frame_start, a), min(s.frame_end, b)
 
 
+def offer_range():
+    """From and To as a page with them opens: the frames of the problem worked on, when it is one of the person's, else a dozen from the
+    playhead on; for a walk the whole shot"""
+    from ..picture import stretch
+
+    m, wm, s = model.now, bpy.context.window_manager, bpy.context.scene
+    if m.page == 'walk':
+        wm.m3ds_from, wm.m3ds_to = s.frame_start, s.frame_end
+    elif m.page in ('feet', 'pin', 'hold', 'smooth'):
+        f, card = max(s.frame_start, min(s.frame_end, frame())), m.in_hand
+        found = stretch(card) if card and card.who else None
+        if found and m.page == 'feet' and (more := off_floor(*found)):
+            found = more
+        elif found and found[0] == found[1]:  # a jump: what is on both sides of it is needed too
+            found = stretch(card, 12)
+        wm.m3ds_from, wm.m3ds_to = found or (f, min(s.frame_end, f + 12))
+
+
 def page(name):
-    m, wm = model.now, bpy.context.window_manager
+    m = model.now
     m.page = '' if m.page == name else name
     m.said = None
-    if m.page in ('feet', 'pin', 'walk', 'hold', 'smooth'):
-        s, f = bpy.context.scene, frame()
-        a, b = (s.frame_start, s.frame_end) if m.page == 'walk' else (f, min(s.frame_end, f + 12))
-        card = m.open_card if m.showing_cards else None
-        if card and card.frames:
-            a, b = card.frames[0], card.frames[-1]
-        wm.m3ds_from, wm.m3ds_to = a, b
+    offer_range()
     if m.page == 'clip':
         clip_measure()
     if m.page == 'lines':
@@ -135,8 +157,10 @@ from .work_poses import (  # noqa: E402, F401
     feet_range,
     hold_pose,
     mirror_pose,
+    off_floor,
     paste_pose,
     pin,
+    pinned,
     ready_pose,
     remove_person,
     save_pose,
@@ -159,15 +183,20 @@ from .work_room import (  # noqa: E402, F401
     copy_thing,
     drop_thing,
     goto,
+    has_sides,
     make_room,
     next_thing,
     nudge_person,
     picked,
     place_at,
     removable,
+    remove_thing,
     thing_down,
+    thing_name,
+    thing_names,
     turn_person,
     turn_thing,
+    why_not,
 )
 from .work_camera import (  # noqa: E402, F401
     _forget_camera,
@@ -197,6 +226,7 @@ from .work_fixes import (  # noqa: E402, F401
     preview_keep,
     preview_swap,
     preview_wider,
+    take,
 )
 from .work_checks import (  # noqa: E402, F401
     _bright_lines,
@@ -216,6 +246,7 @@ from .work_checks import (  # noqa: E402, F401
     look_outside,
     looking,
     looking_now,
+    poses_compared,
     poses_to_compare,
     quick_check,
     thinned,

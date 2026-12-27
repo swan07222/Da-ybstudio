@@ -11,20 +11,34 @@ import gpu
 from mathutils import Matrix, Vector
 from mathutils.geometry import intersect_line_plane
 
-from .. import look, model
+from .. import flow, look, model
 from ..scene import fixes, geometry, people, pose_tools, scene_tools
 from ..texts import t
 from .. import picture
+
+
+# elbow or knee -> the hand or foot it belongs to
+BEND_OF = {people.LIMBS[lower]: end for _, lower, end in people.CHAINS}
 
 
 class M3DS_GT_handle(bpy.types.Gizmo):
     """A handle that grows under the mouse: round ones move a person or thing, square ones pull a face or the end of a line"""
 
     bl_idname = 'M3DS_GT_handle'
-    __slots__ = ('bone', 'radius', 'problem', 'square', 'held', 'origin')
+    # off: the way to its own spot, when that is out of the view; size: of the circles of this person, 1 or less; others: where all of them are; shown: was it drawn the last time
+    __slots__ = ('bone', 'radius', 'problem', 'square', 'held', 'origin', 'off', 'size', 'others', 'shown')
 
     def _place(self):
-        return self.matrix_basis.translation.xy, look.px(self.radius) * (1.3 if self.is_highlight else 1)
+        return self.matrix_basis.translation.xy, look.px(self.radius * self.size) * (1.3 if self.is_highlight else 1)
+
+    def _wanted(self, wm):
+        """Is it drawn? The circle of an elbow or a knee only near the pointer, or when it or its hand or foot is the chosen part: four
+        more circles on every person cover much of them"""
+        end = BEND_OF.get(self.bone)
+        if end is None or self.is_highlight or self.held or wm.studio_handle in (self.bone, end):
+            return True
+        (x, y), r = self._place()
+        return any(math.dist(picture._pointer, p) <= 3 * r for p in ((x, y), self.origin or (x, y)))
 
     def _arrow(self):
         """(start, tip, colour) of an X, Y or Z arrow on screen"""
@@ -51,26 +65,36 @@ class M3DS_GT_handle(bpy.types.Gizmo):
             )
             gpu.state.blend_set('NONE')
             return
+        wm = context.window_manager
+        self.shown = self._wanted(wm)
+        if not self.shown:
+            return
         (x, y), r = self._place()
         gpu.state.blend_set('ALPHA')
-        wm = context.window_manager
-        if self.bone in picture.HANDLES:
-            if getattr(self, 'origin', None) is not None:
-                picture._line([self.origin, (x, y)], (0.9, 0.95, 1, 0.85), look.px(2))
-            if self.is_highlight or self.held:
-                from ..work.editing import handle_name
+        if getattr(self, 'origin', None) is not None:  # its own spot is over there
+            picture._line([self.origin, (x, y)], (0.9, 0.95, 1, 0.85), look.px(2))
+        if self.bone in picture.HANDLES and (self.is_highlight or self.held):
+            from ..work.editing import handle_name
 
-                label = handle_name(self.bone) + ' · ' + t('reach_' + wm.m3ds_reach)
-                picture._text(
-                    max(4, min(context.region.width - look.px(205), x + look.px(20))),
-                    y + look.px(14),
-                    label,
-                    14,
-                    (1, 1, 1, 1),
-                    (0.03, 0.08, 0.16, 0.9),
-                )
+            label = handle_name(self.bone) + ' · ' + t('reach_' + wm.m3ds_reach)
+            wide, at = picture._width(label, 14) + look.px(20), x + look.px(20)
+            if self.size < 1:
+                # beside a small person: over them it would hide what is moved
+                first, last = min(p.x for p in self.others), max(p.x for p in self.others)
+                at = last + look.px(20)
+                if at + wide > context.region.width and first > context.region.width - last:
+                    at = first - look.px(20) - wide  # no room there, and more on the other side
+            picture._text(
+                max(4, min(context.region.width - wide, at)),
+                y + look.px(14),
+                label,
+                14,
+                (1, 1, 1, 1),
+                (0.03, 0.08, 0.16, 0.9),
+            )
         points = picture._corners(x - r, y - r, 2 * r, 2 * r) if self.square else picture._circle(x, y, r)
-        picture._fill(points, (0.02, 0.025, 0.03, 0.55))
+        thin = max(0.6, self.size)
+        picture._fill(points, (0.02, 0.025, 0.03, 0.55 * self.size))  # a small person is seen through it
         active = self.bone == wm.studio_handle
         picture._line(
             points,
@@ -78,11 +102,11 @@ class M3DS_GT_handle(bpy.types.Gizmo):
                 *(look.BAD if self.problem else look.ACCENT if active else look.RING),
                 1 if active or self.is_highlight else 0.76,
             ),
-            look.px(4 if self.is_highlight else 3),
+            look.px(4 if self.is_highlight else 3) * thin,
             closed=True,
         )
         if self.problem:  # a cross in a red circle and a dot in a yellow one: the ring colour is never the only sign
-            picture._segments(picture._cross(x, y, r * 0.45), (*look.BAD, 1), look.px(3))
+            picture._segments(picture._cross(x, y, r * 0.45), (*look.BAD, 1), look.px(3) * thin)
         elif active:
             picture._fill(picture._circle(x, y, r * 0.3, 16), (*look.ACCENT, 1))
         gpu.state.blend_set('NONE')
@@ -93,39 +117,60 @@ class M3DS_GT_handle(bpy.types.Gizmo):
             p, d = Vector(location), tip - start
             k = max(0, min(1, (p - start).dot(d) / max(d.length_squared, 1e-6)))
             return 0 if (start + d * k - p).length <= look.px(8) and k > 0.15 else -1
+        if self.bone in picture.HANDLES:
+            picture._pointer = tuple(location)
+            if self.shown != self._wanted(context.window_manager):
+                context.region.tag_redraw()
         (x, y), r = self._place()
-        return 0 if math.hypot(location[0] - x, location[1] - y) <= r + look.px(4) else -1
+        far = math.dist(location, (x, y))
+        # a small circle is taken from a little beside it too, and where several are close together the nearest is meant
+        near = far <= max(r + look.px(4), look.px(12)) and all(far <= math.dist(location, p) for p in self.others)
+        return 0 if near else -1
 
     def _start(self, context, xy, event=None):
+        from .. import work
+
         region, view = context.region, context.region_data
         if self.bone.startswith('arrow:'):
-            from .. import work
-
             o = work.picked()
-            return AxisDrag(o, self.bone[-1], region, view, xy) if o else None
+            if o is None or context.window_manager.m3ds_span != 'whole' and work.outside(o):
+                return None
+            return AxisDrag(o, self.bone[-1], region, view, xy)
         if self.bone.startswith('line'):
             return LineDrag(self.bone, region, view, xy)
         if self.bone.startswith('thing'):
             # Alt: the thing alone, without what stands on it
-            return ThingDrag(self.bone[6:], region, view, xy, carry=not (event and event.alt))
+            carry, off = not (event and event.alt), getattr(self, 'off', None)
+            return ThingDrag(self.bone[6:], region, view, xy, carry, off)
         root, rig = picture.person()
         context.window_manager.studio_handle = self.bone
+        if work.outside():
+            return None
         # how the part moves is told by the keys held as the drag starts (no row of buttons): Ctrl turns, Alt up/down, both depth
         ctrl, alt = bool(event and event.ctrl), bool(event and event.alt)
         how = 'depth' if ctrl and alt else 'turn' if ctrl else 'height' if alt else 'move'
-        return PoseDrag(rig, self.bone, how, region, view, xy) if pose_tools.is_standard(rig) else None
+        if how != 'turn' and work.pinned(rig, self.bone):
+            return None
+        off = getattr(self, 'off', None)
+        return PoseDrag(rig, self.bone, how, region, view, xy, off) if pose_tools.is_standard(rig) else None
 
     def invoke(self, context, event):
+        # whatever plays stands still first, on the frame it shows: that is the frame the change is made on
         if context.screen.is_animation_playing:
             bpy.ops.screen.animation_cancel(restore_frame=False)
+        picture.stop_loop()
+        model.now.said, model.now.play_range = None, None
         self.held = self._start(context, (event.mouse_region_x, event.mouse_region_y), event)
         if self.held is None:
-            model.now.said = ('cannot_pose', {})
-            return {'FINISHED'}
-        model.now.holding, model.now.said = True, None
+            model.now.said = model.now.said or ('cannot_pose', {})
+            flow.redraw()
+        model.now.holding = self.held is not None
+        # the press goes no further, also when this may not be taken: else what lies behind it is chosen, and the reason goes away
         return {'RUNNING_MODAL'}
 
     def modal(self, context, event, tweak):
+        if self.held is None:
+            return {'RUNNING_MODAL'}
         self.held.move((event.mouse_region_x, event.mouse_region_y), 'PRECISE' in tweak)
         for area in context.screen.areas:
             if area.type == 'VIEW_3D':
@@ -139,6 +184,7 @@ class M3DS_GT_handle(bpy.types.Gizmo):
                 held.cancel()
             else:
                 held.done()
+            flow.redraw()  # why nothing changed is said in the strip beside the picture
 
 
 class PoseDrag(pose_tools.Drag):
@@ -167,38 +213,43 @@ class PoseDrag(pose_tools.Drag):
 
 
 def standing_on(o):
-    """Everything that stands on a thing, and on that in turn"""
+    """Everything that stands on a thing, and on that in turn: {thing: the height at which its pile stands on o}"""
     from ..work import editing
 
-    people = scene_tools.people_names()
-    out, todo = [], [o]
+    room, out, todo = editing.Standing(), {}, [o]
     while todo:
-        for other in editing.dependents(todo.pop(), people):
+        under = todo.pop()
+        for other in room.on(under):
             if other != o and other not in out:
-                out.append(other)
+                out[other] = out[under] if under in out else room.bottom(other)
                 todo.append(other)
     return out
 
 
 class ThingDrag:
-    """A thing of the room: put somewhere else, or one face pulled. What stands on it goes along"""
+    """A thing of the room: put somewhere else, or one face pulled. What stands on it goes along. off: the way from the circle to its own
+    spot, when that is outside the view; the drag is as if it were held there"""
 
-    def __init__(self, what, region, view, xy, carry=True):
+    def __init__(self, what, region, view, xy, carry=True, off=None):
         from .. import work
 
-        self.what, self.region, self.view, self.xy = what, region, view, Vector(xy)
+        self.off = Vector((0, 0)) if off is None else Vector(off)
+        self.what, self.region, self.view, self.xy = what, region, view, Vector(xy) + self.off
         self.o = work.chosen()
         self.before, self.scale = self.o.matrix_world.copy(), self.o.scale.copy()
-        self.top = geometry.world_box(self.o)[1].z
-        self.carried = [(o, o.matrix_world.copy()) for o in standing_on(self.o)] if carry else []
-        self.size = scene_tools.size_of(self.o)
+        self.top = geometry.world_box(self.o, [self.o])[1].z
+        self.piles = standing_on(self.o) if carry else {}
+        self.carried = [(o, o.matrix_world.copy()) for o in self.piles]
+        self.size = scene_tools.size_of(self.o, [self.o])  # what a square pulls: this mesh alone
+        # what the mouse looks through while it moves
+        self.mine = {x.name for o in (self.o, *(o for o, _ in self.carried)) for x in scene_tools.parts(o)}
         self.foot = scene_tools.bottom(self.o)
         self.centre = self._centre()
-        self.start = self._floor(xy, self.foot)
+        self.start = self._floor(self.xy, self.foot)
         if what[0] in '+-':
             self.axis, self.side = 'xyz'.index(what[1]), 1 if what[0] == '+' else -1
             self.way = self.before.col[self.axis].to_3d().normalized() * self.side
-            self.grip = self._along(xy)
+            self.grip = self._along(self.xy)
         self.moved = False
 
     def _centre(self):
@@ -220,24 +271,25 @@ class ThingDrag:
         return (eye - self.centre).dot(n) / self.way.dot(n) if abs(self.way.dot(n)) > 1e-4 else 0
 
     def move(self, xy, fine=False):
-        o = self.o
+        o, xy = self.o, Vector(xy) + self.off
         self.moved = True
         if self.what == 'turn':
-            deg = math.degrees((xy[0] - self.xy.x) * 0.01)
+            deg = math.degrees((xy.x - self.xy.x) * 0.01)
             deg = deg if fine else round(deg / 5) * 5
             o.matrix_world = self.before
             scene_tools.turn_upright(o, math.radians(deg))
         elif self.what == 'scale':
             # bigger to the right, smaller to the left; it keeps standing where it stood
-            f = 2 ** ((xy[0] - self.xy.x) * 0.005)
+            f = 2 ** ((xy.x - self.xy.x) * 0.005)
             f = f if fine else max(0.05, round(f * 20) / 20)
             o.scale = self.scale * f
             bpy.context.view_layer.update()
-            o.location += self.centre - self._centre()
+            scene_tools.slide(o, self.centre - self._centre())
         elif self.what == 'move':
             # it stands on the level surface under the mouse, so that nothing hangs in the air
             eye, way = self._ray(xy)
-            lies = o.get(scene_tools.KIND) in scene_tools.FLAT
+            # what is under it outside the view nobody sees: there it keeps its height
+            lies = o.get(scene_tools.KIND) in scene_tools.FLAT or self.off.length > 1
             now = (
                 None
                 if lies
@@ -246,7 +298,7 @@ class ThingDrag:
                     bpy.context.evaluated_depsgraph_get(),
                     eye,
                     way,
-                    {o.name, *(x.name for x, _ in self.carried)} | scene_tools.people_names(),
+                    self.mine | scene_tools.people_names(),
                 )[0]
             )
             now = now or self._floor(xy, self.foot)
@@ -262,11 +314,13 @@ class ThingDrag:
             scene_tools.stretch(o, self.axis, self.side, size)
         bpy.context.view_layer.update()
         if self.carried:
-            if self.what in ('move', 'turn'):
-                by = o.matrix_world @ self.before.inverted()
-            else:  # another size: they stay on top of it
-                by = Matrix.Translation((0, 0, geometry.world_box(o)[1].z - self.top))
             for other, was in self.carried:
+                if self.what in ('move', 'turn'):
+                    by = o.matrix_world @ self.before.inverted()
+                elif self.what == 'scale':  # it stays on the part it stands on
+                    by = Matrix.Translation((0, 0, (self.piles[other] - self.foot) * (f - 1)))
+                else:
+                    by = Matrix.Translation((0, 0, geometry.world_box(o, [o])[1].z - self.top))
                 other.matrix_world = by @ was
             bpy.context.view_layer.update()
 
@@ -293,8 +347,9 @@ AXIS_COLOURS = {
 
 def middle_of(o):
     """The middle of a thing in the room, where its arrows start"""
-    if o.type == 'MESH':
-        lo, hi = scene_tools.box_of(o)
+    meshes = scene_tools.parts(o) if o.type in ('MESH', 'EMPTY') else []
+    if meshes:
+        lo, hi = scene_tools.box_of(o, meshes)
         return o.matrix_world @ ((lo + hi) / 2)
     return o.matrix_world.translation.copy()
 
@@ -319,7 +374,11 @@ class AxisDrag:
         self.weights = {self.frame: 1.0} if self.span == 'here' else scene_tools.span_weights(self.frame)
         if self.span == 'here':
             scene_tools._hold_shape(o, 'location', self.frame)
-        self.keyed = [c for c in scene_tools.curves(o) if c.data_path == 'location' and c.array_index == self.index]
+        # a metre that way as a change of its location: of one number, or of several when it hangs on something turned
+        self.share = scene_tools.own_way(o, self.way)
+        axes = [i for i in range(3) if abs(self.share[i]) > 1e-6 * self.share.length]
+        self.keyed = [c for c in scene_tools.curves(o) if c.data_path == 'location' and c.array_index in axes]
+        self.free = [i for i in axes if i not in {c.array_index for c in self.keyed}]
         # how the keys were: every move is worked out from them again, so that cancelling (and dragging back) is exact
         self.snap = [
             [
@@ -328,7 +387,7 @@ class AxisDrag:
             ]
             for c in self.keyed
         ]
-        self.base = o.location[self.index]
+        self.base = o.location.copy()
         self.added = []
         self.held = fixes.held_copy(o) if self.keyed and self.span == 'near' else None
         self.shown_at = 0.0  # when the frame was last worked out again (at most 30 times a second while dragging)
@@ -360,22 +419,23 @@ class AxisDrag:
 
     def _shift(self, metres):
         """The thing is `metres` from where it was"""
-        if not self.keyed:
-            self.o.location[self.index] = self.base + metres
-        else:
+        for i in self.free:
+            self.o.location[i] = self.base[i] + metres * self.share[i]
+        if self.keyed:
             self._restore()
             for c in self.keyed:
+                far = metres * self.share[c.array_index]
                 was = {f: c.evaluate(f) for f in self.weights} if metres and not self.whole else {}
                 there = set()
                 for k in c.keyframe_points:
-                    by = metres * (1.0 if self.whole else self.weights.get(k.co.x, 0.0))
+                    by = far * (1.0 if self.whole else self.weights.get(k.co.x, 0.0))
                     there.add(k.co.x)
                     k.co.y += by
                     k.handle_left.y += by
                     k.handle_right.y += by
                 for f, y in was.items():
                     if f not in there:
-                        c.keyframe_points.insert(f, y + metres * self.weights[f], options={'FAST'})
+                        c.keyframe_points.insert(f, y + far * self.weights[f], options={'FAST'})
                         self.added.append((c, f))
                 c.update()
         self._show(force=metres == 0.0)

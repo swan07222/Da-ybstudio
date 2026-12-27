@@ -7,7 +7,9 @@ const fs = require('fs');
 const path = require('path');
 const { problem } = require('../../common/errors');
 const { fileName } = require('../../common/names');
-const { show, choose, sure, pickVideo } = require('../dialogs');
+const studio = require('../../studio');
+const { addAll } = require('../adding');
+const { show, choose, sure, askDropped, pickVideo } = require('../dialogs');
 const { OPENS, wanted, fileIn, openBlender, openFile, openWanted } = require('../opening');
 const { state, pick, ask } = require('../state');
 const { must } = require('./checked');
@@ -19,14 +21,20 @@ module.exports = {
         const files = await choose({ properties: ['openFile'], filters: [{ name: 'Blender, Maya, FBX, ZIP', extensions: OPENS }] });
         return files ? openFile(files[0]) : { cancelled: true };
     },
-    /** The file the person right-clicked in Windows */
+    /** The files the person right-clicked in Windows. Before that: whether there are any, and whether something else is still on */
     openWanted,
+    filesWait: () => ({ any: wanted.length > 0, busy: Boolean(state.long || state.settling) }),
     /** Files and shot folders dropped on the window */
     async openDropped(paths) {
         const given = (Array.isArray(paths) ? paths : []).filter((p) => typeof p === 'string' && path.isAbsolute(p));
         const folders = given.filter((p) => fs.statSync(p, { throwIfNoEntry: false })?.isDirectory());
         const files = fileIn(['', ...given.filter((p) => !folders.includes(p))]);
         if (!files.length && !folders.length) throw problem('只能打开 .blend、.fbx、.ma、.mb、.zip 文件或镜头文件夹。', 'Only .blend, .fbx, .ma, .mb and .zip files or shot folders can be opened.');
+        if (state.session.host) {
+            const how = await askDropped([...folders, ...files]);
+            if (!how) return { cancelled: true };
+            if (how === 'tasks') return { ok: true, tasks: await addAll([...folders, ...files]) };
+        }
         const added = folders.length ? await ask(['add', ...folders]) : null;
         if (!files.length || (added && !added.ok)) return added;
         wanted.push(...files);
@@ -37,24 +45,29 @@ module.exports = {
         const folders = await choose({ properties: ['openDirectory', 'multiSelections'] });
         return folders ? ask(['add', ...folders]) : { cancelled: true };
     },
-    open: (shot) => openBlender(shot === 'practice' ? shot : must(shot)),
-    async export(shot, title, kind) {
+    open: (shot, look = false) => openBlender(shot === 'practice' ? shot : must(shot), Boolean(look)),
+    /** passed: the final check did, so the name may say that the shot is fixed */
+    async export(shot, title, kind, passed = false) {
+        const name = must(shot);
         if (!KINDS[kind]) throw new Error('no such kind');
-        const r = await dialog.showSaveDialog(state.win, { defaultPath: path.join(app.getPath('documents'), `${fileName(title)}-fixed${kind}`), filters: [{ name: KINDS[kind], extensions: [kind.slice(1)] }] });
+        if (state.session.unsaved({ package: name })) throw problem('这个镜头在 Blender 里有没保存的修改。请先在 Blender 里保存（Ctrl+S），再导出。', 'This shot has changes in Blender that are not saved. Save it there first (Ctrl+S), then export.');
+        const r = await dialog.showSaveDialog(state.win, { defaultPath: path.join(app.getPath('documents'), `${fileName(title)}${passed ? '-fixed' : '-edited'}${kind}`), filters: [{ name: KINDS[kind], extensions: [kind.slice(1)] }] });
         if (r.canceled) return { cancelled: true };
         const file = r.filePath.toLowerCase().endsWith(kind) ? r.filePath : r.filePath + kind;
         // Windows asked about the name as it was typed, not about this one
         if (file !== r.filePath && fs.existsSync(file) && !await sure(pick(`替换“${path.basename(file)}”？`, `Replace “${path.basename(file)}”?`), pick('这个文件夹里已经有同名文件。', 'A file with that name is in this folder already.'), pick('替换', 'Replace'))) return { cancelled: true };
-        const out = await ask(['export', must(shot), file]);
+        const out = await ask(['export', name, file]);
         if (out.ok) shell.showItemInFolder(out.file);
         return out;
     },
-    async exportAll(kind) {
+    /** onlyNew: what was not exported before, as it is now */
+    async exportAll(kind, onlyNew = false) {
         if (kind !== 'zip' && !KINDS[kind]) throw new Error('no such kind');
-        const items = state.session.exportItems();
+        const items = state.session.exportItems(Boolean(onlyNew)) || (onlyNew && studio.knows(state.root, '--only-new') ? '--only-new' : '');
         const folders = await choose({ properties: ['openDirectory', 'createDirectory'] });
         if (!folders) return { cancelled: true };
         const out = await ask(['export-all', folders[0], kind, ...(items ? [items] : [])]);
+        if (out.ok && out.tasks) state.session.exported(out.tasks);
         if (out.ok && out.done.length) show(folders[0]);
         return out;
     },

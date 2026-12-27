@@ -22,6 +22,20 @@ def blender_speed(rate):
     return None
 
 
+def turned(tools, video, log):
+    """The ticks a second of a video's clock when players turn it to show it: a phone stores an upright video sideways, with a mark. 0 when
+    it is stored as it is shown, and when that cannot be told: whether it can be opened at all is said later (probe_video)"""
+    answer = Path(log).with_suffix('.json')
+    asked = ['-select_streams', 'v:0', '-show_entries', 'stream=time_base:stream_side_data=rotation', '-of', 'json']
+    try:
+        run(tools, [tools.ffprobe, '-v', 'error', *asked, video], log, out=answer, ceiling=5 * 60)
+        stream = json.loads(answer.read_text('utf-8', 'replace'))['streams'][0]
+        angle = next((round(float(d['rotation'])) for d in stream.get('side_data_list') or () if 'rotation' in d), 0)
+        return Fraction(stream['time_base']).denominator if angle % 360 else 0
+    except (OSError, ValueError, KeyError, IndexError, TypeError, ZeroDivisionError):
+        return 0
+
+
 def probe_video(tools, video, log):
     """{width, height, rate, frames} of a video, its frames counted"""
     # the answer (JSON) is on stdout alone: a decoder warning on stderr must not make a playable video look broken

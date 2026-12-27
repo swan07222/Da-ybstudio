@@ -20,10 +20,12 @@ FOLLOW = (
 
 
 class Drag:
-    """A handle held by the mouse. mode: move, height, depth, turn"""
+    """A handle held by the mouse. mode: move, height, depth, turn. off: the way from its circle to its own spot, when that is outside the
+    view; the drag is as if it were held there"""
 
-    def __init__(self, rig, bone, mode, region, view, xy):
-        self.rig, self.bone, self.mode, self.region, self.view, self.xy = rig, bone, mode, region, view, Vector(xy)
+    def __init__(self, rig, bone, mode, region, view, xy, off=None):
+        self.rig, self.bone, self.mode, self.region, self.view = rig, bone, mode, region, view
+        self.xy = Vector(xy) + (Vector((0, 0)) if off is None else off)
         self.before = values(rig)
         pb = rig.pose.bones[bone]
         self.start = {b: rig.pose.bones[b].matrix.copy() for b in BONES}
@@ -34,7 +36,7 @@ class Drag:
         self.point = self.pivot if bone in PLACED or bone in BENDS else rig.matrix_world @ ((pb.head + pb.tail) / 2)
         if bone == 'master':  # its handle is under the hips (the bone itself may lie anywhere on the floor)
             self.point = rig.matrix_world @ Vector((hips.x, hips.y, pb.head.z))
-        self.mouse, self.steady = self.xy.copy(), self.xy.copy()
+        self.mouse, self.steady = Vector(xy), self.xy.copy()
         self.held = self._under(self.xy)
 
     def _under(self, xy):

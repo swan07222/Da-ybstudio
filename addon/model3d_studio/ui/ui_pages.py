@@ -217,10 +217,15 @@ def page_clip(layout, context, m, wm):
         return
     names = m.names()
     who = names.get(info['mover']) or info['mover']
-    other = (names.get(info['other']) or info['other']) if info['other'] else None
+    other = names.get(info['other']) or info['other'] or work.thing_name(info['thing'])
     box = layout.box()
     if not info['frames']:
-        paragraph(box, context, t('clip_clear', who=who, thing=other or info['thing']), inset=20)
+        paragraph(
+            box,
+            context,
+            t('clip_open' if info['open'] else 'clip_clear', who=who, thing=other or info['thing']),
+            inset=20,
+        )
     else:
         paragraph(
             box,

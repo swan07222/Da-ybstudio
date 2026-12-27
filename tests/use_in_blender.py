@@ -11,6 +11,7 @@ from mathutils import Vector
 from blender_side import expect, paint, picture, play, press, ready, say
 from model3d_studio import flow, look, model, picture as pic, texts, ui, work
 from model3d_studio.scene import scene_tools as S
+from model3d_studio.ui import ui_ops
 
 out, shot, stop_at = Path(os.environ['USE_OUT']), os.environ['USE_SHOT'], os.environ.get('USE_STOP', '')
 
@@ -147,7 +148,7 @@ def story():
     points = review_tools.timeline(m.cards, s.frame_start, s.frame_end)
     if points:
         frame = review_tools.next_point(points, s.frame_current, 1)[0]
-        press('m3ds.desk', action='issue_step', arg='1')
+        press('m3ds.issue_key', step=1)
         expect('QC timeline jumps to the next finding', s.frame_current == frame)
         press('m3ds.desk', action='issue_frame', arg=str(points[0][0]))
         expect('QC frame button', s.frame_current == points[0][0])
@@ -162,13 +163,14 @@ def story():
 
         area = look.areas()['view']
         region = next(r for r in area.regions if r.type == 'WINDOW')
-        at = location_3d_to_region_2d(region, area.spaces.active.region_3d, m.flash[0])
+        view = area.spaces.active.region_3d
+        at = location_3d_to_region_2d(region, view, m.flash[0])
+        body = [location_3d_to_region_2d(region, view, p) for p in ui_ops.whole()]
         expect(
-            'the problem is in the middle of the view',
-            at is not None
-            and abs(at.x - region.width / 2) < region.width * 0.15
-            and abs(at.y - region.height / 2) < region.height * 0.15,
+            'the problem and the whole person are in the view',
+            all(p and 0 < p.x < region.width and 0 < p.y < region.height for p in (at, *body)),
             at,
+            [tuple(map(round, p)) for p in body[:8]],
             region.width,
             region.height,
             tuple(area.spaces.active.region_3d.view_camera_offset),
@@ -281,7 +283,12 @@ def story():
             wm.m3ds_tab = tab
             press('m3ds.desk', action='drawer', arg=drawer)
             yield 0.55
+            wheel(10)  # on a small screen the tools of a drawer are below the edge
+            yield 0.3
             picture('tools-' + drawer)
+            if drawer != 'framing':  # its picture with the two halves has its button in it too
+                wheel(-20)
+                yield 0.3
             if drawer == 'precision':
                 wm.m3ds_ghosts = True
                 yield 1.1
@@ -294,10 +301,16 @@ def story():
                 press('m3ds.desk', action='zoom', arg='all')
             if drawer == 'framing':
                 press('m3ds.desk', action='wipe')
-                yield 0.7
+                yield from ready()  # FFmpeg makes the picture: longer on a busy PC
+                yield 0.4
                 expect('frame wipe draws', m.wipe and m.wipe_image, m.trouble)
+                wheel(-20)  # the strip began again at its top meanwhile
+                wheel(10)
+                yield 0.3
                 picture('tools-wipe')
                 press('m3ds.desk', action='wipe')
+                wheel(-20)
+                yield 0.3
             if drawer == 'contact':
                 press('m3ds.desk', action='measure')
                 expect('both feet measured', set(m.measure) == set('LR'), m.trouble)
@@ -378,6 +391,15 @@ def story():
         press('m3ds.card', n=i, open='')
         yield 0.4
         picture(f'4-card-{i + 1}')
+
+
+def wheel(turns):
+    """The strip with the tools, so many turns of the mouse wheel down; up with a number below 0"""
+    area = look.areas()['side']
+    region = next(r for r in area.regions if r.type == 'WINDOW')
+    with bpy.context.temp_override(window=bpy.context.window_manager.windows[0], area=area, region=region):
+        for _ in range(abs(turns)):
+            (bpy.ops.view2d.scroll_down if turns > 0 else bpy.ops.view2d.scroll_up)()
 
 
 def arrows(wm, s, m):

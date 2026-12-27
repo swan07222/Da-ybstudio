@@ -16,6 +16,18 @@ TEXTS = {
         'Changes: the tool becomes the new version, and must be started again. Kept: your shots, work and settings. You can go back to the present version later.',
     ),
     'ask_install_update_go': ('安装更新', 'Install the update'),
+    'ask_check': ('还没有打勾：{what}', 'Not ticked yet: {what}'),
+    'ask_check_about': (
+        '改变：现在开始最终检查，需要几分钟。保留：没打勾的要求留在列表里。点“取消”回去处理。',
+        'Changes: the final check starts now and takes minutes. Kept: the open requests stay in the list. Cancel goes back to them.',
+    ),
+    'ask_check_go': ('仍然检查', 'Check anyway'),
+    'ask_submit': ('还没有打勾：{what}', 'Not ticked yet: {what}'),
+    'ask_submit_about': (
+        '改变：作品交给负责人，可能会再被退回。保留：你的工作，和没打勾的要求。点“取消”回去处理。',
+        'Changes: the work goes to the owner, who may send it back again. Kept: your work and the open requests. Cancel goes back to them.',
+    ),
+    'ask_submit_go': ('仍然提交', 'Submit anyway'),
     'ask_remove_model': ('从“我的模型”里删除“{name}”？', 'Remove “{name}” from My models?'),
     'ask_remove_model_about': (
         '改变：这个模型不再出现在“我的模型”里；之后可以马上放回来。保留：已经放进镜头的模型，还有你原来的模型文件。',
@@ -105,7 +117,10 @@ TEXTS = {
         '把选中的部位移动一小步。Ctrl+Z 可以撤销。',
         'Moves the chosen part one small step. Ctrl+Z undoes it.',
     ),
-    'tip_desk_pin': ('让这只手或脚在移动身体时留在原处', 'Keeps this hand or foot in place while the body moves'),
+    'tip_desk_pin': (
+        '改姿势时，这只手或脚在每一帧都留在这里，直到解除固定',
+        'Keeps this hand or foot here on every frame while the pose is changed, until it is unpinned',
+    ),
     'tip_desk_swivel': ('改变肘或膝弯曲的方向', 'Turns the way the elbow or knee bends'),
     'tip_desk_part': ('选择下面两个按钮改哪些部位', 'Chooses which body parts the two buttons below change'),
     'tip_desk_speed': ('用这个速度播放。■ 是停止。', 'Plays at this speed. ■ stops.'),
@@ -150,6 +165,10 @@ TEXTS = {
         'Compares every pose again, also those answered before',
     ),
     'tip_desk_range': ('用这些帧再做一次预览', 'Makes the preview again for these frames'),
+    'tip_desk_use_frame': (
+        '把画面上的这一帧填到左边',
+        'Puts the frame you see in the picture into the field beside it',
+    ),
     'tip_desk_side': ('从侧面看', 'Looks from the side'),
     'tip_desk_unclear': ('记下看不清，再看下一个姿势', 'Notes that you cannot tell, then goes to the next pose'),
     'tip_desk_match': ('按这些线放相机。先给你预览。', 'Places the camera by these lines. You see a preview first.'),
@@ -168,8 +187,9 @@ TEXTS = {
     'tip_desk_intent': ('记下这里本来就是这样，不是错误', 'Notes that this is meant to be so and is not a mistake'),
     'tip_desk_bookmark_jump': ('去这条备注的那一帧', 'Goes to the frame of this note'),
     'tip_desk_resolve': ('把这条备注标成已处理，或者重新打开', 'Marks this note as done, or opens it again'),
-    'tip_desk_note_status': ('在待处理、已处理和需确认之间切换', 'Goes from open to done to ask'),
-    'tip_desk_link_note': ('把这条要求和选好的帧连在一起', 'Links this note to the chosen frames'),
+    'tip_desk_note_status': ('做好了就打勾；再点一次取消', 'Tick it when it is done; press again to open it again'),
+    'tip_desk_link_note': ('选择这条要求说的是哪些帧', 'Choose the frames this request is about'),
+    'tip_desk_link_frames': ('把这条要求和这些帧连在一起', 'Links this request to these frames'),
     'tip_desk_review_range': (
         '把范围设成这些帧，再跳到开头',
         'Sets the range to these frames and goes to the first one',
@@ -215,7 +235,6 @@ TEXTS = {
         '选择跳到上一个或下一个问题帧的快捷键',
         'Chooses the keys that go to the previous or next problem frame',
     ),
-    'tip_desk_issue_step': ('去上一个或下一个问题帧', 'Goes to the previous or next problem frame'),
     'tip_desk_issue': ('打开上一个或下一个问题', 'Opens the previous or next problem'),
     'tip_desk_effort': (
         '开始或停止记录操作用时，只保存在这台电脑',

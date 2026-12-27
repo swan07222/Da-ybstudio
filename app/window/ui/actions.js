@@ -2,24 +2,48 @@
 
 // Asking the main process for something, and what is said about it above the page
 
-let acting = null; // the long thing that runs now: { text, percent, stopped }. Only long things wait for each other
+let acting = null; // the long thing that runs now: { say, percent, stopped }. Only long things wait for each other
 
-/** kind 'info', 'news' or 'error'. News and errors stay until they are closed; a newer info takes the place of the one before. key: to take it away */
-function notice(kind, text, details = '', key = '') {
+const notices = () => [...$('notices').children, ...$('toasts').children];
+
+/**
+ * say(): the words, asked for again when the language changes. kind 'news' and 'error' stay above the page until they are closed. 'info' is
+ * shown at the bottom, moves nothing, and goes by itself once there was time to read it; a newer one takes its place. key: to take it away
+ */
+function notice(kind, say, details = '', key = '') {
+    const text = say();
     if (!text) return;
-    for (const el of [...$('notices').children]) if ((key && el.dataset.key === key) || (kind === 'info' && el.classList.contains('info') && el.dataset.key !== 'list') || el.dataset.text === text) el.remove();
+    for (const el of notices()) if ((key && el.dataset.key === key) || (kind === 'info' && el.classList.contains('info')) || el.dataset.text === text) el.remove();
     const el = make('div', `notice ${kind}`, '', make('div', '', '', make('span', 'text', text)));
     if (kind !== 'info') el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
     Object.assign(el.dataset, { text, key });
+    el.say = say;
     if (details) el.firstChild.append(make('details', '', '', make('summary', '', t.details), make('pre', '', details)));
-    el.append(button(t.close, () => el.remove(), 'quiet'));
-    $('notices').prepend(el);
+    el.append(button(t.close, () => el.remove(), 'quiet close'));
+    if (kind !== 'info') { $('notices').prepend(el); return; }
+    let timer;
+    const goes = (ms) => { clearTimeout(timer); timer = setTimeout(() => el.remove(), ms); };
+    for (const over of ['mouseenter', 'focusin']) el.addEventListener(over, () => clearTimeout(timer));
+    for (const off of ['mouseleave', 'focusout']) el.addEventListener(off, () => goes(3000));
+    goes(4000 + 70 * text.length);
+    $('toasts').append(el);
 }
-const unsay = (key) => { for (const el of [...$('notices').children]) if (el.dataset.key === key) el.remove(); };
+const unsay = (key) => { for (const el of notices()) if (el.dataset.key === key) el.remove(); };
+
+/** What is said now, in the language that was just chosen */
+function sayAgain() {
+    for (const el of notices()) {
+        el.dataset.text = el.say();
+        el.querySelector('.text').textContent = el.dataset.text;
+        el.querySelector('.close').textContent = t.close;
+        const more = el.querySelector('summary');
+        if (more) more.textContent = t.details;
+    }
+}
 const wrong = (r) => (r && r.ok === false ? r[lang] || r.en || t.failed : '');
 
 /** These change no shot on this PC, so the list of shots, which takes a run of Studio's Python, is not read again after them */
-const NO_SHOT = new Set(['setName', 'rename', 'accept', 'release', 'removeTask', 'removeMember', 'showSent', 'leave', 'giveUp', 'addTasks', 'watch', 'recheck', 'export', 'exportAll', 'checkPc', 'helpFile']);
+const NO_SHOT = new Set(['setName', 'rename', 'accept', 'release', 'removeTask', 'removeMember', 'showSent', 'leave', 'giveUp', 'addTasks', 'addTaskFolders', 'watch', 'recheck', 'export', 'checkPc', 'helpFile', 'backUp', 'copyInvitation']);
 async function lookAgain(name) {
     if (NO_SHOT.has(name)) await refreshRoom();
     else await refresh();
@@ -29,26 +53,26 @@ async function lookAgain(name) {
 async function run(name, ...args) {
     try {
         const r = await window.studio.do(name, ...args);
-        if (wrong(r)) notice('error', wrong(r), r.details);
+        if (wrong(r)) notice('error', () => wrong(r), r.details);
         return r;
     } catch (e) {
-        notice('error', t.failed, e.message);
+        notice('error', () => t.failed, e.message);
         return null;
     }
 }
 const worked = (r) => (r === null || (r && (r.ok === false || r.cancelled)) ? null : r || {});
 
-/** A long thing: said above, with how far it is and a way to stop it. → its answer, or null when it did not work */
-async function act(text, name, ...args) {
-    if (acting) { notice('info', t.busyNow); return null; }
-    const mine = { text, percent: null, stopped: false };
+/** A long thing: said above (say(): the words), with how far it is and a way to stop it. → its answer, or null when it did not work */
+async function act(say, name, ...args) {
+    if (acting) { notice('info', () => t.busyNow); return null; }
+    const mine = { say, percent: null, stopped: false };
     acting = mine;
     lock();
     setTimeout(busyLine, 250); // what is done at once needs no line
     const r = await run(name, ...args);
     acting = null;
     busyLine();
-    if (mine.stopped && r && r.cancelled) notice('info', t.stopped);
+    if (mine.stopped && r && r.cancelled) notice('info', () => t.stopped);
     lock();
     lookAgain(name);
     return worked(r);
@@ -64,7 +88,7 @@ async function quick(name, ...args) {
 function busyLine() {
     $('busy').hidden = !acting;
     if (!acting) return;
-    $('busy-text').textContent = acting.stopped ? t.stopping : [acting.text, acting.percent === null ? '' : `${acting.percent}%`].filter(Boolean).join(' ');
+    $('busy-text').textContent = acting.stopped ? t.stopping : [acting.say(), acting.percent === null ? '' : `${acting.percent}%`].filter(Boolean).join(' ');
     $('progress').hidden = acting.percent === null || acting.stopped;
     $('progress').value = acting.percent ?? 0;
     $('stop').disabled = acting.stopped;

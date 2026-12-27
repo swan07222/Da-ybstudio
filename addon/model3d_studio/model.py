@@ -30,7 +30,7 @@ class Person:
 class Model:
     local: dict = field(default_factory=dict)
     inventory: list = field(default_factory=list)
-    peek: str = ''
+    peek: str = ''  # the shot whose saved work is open read only (copies.peek): no shot is open then
     resume: str = ''
     step: int = 1
     reached: int = 1  # steps that can be opened
@@ -74,6 +74,7 @@ class Model:
     cancelled: bool = False
     cards: list = field(default_factory=list)
     card: int = 0
+    by_hand: object = None  # the card the tools of Fix were opened for, also a note: see in_hand
     open: str = ''  # '', 'how', 'details'
     page: str = ''  # the open page of Work: feet, pin, walk, ready, lines ...
     said: tuple | None = None  # (key of texts, values): what the last press did
@@ -140,6 +141,7 @@ class Model:
     video_identity: str = ''
     placing_on: str = ''
     footprint: str = ''
+    linking: str = ''  # the reviewer's request (notes.note_key) that is given its frames now
 
     SHOT = (
         'motion_review',
@@ -169,6 +171,7 @@ class Model:
         'video_identity',
         'placing_on',
         'footprint',
+        'linking',
         'inventory',
         'copied_card',
         'show_others',
@@ -185,6 +188,7 @@ class Model:
         'holding',
         'card',
         'cards',
+        'by_hand',
         'open',
         'quick',
         'quick_stamp',
@@ -234,6 +238,24 @@ class Model:
     @property
     def showing_cards(self):
         return (self.step == 4 and not self.quick) or (self.step == 3 and self.issues)
+
+    @property
+    def in_hand(self):
+        """The problem being worked on: the picture, From and To and the keys go by it. In the list it is the open one; with the tools of
+        Fix on screen the one they were opened for, else the first that must be fixed of the person worked on. None while the poses are
+        compared with the video, and when the tools were opened for one that differs"""
+        if self.showing_cards:
+            return self.open_card
+        if self.step < 3 or self.compare:
+            return None
+        who = self.people[min(self.asked, len(self.people) - 1)].object if self.people else None
+        cards = [c for c in (self.open_card, *self.to_fix) if c and c.who in (None, who)]
+        return next((c for c in cards if c is self.by_hand or c.level == 'fail' and not self.compare_left), None)
+
+    @property
+    def matching(self):
+        """The lines and dots of the video are being dragged into place: they are in the picture only while their page is open"""
+        return self.step == 3 and self.page == 'lines' and self.lines is not None
 
     @property
     def current(self):

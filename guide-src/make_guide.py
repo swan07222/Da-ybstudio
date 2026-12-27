@@ -22,18 +22,18 @@ SECTIONS = [
         [
             (
                 None,
-                '先安装 Blender 5.3，再安装 Ybtianke Studio。修改和检查不需要互联网，只有自动更新会用到。Studio 会自己找到 Blender；装在别的位置时，点“选择 blender.exe”。',
-                'Install Blender 5.3 first, then Ybtianke Studio. Fixing and checking work offline; only automatic updates use the internet. Studio detects Blender automatically. For a custom installation, select “Choose blender.exe”.',
+                '安装 Ybtianke Studio。这台电脑还没有 Blender 5.3 时，点“下载 Blender 5.3”：浏览器会从 blender.org 下载它的安装程序（约 380 MB），装好后 Studio 会自己找到它。Blender 装在别的位置时，点“选择 blender.exe”。修改和检查不需要互联网，只有这次下载和自动更新会用到。',
+                'Install Ybtianke Studio. If Blender 5.3 is not on this PC yet, press “Get Blender 5.3”: your browser downloads its installer from blender.org (about 380 MB), and Studio finds it by itself once it is installed. If Blender is somewhere else, press “Choose blender.exe”. Fixing and checking work offline; only this download and automatic updates use the internet.',
             ),
             (
                 ('window', 'studio'),
-                '从开始菜单打开 Ybtianke Studio。这个窗口管理你的文件和工作区；修改在 Blender 里进行，由 Studio 打开。第一次打开时 Studio 要做准备，请等它完成。',
-                'Open Ybtianke Studio from the Start menu. Manage files and tasks here. Studio opens Blender for editing. Setup may take a moment the first time.',
+                '从开始菜单打开 Ybtianke Studio。这个窗口管理你的文件和工作区；修改在 Blender 里进行，由 Studio 打开。“等你处理”列出接下来要做的，例如退回来的、可以提交的、已完成还没有导出的，点一下就到那里。第一次打开时 Studio 要做准备，请等它完成。',
+                'Open Ybtianke Studio from the Start menu. Manage files and tasks here. Studio opens Blender for editing. “Waiting for you” lists what to do next, such as work that was returned, is ready to submit, or is finished and not exported; click a line to go there. Setup may take a moment the first time.',
             ),
             (
                 None,
-                '你的镜头放在文档里的 Ybtianke Studio 文件夹，请至少留出 5 GB 空间。这个文件夹最好不要放在 OneDrive 里：同步会锁住文件。可以用“帮助 > 移动 Studio 文件夹…”换到别的磁盘；旧文件夹会留着，确认没问题后再自己删除。如果你也用 Ybtianke 桌面应用，请不要移动。',
-                'Your shots are kept in the Ybtianke Studio folder in Documents. Keep at least 5 GB free. That folder is better not in OneDrive, because syncing locks files. Use “Help > Move the Studio folder…” to put it on another disk; the old folder is left for you to delete once all is well. If you also use the Ybtianke desktop app, do not move it.',
+                '你的镜头放在文档里的 Ybtianke Studio 文件夹，请至少留出 5 GB 空间。这个文件夹最好不要放在 OneDrive 里：同步会锁住文件。可以在“文件 > 设置…”里点“移动文件夹…”换到别的磁盘；旧文件夹会留着，确认没问题后再自己删除。如果你也用 Ybtianke 桌面应用，请不要移动。',
+                'Your shots are kept in the Ybtianke Studio folder in Documents. Keep at least 5 GB free. That folder is better not in OneDrive, because syncing locks files. In “File > Settings…”, “Move the folder…” puts it on another disk; the old folder is left for you to delete once all is well. If you also use the Ybtianke desktop app, do not move it.',
             ),
             (
                 None,
@@ -42,8 +42,8 @@ SECTIONS = [
             ),
             (
                 None,
-                'Studio 窗口和 Blender 都有中文和英文。在窗口的“帮助”菜单里换语言，在 Blender 里点上方的地球图标。',
-                'Studio and Blender both work in Chinese and English. Change the language in the “Help” menu of the window, or with the globe at the top of Blender.',
+                'Studio 窗口和 Blender 都有中文和英文：点上方的地球图标换语言。窗口的“设置”里可以调整文字大小，也可以按 Ctrl 加 + 或 − 放大、缩小，按 Ctrl 加 0 回到正常大小。',
+                'The Studio window and Blender both work in Chinese and English: click the globe at the top. “Settings” in the window has the text size; Ctrl with + or − also makes the words larger or smaller, and Ctrl with 0 brings back the normal size.',
             ),
         ],
     ),
@@ -63,13 +63,13 @@ SECTIONS = [
             ),
             (
                 None,
-                'Studio 会在文件旁边找原片视频（.mp4、.mov、.mkv、.avi、.m4v）。名字不一样时，它只会问你是不是那一个，不会自己决定。没有原片也可以修改和导出，但不能做最终检查，会显示“未检查”。以后可以点“添加原片视频…”补上。',
-                'Studio looks for the original video beside the file (.mp4, .mov, .mkv, .avi, .m4v). If its name is different, Studio only asks whether it is the right one and never decides by itself. Without a video you can still fix and export, but there is no final check and the work shows as “Not checked”. Add it later with “Add the original video…”.',
+                'Studio 会在文件旁边找原片视频（.mp4、.mov、.mkv、.avi、.m4v）。名字不一样时，它只会问你是不是那一个，不会自己决定。没有原片也可以修改和导出，但不能做最终检查，会显示“未检查”。以后可以点“添加原片视频…”补上。手机拍的竖屏视频常常是横着存的；Studio 会用一份转正的副本，你的文件没有改动。',
+                'Studio looks for the original video beside the file (.mp4, .mov, .mkv, .avi, .m4v). If its name is different, Studio only asks whether it is the right one and never decides by itself. Without a video you can still fix and export, but there is no final check and the work shows as “Not checked”. Add it later with “Add the original video…”. Phones often store an upright video sideways; Studio then uses an upright copy, and your file is not changed.',
             ),
             (
                 ('window', 'library'),
-                '按 Ctrl+F 搜索文件或任务，输入名称即可筛选。使用“排序”调整顺序。“更多”菜单里可以更换原片或移除镜头。',
-                'Press Ctrl+F to find files or tasks by name. Use “Sort” to change their order. Open “More” to replace an existing video or remove a shot.',
+                '按 Ctrl+F 搜索文件或任务，输入名称即可筛选。使用“排序”调整顺序。双击一行就能打开。“更多”菜单里可以更换原片或移除镜头。没有通过检查的镜头，列表里会写出先改什么；在 Blender 里检查时，这里会显示进度。',
+                'Press Ctrl+F to find files or tasks by name. Use “Sort” to change their order. Double-click a line to open it. Open “More” to replace an existing video or remove a shot. A shot that did not pass says what to fix first, and one that is being checked in Blender shows how far it is.',
             ),
             (
                 None,
@@ -110,8 +110,8 @@ SECTIONS = [
         [
             (
                 ('ux', '3-found-first'),
-                '镜头大部分已经做好，所以工具先在几秒钟内找出还要改的地方。每个问题一张卡片：蓝色按钮是安全的修改，会先给你预览；“带我去看”跳到那一帧并放大问题的位置，那里会闪黄色的圈（“看整个画面”可以缩回）。返修的镜头，审核员的要求也显示在这里。',
-                'Each problem has a card. Press the blue button to preview a fix. “Show me” jumps to the frame and highlights the problem in yellow. Use “Whole picture” to zoom out. If a reviewer sent the shot back, their notes appear here too.',
+                '镜头大部分已经做好，所以工具先在几秒钟内找出还要改的地方。每个问题一张卡片：蓝色按钮是安全的修改，会先给你预览。“带我去看”跳到那一帧并靠近一些，整个人仍在画面里，问题的位置会闪黄色的圈；“看整个画面”可以缩回。卡片里还列出有问题的帧，点数字就跳过去。',
+                'Each problem has a card. Press the blue button to preview a fix. “Show me” goes to the frame and moves closer, with the whole person still in view; a yellow ring marks the place. “Whole picture” goes back. The card also lists the frames with the problem: click a number to go to that frame.',
             ),
             (
                 None,
@@ -119,9 +119,19 @@ SECTIONS = [
                 'After each change, press “Find problems” to scan the shot again. You still need to run the final check before submitting.',
             ),
             (
+                ('screens', '{L}-7-asked-problem'),
+                '返修的镜头，“审核员的要求”里每条要求占一行。写了帧数的，点一下就跳到那些帧；没写的，可以自己关联几帧。做好一条勾一条。没有打勾的要求算还没做完，最终检查和提交之前，Studio 会先问你。',
+                'If a reviewer sent the shot back, “What the reviewer asked for” has a row for each request. When it names frames, one click goes there; when it does not, you can link the frames yourself. Tick a request when it is done. Requests without a tick count as work left, and Studio asks about them before the final check and before you submit.',
+            ),
+            (
                 None,
-                '点问题帧的数字跳到那一帧，感叹号表示没有通过。快捷键在“帮助”的“设置”里打开。',
-                'Click a number under QC frames to go to that frame; an exclamation mark means it failed. Keys for this are turned on in “Help” under “Settings”.',
+                '工作区的任务，右边最上面的“要做”写着负责人要你做什么、截止日期，以及是否优先。',
+                'For a task of a workspace, “To do” at the top of the right side shows what the owner wrote, the due date and whether it is urgent.',
+            ),
+            (
+                None,
+                '去上一个或下一个问题帧的快捷键，在“帮助”的“设置”里打开。',
+                'Keys for the previous and next problem frame are turned on in “Help” under “Settings”.',
             ),
         ],
     ),
@@ -151,8 +161,8 @@ SECTIONS = [
             ),
             (
                 ('tools', '02-dragged'),
-                '需要自己动手时，在问题卡上点“手动修改”。在画面里拖动蓝色圆圈，让人物的姿势和原片一样，然后点“保存这个姿势”。时间线上的菱形是保存过的姿势；上下键跳到下一个。Ctrl+Z 撤销。',
-                'To work by hand, press “Edit manually” on the problem card. Drag the blue circles until the pose matches the video, then press “Save this pose”. The diamonds on the timeline are saved poses; Up and Down jump between them. Ctrl+Z undoes.',
+                '需要自己动手时，在问题卡上点“手动修改”。在画面里拖动蓝色圆圈，让人物的姿势和原片一样，然后点“保存这个姿势”。鼠标靠近时，手肘和膝盖也会出现圆圈。时间线上的菱形是保存过的姿势；上下键跳到下一个。Ctrl+Z 撤销。',
+                'To work by hand, press “Edit manually” on the problem card. Drag the blue circles until the pose matches the video, then press “Save this pose”. Elbows and knees show a circle when the mouse comes near. The diamonds on the timeline are saved poses; Up and Down jump between them. Ctrl+Z undoes.',
             ),
             (
                 ('tools', '04-pose-sit'),
@@ -161,8 +171,8 @@ SECTIONS = [
             ),
             (
                 ('tools', '06-preview'),
-                '“更多工具”里还有去掉抖动、固定脚、沿线行走等。它们也先预览，只改说明里写的帧。对照原片，再点“保留”或“不要”。',
-                'Open “More tools” to remove jitter, hold a foot still or walk along a line. The preview shows which frames will change. Compare with the video, then press “Keep it” or “Do not keep it”.',
+                '“更多工具”里还有去掉抖动、固定脚、沿线行走等。“从”和“到”旁边的“用这一帧”会填上画面上的这一帧。“保持姿势”保持的是画面上的姿势。它们也先预览，只改说明里写的帧。对照原片，再点“保留”或“不要”。',
+                'Open “More tools” to remove jitter, hold a foot still or walk along a line. “Use this frame” beside “From” and “To” fills in the frame you see in the picture. “Hold pose” keeps the pose in the picture. The preview shows which frames will change. Compare with the video, then press “Keep it” or “Do not keep it”.',
             ),
             (
                 ('screens', '{L}-5-clip'),
@@ -176,8 +186,8 @@ SECTIONS = [
             ),
             (
                 ('tools', '08-room'),
-                '在“场景”里可以添加物体：选一个，再点地面放下。“做一个房间”可以一次做好地面和墙。',
-                'Under “Room”, choose an object and click the floor to place it. “Make a room” makes the floor and walls at once.',
+                '在“场景”里可以添加物体：选一个，再点地面放下。“做一个房间”可以一次做好地面和墙。点画面里已有的物体，可以移动、转动、复制或删除它；由几个部件组成的，会一起动。',
+                'Under “Room”, choose an object and click the floor to place it. “Make a room” makes the floor and walls at once. Click a thing in the picture to move, turn, copy or remove it; one made of several parts goes as one.',
             ),
             (
                 ('screens', '{L}-5-models'),
@@ -201,8 +211,8 @@ SECTIONS = [
             ),
             (
                 ('ux', 'tools-precision'),
-                '“精调”“接触”“时间”和“对齐与切镜”平时是隐藏的：在“帮助”的“设置”里，把“精确工具”改为“显示”，它们就在“高级工具”里。如果拖动不够准确，用“精调”。选好部位和方向，输入厘米数，再点加号或减号。需要保持不动的手脚可以先固定。',
-                '“Fine moves”, “Contact”, “Timing” and “Camera and cuts” are hidden at first. In “Help”, open “Settings” and set “Tools for exact work” to “Show”; they are then in “Advanced tools”. For small corrections, use “Fine moves”. Select a body part and direction, enter a distance in centimetres and press plus or minus. Pin any hands or feet that should stay still first.',
+                '“精调”“接触”“时间”和“对齐与切镜”平时是隐藏的：在“帮助”的“设置”里，把“精确工具”改为“显示”，它们就在“高级工具”里。如果拖动不够准确，用“精调”。选好部位和方向，输入厘米数，再点加号或减号。需要保持不动的手脚可以先固定：画面会标出固定的位置，工具上方有解除固定的按钮。',
+                '“Fine moves”, “Contact”, “Timing” and “Camera and cuts” are hidden at first. In “Help”, open “Settings” and set “Tools for exact work” to “Show”; they are then in “Advanced tools”. For small corrections, use “Fine moves”. Select a body part and direction, enter a distance in centimetres and press plus or minus. Pin any hands or feet that should stay still first: the picture marks the place, and a button above the tools unpins them.',
             ),
             (
                 ('ux', 'tools-contact'),
@@ -242,8 +252,8 @@ SECTIONS = [
             ),
             (
                 ('tools', '14-compare-over'),
-                '每个姿势可以重叠、并排或只看线条来比较，然后点“一样，下一处”。不一样时，点不一样的地方：“人物”“物体”或“相机”；改好后点继续对照的按钮，从剩下的姿势接着看。“停止对照，返回”可以随时停下，已经回答的会保留。',
-                'Compare each pose over the video, beside it, or as lines, then press “It matches, go on”. If it is not the same, press what differs: “Person”, “Object” or “Camera”. After the change, the button to go on comparing takes you to the poses that are left. “Stop and go back” stops at any time; your answers are kept.',
+                '每个姿势可以重叠、并排或只看线条来比较，然后点“一样，下一处”。不一样时，点不一样的地方：“人物”“物体”或“相机”；改好后点继续对照的按钮，从剩下的姿势接着看。“停止对照，返回”可以随时停下，已经回答的会保留。每个姿势都回答后，结果里写明你对照过几个姿势，不再请你对照。',
+                'Compare each pose over the video, beside it, or as lines, then press “It matches, go on”. If it is not the same, press what differs: “Person”, “Object” or “Camera”. After the change, the button to go on comparing takes you to the poses that are left. “Stop and go back” stops at any time; your answers are kept. When every pose has an answer, the result says how many you compared and no longer asks.',
             ),
             (
                 ('screens', '{L}-4-checking'),
@@ -272,8 +282,8 @@ SECTIONS = [
             ),
             (
                 None,
-                '要做下一个，用“关闭这个文件”或“打开另一个文件”。你的工作会先保存。要一次导出全部已完成的，请在 Studio 窗口点“导出全部已完成的”。',
-                'For the next one, use “Close this file” or “Open another file”; your work is saved first. To export everything finished at once, press “Export all finished” in the Studio window.',
+                '要做下一个，用“关闭这个文件”或“打开另一个文件”。你的工作会先保存。要一次导出全部已完成的，请在 Studio 窗口点“导出全部已完成的”。Studio 会记住哪些导出过，可以只导出新的。从窗口导出时，通过最终检查的文件名以 -fixed 结尾，没有通过的以 -edited 结尾；在 Blender 里还没有保存的改动不会被导出，Studio 会请你先保存。',
+                'For the next one, use “Close this file” or “Open another file”; your work is saved first. To export everything finished at once, press “Export all finished” in the Studio window. Studio remembers what was exported before and can export only what is new. A file exported from the window gets a name that ends in -fixed when it passed the final check, and in -edited when it did not. Changes that are not saved in Blender yet are never left out silently: Studio asks you to save them first.',
             ),
         ],
     ),
@@ -283,8 +293,8 @@ SECTIONS = [
         [
             (
                 ('window', 'workspace'),
-                '工作区让同一个局域网里的人一起分任务，不需要互联网。在 Studio 窗口点“创建工作区”，写上你的名字。你就是负责人：把加入码告诉大家，再点“添加任务”，添加 Blender、FBX 或 Maya 文件。',
-                'A workspace lets your team share tasks on the same local network. Select “Create workspace” and enter your name. Share the join code with your team, then select “Add tasks” to choose Blender, FBX or Maya files.',
+                '工作区让同一个局域网里的人一起分任务，不需要互联网。在 Studio 窗口点“创建工作区”，写上你的名字。你就是负责人：点“复制邀请”，把它粘贴到聊天或邮件里发给大家。然后点“添加任务”，添加 Blender、FBX、Maya 文件或镜头 ZIP；ZIP 里的每个镜头都是一个任务。整个文件夹可以用“工作区 > 从文件夹添加任务…”，也可以直接拖进窗口。',
+                'A workspace lets your team share tasks on the same local network. Select “Create workspace” and enter your name. Press “Copy invitation” and paste it into a chat or an email to your team. Then select “Add tasks” to choose Blender, FBX or Maya files or shot ZIPs; every shot in a ZIP becomes a task. For a whole folder use “Workspace > Add tasks from a folder…”, or drop it on the window.',
             ),
             (
                 None,
@@ -298,13 +308,13 @@ SECTIONS = [
             ),
             (
                 None,
-                '负责人可以把任务留给一个人、写上截止日期、标为急件或改标题。没有留给别人的任务，谁都可以点“领取”。领取后任务只属于你；文件会下载到你的电脑，断线后会从断开的地方继续。',
-                'The owner can reserve tasks for individual members, set deadlines, mark tasks as urgent or edit their titles. Select “Claim” on an available task to download it and start work. Interrupted downloads resume automatically.',
+                '负责人可以在“编辑任务…”里写上要做什么、把任务留给一个人、写上截止日期、标为优先或改标题。成员在列表和 Blender 里都能看到要做什么。没有留给别人的任务，谁都可以点“领取”。领取后任务只属于你，文件会下载到你的电脑；下载中断时，点“重新下载”，会从断开的地方继续。',
+                'In “Edit task…” the owner can write what to do, reserve a task for one member, set a deadline, mark it as urgent or edit its title. Members see what to do in the list and in Blender. Select “Claim” on an available task to download it and start work. If the download breaks off, press “Download again”: it goes on from where it stopped.',
             ),
             (
                 None,
-                '在 Blender 里改好并通过最终检查后，点“完成并提交”。作品由 Studio 窗口发送，请让它开着。Blender 会显示进度：等待 Studio 窗口发送、正在发送、还没有发出、已提交给负责人，或没有提交成功。有没保存的改动时不能提交，请先保存。',
-                'Save your changes and pass the final check in Blender, then press “Finish and submit”. Keep the Studio window open while it sends your work. Blender displays the submission status.',
+                '在 Blender 里改好并通过最终检查后，点“完成并提交”。作品由 Studio 窗口发送，请让它开着。Blender 会显示进度：等待 Studio 窗口发送、正在发送、还没有发出、已提交给负责人，或没有提交成功。有没保存的改动时不能提交，请先保存。退回来的作品没有改过时，Studio 会先问你是不是真的要原样再提交。提交以后，你仍然可以点“打开查看”看它（不能改），也可以导出。',
+                'Save your changes and pass the final check in Blender, then press “Finish and submit”. Keep the Studio window open while it sends your work. Blender displays the submission status. If returned work was not changed since, Studio asks before it is submitted again. After that, “Open to look” still shows your work, without changing it, and you can export it.',
             ),
             (
                 None,
@@ -313,13 +323,18 @@ SECTIONS = [
             ),
             (
                 None,
-                '别人的电脑说通过了，只是那台电脑说的。负责人的电脑会自己看一遍文件是否完整、是不是这个镜头；点“在这台电脑上再检查”，会在这里重新做一次最终检查。负责人点“看对比视频”，然后点“接受”，或写上要改的地方点“退回”。每个任务都有记录：谁在什么时候领取、提交、退回。负责人也可以看到谁在线、在做什么，并点“释放”把任务让给别人。最后点“导出全部已完成的”。',
-                'That work passed is only what the other PC says. The owner’s PC looks by itself whether the file is whole and of the right shot; “Check again on this PC” does the final check once more here. As the owner, select “Watch comparison” to review a submission. Select “Accept” to approve it, or write revision notes and select “Return”. Task history shows who claimed, submitted or returned work. Use “Release task” to make it available again. To export approved shots, select “Export all finished”.',
+                '别人的电脑说通过了，只是那台电脑说的。负责人的电脑会自己看一遍文件是否完整、是不是这个镜头，空闲时还会把收到的作品一个一个重新做一次最终检查（可以在“设置”里关掉）；点“在这台电脑上再检查”可以马上做。负责人点“看对比视频”，然后点“接受”，或写上要改的地方点“退回”：一行写一条；写上是第几帧，例如第 12 到 20 帧，对方在 Blender 里点一下就能跳到那里。再次提交时，你上次的要求会显示在旁边。每个任务都有记录：谁在什么时候领取、提交、退回。负责人也可以看到谁在线、在做什么，并点“释放”把任务让给别人。最后点“导出全部已完成的”。',
+                'That work passed is only what the other PC says. The owner’s PC looks by itself whether the file is whole and of the right shot, and does the final check on submitted work once more, one after another, when nothing else runs there (“Settings” can switch this off); “Check again on this PC” does it at once. As the owner, select “Watch comparison” to review a submission. Select “Accept” to approve it, or write revision notes and select “Return”: one request per line. Say which frames, for example frame 12 to 20, and one click in Blender goes there. When the work comes back, your earlier requests stand beside it. Task history shows who claimed, submitted or returned work. Use “Release task” to make it available again. To export approved shots, select “Export all finished”.',
             ),
             (
                 None,
-                '工作区只在负责人的 Studio 开着时才能领取和提交，所以那台电脑在工作区打开时不会自动睡眠。移除一个人以后，加入码会更换；那个人会看到通知，拿到新的加入码才能再加入。在工作区里，你自己的文件仍在“我的文件”里。',
-                "Tasks can be claimed and submitted only while the owner's Studio is open, so that PC does not go to sleep by itself while the workspace is open. Removing a member changes the join code; that person is told, and needs the new code to join again. Your own files stay under “My files” in a workspace too.",
+                '工作区只在负责人的 Studio 开着时才能领取和提交，所以那台电脑在工作区打开时不会自动睡眠。移除一个人以后，加入码会更换；那个人会看到通知，拿到新的加入码才能再加入。成员离开时连不上负责人的电脑也没关系：连上后 Studio 会告诉它，任务就会让给别人。在工作区里，你自己的文件仍在“我的文件”里。',
+                "Tasks can be claimed and submitted only while the owner's Studio is open, so that PC does not go to sleep by itself while the workspace is open. Removing a member changes the join code; that person is told, and needs the new code to join again. A member can leave while the owner’s PC cannot be reached: Studio tells it as soon as it can, and the tasks are then free for others. Your own files stay under “My files” in a workspace too.",
+            ),
+            (
+                None,
+                '负责人请定期备份：“工作区 > 备份工作区…”把任务、作品和记录存到你选的文件夹，例如移动硬盘。电脑坏了或要换电脑时，在新的电脑上用“工作区 > 从备份打开工作区…”接着做，成员不用重新加入。备份里有加入码和成员的钥匙，请不要交给别人；同一个工作区不要在两台电脑上同时打开。',
+                'As the owner, back up now and then: “Workspace > Back up workspace…” saves the tasks, the work and the history in a folder you choose, for example on an external disk. If the PC breaks or you change to another, “Workspace > Open a workspace from a backup…” goes on with it there, and nobody has to join again. The backup holds the join code and the members’ keys, so give it to nobody, and never have the same workspace open on two PCs.',
             ),
         ],
     ),
@@ -350,13 +365,13 @@ SECTIONS = [
             ),
             (
                 ('screens', '{L}-6-update'),
-                '电脑能上网时，Studio 会自动更新：新版本在后台下载，关闭 Studio 时安装；也可以点“立即重启并更新”。镜头和设置会保留。在 Studio 窗口的“帮助”菜单里，“检查更新”会马上查找，“自动更新”可以关掉。不能上网也可以更新：分发人员给你新的安装程序时，关闭 Blender 再运行它；镜头和设置会保留。给你的是 studio-update 开头的 ZIP 时，把它放进 Ybtianke Studio 文件夹，再点“安装更新”。签名不对的更新不会被安装。',
-                'With an internet connection Studio updates itself: a new version is downloaded in the background and installed when you close Studio, or at once with “Restart and update”. Shots and settings are kept. In the “Help” menu of the Studio window, “Check for updates” looks now, and “Update automatically” can be switched off. Updating also works without internet. If your coordinator gives you a new installer, close Blender and run it; shots and settings are kept. If it is a ZIP that starts with studio-update, put it into the Ybtianke Studio folder and press “Install the update”. An update without a good signature is refused.',
+                '电脑能上网时，Studio 会自动更新：新版本在后台下载，关闭 Studio 时安装；也可以点“立即重启并更新”。镜头和设置会保留。新版本会在大约一天内陆续到达各台电脑；在 Studio 窗口的“帮助”菜单里点“检查更新”可以马上取得。“设置”里的“自动更新 Studio”可以关掉。不能上网也可以更新：分发人员给你新的安装程序时，关闭 Blender 再运行它；镜头和设置会保留。给你的是 studio-update 开头的 ZIP 时，把它放进 Ybtianke Studio 文件夹，再点“安装更新”。签名不对的更新不会被安装。',
+                'With an internet connection Studio updates itself: a new version is downloaded in the background and installed when you close Studio, or at once with “Restart and update”. Shots and settings are kept. A new version reaches the PCs one after another over about a day; “Check for updates” in the “Help” menu of the Studio window fetches it at once. “Update Studio automatically” in “Settings” can be switched off. Updating also works without internet. If your coordinator gives you a new installer, close Blender and run it; shots and settings are kept. If it is a ZIP that starts with studio-update, put it into the Ybtianke Studio folder and press “Install the update”. An update without a good signature is refused.',
             ),
             (
                 None,
-                '更新后不合适，可以回到之前的版本；Studio 不会马上又换成新的那个。更新或回退后 Blender 会关闭，请从 Studio 窗口重新打开镜头。',
-                'If a new version does not suit you, go back to the version before; Studio does not put the new one back by itself. After an update or going back, Blender closes: open the shot again from the Studio window.',
+                '更新后不合适，可以在 Studio 窗口的“帮助”菜单里回到之前的版本，Blender 打不开时也可以；Studio 不会马上又换成新的那个，想用时可以在同一个地方换回来。更新或回退后 Blender 会关闭，请从 Studio 窗口重新打开镜头。',
+                'If a new version does not suit you, the “Help” menu of the Studio window goes back to the version before, also when Blender does not open. Studio does not put the new one back by itself; the same place changes to it again. After an update or going back, Blender closes: open the shot again from the Studio window.',
             ),
         ],
     ),
@@ -396,8 +411,8 @@ SECTIONS = [
             ),
             (
                 None,
-                '快捷键（可以不用）：空格 播放，左右键 一帧，上下键 下一个姿势，V 原片叠加，Ctrl+Z 撤销，Ctrl+S 保存。',
-                'Keys (optional): Space play, Left/Right one frame, Up/Down next pose, V video overlay, Ctrl+Z undo, Ctrl+S save.',
+                '快捷键（可以不用）：空格 播放，左右键或 Alt+滚轮 一帧，Shift+左右键 第一帧或最后一帧，上下键 下一个姿势，N 下一个问题，V 原片叠加，Ctrl+Z 撤销，Ctrl+S 保存，H 显示全部快捷键。',
+                'Keys (optional): Space play, Left/Right or Alt+wheel one frame, Shift+Left/Right first or last frame, Up/Down next pose, N next problem, V video overlay, Ctrl+Z undo, Ctrl+S save, H all the keys.',
             ),
         ],
     ),

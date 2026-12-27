@@ -3,6 +3,7 @@ Studio window to submit a workspace's task. The slow part runs beside the window
 
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 import time
 
@@ -118,6 +119,7 @@ def submit():
 
 
 _said = [None, None]  # (shot folder, second), the answer: the panels ask on every redraw
+_told = [None, None]  # the same for the task's own words
 
 
 def submit_state():
@@ -137,3 +139,31 @@ def submit_state():
             answer = None
         _said[:] = key, answer
     return _said[1]
+
+
+def task_words():
+    """What the owner said of the open task, as the Studio window wrote it: {'instructions', 'due' ('2026-12-31' or ''), 'urgent'};
+    None when it says nothing (a window older than these words too)"""
+    j = flow.job
+    if j is None:
+        return None
+    key = str(j.folder), int(time.monotonic())
+    if _told[0] != key:
+        _told[:] = key, _task_words(jobs.read_json(j.work_dir / TASK, None))
+    return _told[1]
+
+
+def _task_words(value):
+    if not isinstance(value, dict):
+        return None
+    words, due = value.get('instructions'), value.get('due')
+    try:
+        due = due if date.fromisoformat(due).isoformat() == due else ''
+    except (TypeError, ValueError):
+        due = ''
+    said = {
+        'instructions': words.strip() if isinstance(words, str) else '',
+        'due': due,
+        'urgent': value.get('urgent') is True,
+    }
+    return said if any(said.values()) else None

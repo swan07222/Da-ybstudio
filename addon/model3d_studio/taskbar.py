@@ -1,4 +1,4 @@
-"""One taskbar button with the desktop app (Windows).
+"""One taskbar button with the desktop app (Windows), and its blinking when what the app asked for is open.
 
 Windows groups taskbar buttons by the AppUserModelID. The desktop app starts Studio (Blender) with its own ID in
 MODEL3D_APP_ID and its exe in MODEL3D_APP_EXE, and Studio's windows take that ID: they sit under the app's button
@@ -51,6 +51,74 @@ def claim_windows_later():
     return None
 
 
+FLASHW_TRAY, FLASHW_TIMERNOFG = 2, 12  # the button only; it stays lit until the window comes to the front
+BLINKS = 3
+
+
+def flash():
+    """Blink the taskbar button, when another program is in front: what the desktop app asked for is open here, behind its window.
+    True when it blinks"""
+    if sys.platform != 'win32':
+        return False
+    try:
+        return _flash()
+    except Exception:
+        return False
+
+
+def _flash():
+    import ctypes
+    from ctypes import wintypes as w
+
+    class FLASHWINFO(ctypes.Structure):
+        _fields_ = [
+            ('size', w.UINT),
+            ('window', w.HWND),
+            ('flags', w.DWORD),
+            ('count', w.UINT),
+            ('timeout', w.DWORD),
+        ]
+
+    user = ctypes.windll.user32
+    user.GetForegroundWindow.restype = w.HWND
+    mine, front = _windows(), user.GetForegroundWindow()
+    if not mine or front and _of_process(front) == os.getpid():
+        return False
+    how = FLASHWINFO(ctypes.sizeof(FLASHWINFO), mine[0], FLASHW_TRAY | FLASHW_TIMERNOFG, BLINKS, 0)
+    user.FlashWindowEx(ctypes.byref(how))
+    return True
+
+
+def _of_process(hwnd):
+    """The process a window belongs to"""
+    import ctypes
+    from ctypes import wintypes as w
+
+    user, pid = ctypes.windll.user32, w.DWORD()
+    user.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
+    user.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    return pid.value
+
+
+def _windows():
+    """This process's own windows on the screen, the front one first"""
+    import ctypes
+    from ctypes import wintypes as w
+
+    user, me, found = ctypes.windll.user32, os.getpid(), []
+
+    @ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+    def each(hwnd, _):
+        if (
+            _of_process(hwnd) == me and user.IsWindowVisible(hwnd) and not user.GetWindow(hwnd, 4)
+        ):  # 4: GW_OWNER, owned popups follow their owner
+            found.append(hwnd)
+        return True
+
+    user.EnumWindows(each, 0)
+    return found
+
+
 def _claim(aid, exe, name):
     import ctypes
     from ctypes import wintypes as w
@@ -80,29 +148,14 @@ def _claim(aid, exe, name):
         return g
 
     iid, fmt = guid(PROPERTY_STORE), guid(APP_USER_MODEL)
-    user, shell = ctypes.windll.user32, ctypes.windll.shell32
-    user.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
+    shell = ctypes.windll.shell32
     shell.SHGetPropertyStoreForWindow.argtypes = [w.HWND, ctypes.POINTER(GUID), ctypes.POINTER(ctypes.c_void_p)]
-    me = ctypes.windll.kernel32.GetCurrentProcessId()
-    found = []
-
-    @ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
-    def each(hwnd, _):
-        pid = w.DWORD()
-        user.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-        if (
-            pid.value == me and user.IsWindowVisible(hwnd) and not user.GetWindow(hwnd, 4)
-        ):  # 4: GW_OWNER, owned popups follow their owner
-            found.append(hwnd)
-        return True
-
-    user.EnumWindows(each, 0)
     values = []
     if exe and os.path.isfile(exe):
         values = [(RELAUNCH_COMMAND, '"%s"' % exe), (RELAUNCH_ICON, '%s,0' % exe), (RELAUNCH_NAME, name)]
     values.append((APP_ID, aid))  # last: Windows reads the relaunch values when the ID is set
     done = 0
-    for hwnd in found:
+    for hwnd in _windows():
         store = ctypes.c_void_p()
         if shell.SHGetPropertyStoreForWindow(hwnd, ctypes.byref(iid), ctypes.byref(store)) != 0 or not store.value:
             continue

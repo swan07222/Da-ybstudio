@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('studio', {
     onWorkspace: on('workspace'),
     onPercent: on('percent'),
     onEnded: on('ended'),
+    onBlender: on('blender'),
     onSaid: on('said'),
     onMenu: on('menu')
 });

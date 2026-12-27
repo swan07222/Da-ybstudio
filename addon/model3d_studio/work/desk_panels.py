@@ -7,9 +7,10 @@ import time
 
 import bpy
 
-from .. import flow, model
+from .. import flow, look, model
 from ..scene import people
-from ..texts import TEXTS, pick
+from ..texts import TEXTS, pick, t
+from .record import when
 
 
 def op(layout, action, zh, en=None, arg='', icon='NONE', main=False, emboss=True):
@@ -66,7 +67,9 @@ def recover(layout, context, m):
 
 
 def read_only(layout, context):
-    words(layout, *pair('read_only_copy', name=model.now.peek))
+    from ..ui import paragraph, peeked
+
+    paragraph(layout, context, t('read_only_copy', name=peeked(model.now)))
     op(layout, 'back', 'back_to_shots', icon='BACK', main=True)
 
 
@@ -163,34 +166,45 @@ def reference(layout):
         op(layout, 'clear_image', *pair('close_frame', n=frame))
 
 
-def review_notes(layout, context, shot):
+def review_marks(layout, shot):
     """The reviewer's marks (pictures) and the one picture open"""
     for i, path in enumerate(shot.job.marks):
         op(layout, 'mark', path.name, path.name, i, 'IMAGE_DATA')
-    reference(layout)
+    if model.now.step != 2:  # Identify shows the open picture itself
+        reference(layout)
 
 
-def review_status(layout, context, shot):
-    """Each of the reviewer's notes: open / done / ask, and the frames it is about (folded in More)"""
-    from ..scene.review_tools import note_key, note_range
+def request_row(layout, context, request):
+    """One thing the reviewer asked for: its tick and its words, the way to the frames it is about, and a small button that gives it
+    other frames. One that is done takes a line"""
+    from ..ui import paragraph, wrap
 
-    m = model.now
-    for i, line in enumerate(x for x in shot.job.notes.splitlines() if x.strip()):
-        key = note_key(line)  # by its words: a reviewer who adds a note does not move the marks of the others
-        entry = m.local.get('notes', {}).get(key, {})
-        words(layout, line, line)
-        row = layout.row(align=True)
-        zh, en = pair(('note_open', 'note_done', 'note_ask')[entry.get('status', 0)])
-        op(row, 'note_status', f'{i + 1} {zh}', f'{i + 1} {en}', key)
-        op(row, 'link_note', *pair('note_link'), key)
-        frames = entry.get('range') or note_range(line, context.scene.frame_start, context.scene.frame_end)
-        if frames:
-            a, b = frames
-            op(row, 'review_range', f'{a}–{b}', f'{a}–{b}', f'{a},{b}')
-    if shot.notes[0]:
+    key, done, frames = request['key'], request['done'], when(request)
+    row = layout.row()
+    col = row.column(align=True)
+    lines = wrap(request['text'], context.region.width - look.px(100))
+    first = lines[0] + (' …' if done and len(lines) > 1 else '')
+    tick = col.row()
+    tick.alignment, tick.active = 'LEFT', not done
+    op(tick, 'note_status', first, first, key, 'CHECKBOX_HLT' if done else 'CHECKBOX_DEHLT', emboss=False)
+    if done:
+        return
+    rest = col.column(align=True)
+    rest.scale_y = 0.85
+    for line in lines[1:]:
+        rest.label(text=line, icon='BLANK1', translate=False)
+    if frames:
+        a, b = frames
+        zh, en = pair('note_go', at=a if a == b else f'{a}–{b}')
+        op(col, 'review_range', zh, en, f'{a},{b}', 'TRIA_RIGHT')
+    op(row.column(), 'link_note', '', '', key, 'LINKED', emboss=False)
+    if model.now.linking == key:
         from ..ui.ui_work import between
 
-        between(layout, context.window_manager)
+        box = layout.box()
+        paragraph(box, context, t('note_link_about'), inset=20)
+        between(box, context.window_manager)
+        op(box, 'link_frames', 'note_link', arg=key)
 
 
 def bookmarks(layout):

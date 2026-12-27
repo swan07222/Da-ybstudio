@@ -69,6 +69,7 @@ LOOKED_FROM = (
     'checked_stamp',
     'cards',
     'card',
+    'by_hand',
     'restore_fix',
 )
 
@@ -133,6 +134,8 @@ def _retain(context, arg):
     flow._load(j.blend)
     if j.video is not None:
         flow.fit(context.scene, flow.facts)
+    found = people.find(people.scenedoc(flow.bundle), context.scene)
+    people.quaternions(p.name for p in found)
     actors = [
         # chosen by the tasker: these are not rebuilt when the shot opens again
         dict(
@@ -141,7 +144,7 @@ def _retain(context, arg):
             **{'from': p.name},
             **({} if p.kind == 'standard' else {'retained': True}),
         )
-        for p in people.find(people.scenedoc(flow.bundle), context.scene)
+        for p in found
     ]
     j.save_state(people=actors)
     flow._opened(actors)

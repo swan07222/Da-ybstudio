@@ -6,7 +6,7 @@ from __future__ import annotations
 import time
 
 from .. import cards, flow, model, work
-from ..scene import models, scene_tools
+from ..scene import scene_tools
 from ..work import editing, desk
 from ..icons import sign
 from ..texts import pick, t
@@ -17,10 +17,10 @@ from ..ui import (
     _cached,
     button,
     card_list,
-    count,
     do,
     folded,
     heading,
+    left,
     notes_fold,
     paragraph,
     people_row,
@@ -55,7 +55,8 @@ def deciding(layout, context, m):
     box = layout.box()
     if facts.get('per_actor'):
         for rig, frames in facts['per_actor'].items():
-            paragraph(box, context, f'{rig} · {cards.frames_text(sorted(frames))}', inset=20)
+            why = facts.get('left_out', {}).get(rig)
+            paragraph(box, context, f'{rig} · {t(why) if why else cards.frames_text(sorted(frames))}', inset=20)
     elif p.card and p.card.who:
         box.label(text=m.names().get(p.card.who, p.card.who), icon='USER', translate=False)
     paragraph(
@@ -147,18 +148,18 @@ def step(layout, context, m):
         m.page = ''
     if m.page:
         act(layout, 'back', 'page', m.page, icon='BACK')
-        if m.open_card:
-            editing_ui.issue_link(layout, m.open_card)
+        editing_ui.tools(layout, context, m)
         PAGES[m.page](layout, context, m, wm)
         said(layout, context)
         return
     top = layout.row()
     top.label(text=t('work'), translate=False)
+    n = sum(left(m))
     if m.quick:
-        label = t('to_problems', n=len(m.to_fix)) if m.to_fix else t('quick_title')
-        top.operator('m3ds.do', text=label, icon='ERROR' if m.to_fix else 'INFO', translate=False).what = 'issues'
+        label = t('to_problems', n=n) if n else t('quick_title')
+        top.operator('m3ds.do', text=label, icon='ERROR' if n else 'INFO', translate=False).what = 'issues'
     elif m.to_fix:
-        top.operator('m3ds.step', text=t('to_problems', n=len(m.to_fix)), icon='ERROR', translate=False).n = 4
+        top.operator('m3ds.step', text=t('to_problems', n=n), icon='ERROR', translate=False).n = 4
     notes_fold(layout, context, m)
     tabs = layout.row(align=True)
     tabs.scale_y = BIG
@@ -169,7 +170,8 @@ def step(layout, context, m):
     editing_ui.tools(layout, context, m)
     {'people': tab_people, 'room': tab_room, 'camera': tab_camera}[wm.m3ds_tab](layout, context, m, wm)
     layout.separator()
-    check_button(layout, context, m)
+    # one blue button: on Camera without a camera it is the one that gives the shot one
+    check_button(layout, context, m, main=wm.m3ds_tab != 'camera' or context.scene.camera is not None)
     advanced(layout, context, m, wm)
 
 
@@ -201,13 +203,13 @@ def poses_line(layout, context):
 def check_button(layout, context, m, main=True):
     """The one check button of a screen, with the other check and the last final check in the small menu beside it"""
     row = layout.row(align=True)
-    left = row.column(align=True)
+    at = row.column(align=True)
     key = check_key(m)
     if key == 'quick_check':
-        act(left, 'quick_check', 'quick_check', main=main, icon='VIEWZOOM')
+        act(at, 'quick_check', 'quick_check', main=main, icon='VIEWZOOM')
     else:
-        main = main and not m.to_fix
-        do(left, 'check_work', 'check', main=main, icon='CHECKMARK')
+        main = main and not any(left(m))  # it would not settle the shot: what is left comes first
+        do(at, 'check_work', 'check', main=main, icon='CHECKMARK')
     arrow = row.column(align=True)
     arrow.scale_y = MAIN if main else ACTION
     arrow.menu('M3DS_MT_check', text='', icon='DOWNARROW_HLT')
@@ -259,13 +261,8 @@ def tab_people(layout, context, m, wm):
         tell_or(layout, context, 'drag')
         if rig is None:  # the tools stay on screen, switched off, and the reason is there before anything is pressed
             paragraph(layout.box(), context, t('cannot_pose'), inset=20)
-        else:  # what a tool can change: only this person
-            row = layout.row()
-            row.label(text='', icon='LOCKED')
-            paragraph(row, context, t('only_one', who=m.people[min(m.asked, len(m.people) - 1)].name), inset=30)
     body = layout.column()
     body.enabled = rig is not None
-    paragraph(body, context, t('drag_keys'))
     act(body, 'save_pose', 'save_pose', icon='KEYFRAME_HLT')
     g = grid(body)
     for key in shown_tools(m):  # the tools for the problems left; with none left, the four most used. The menu has all
@@ -346,16 +343,15 @@ def fitting_tools(m):
 def tab_room(layout, context, m, wm):
     o = work.chosen()
     gone = work.removable() if not o else None
-    if gone:  # a thing that is not moved by these tools (a model of parts, one that moves): it can still go
+    if gone:  # not a thing for these tools (one that moves by itself, a light): the arrows move it, and it can go
         box = layout.box()
-        heading(box, gone.name)
+        heading(box, work.thing_name(gone.name))
         act(box, 'drop_thing', 'drop_thing', icon='TRASH')
-        tell_or(layout, context, 'thing_about')
+        tell_or(layout, context, 'thing_arrows')
         return
     if o:
         box = layout.box()
-        kind, named = o.get(scene_tools.KIND), models.name_of(flow.bundle, o) if o.get(models.MODEL) else None
-        heading(box, pick(named) if named else t(kind) if kind else o.name)
+        heading(box, work.thing_name(o.name))
         size = scene_tools.size_of(o)
         paragraph(box, context, t('thing_size', w=f'{size[0]:.2f}', d=f'{size[1]:.2f}', h=f'{size[2]:.2f}'), inset=20)
         g = grid(box)  # the everyday four; copy, place at the video and clip fix are in More
@@ -364,18 +360,11 @@ def tab_room(layout, context, m, wm):
         act(g, 'thing_down', 'thing_down', icon='TRIA_DOWN_BAR')
         act(g, 'drop_thing', 'drop_thing', icon='TRASH')
         big_menu(box, 'M3DS_MT_thing', 'more', 'TRIA_DOWN')
-        tell_or(layout, context, 'thing_about')
+        tell_or(layout, context, 'thing_about' if work.has_sides(o) else 'thing_parts')
         act(layout, 'next_thing', 'next_thing')
         return
     tell_or(layout, context, 'room_about')
-    act(
-        layout,
-        'ready_models',
-        'page',
-        'models',
-        icon='ASSET_MANAGER',
-        main=not any(o.get(models.MODEL) for o in context.scene.objects),
-    )
+    act(layout, 'ready_models', 'page', 'models', icon='ASSET_MANAGER')
     act(layout, 'make_room', 'page', 'make_room', icon='HOME')
     big_menu(layout, 'M3DS_MT_add_object', 'add_object', 'ADD')
 
@@ -395,6 +384,10 @@ def thing_menu(layout, context):
     layout.operator('m3ds.place', text=t('thing_at_video'), translate=False).kind = 'spot:thing'
     menu_act(layout, 'clip_fix', 'page', PAGE_OF['clip_fix'])
     menu_act(layout, 'ready_models', 'page', 'models')
+    o = work.chosen()
+    if o and work.thing_name(o.name) != o.name:
+        layout.separator()
+        layout.label(text=t('name_in_file', name=o.name), translate=False)
 
 
 def tab_camera(layout, context, m, wm):
@@ -418,9 +411,6 @@ def tab_camera(layout, context, m, wm):
 def quick(layout, context, m):
     """What Find problems found; after a fix, the problem before and after"""
     q, n = m.quick, len(m.to_fix)
-    heading(layout, t('quick_title'))
-    if q.get('saved'):
-        paragraph(layout, context, t('quick_as_of', time=q['saved']))
     stale = flow.changed()
     if stale:
         paragraph(layout, context, t('stale', b=t('quick_check')))
@@ -444,12 +434,9 @@ def quick(layout, context, m):
             row.alignment = 'LEFT'
             desk.op(row, 'undo_fix', *desk.pair('undo_fix'), icon='LOOP_BACK', emboss=False)
     said(layout, context)
-    heading(
-        layout,
-        count(n) if n else t('quick_notes' if m.cards else 'quick_0'),
-        sign('bad' if n else 'good'),
-    )
-    card_list(layout, context, m)
+    card_list(layout, context, m, t('quick_notes' if m.cards else 'quick_0'))
     button(layout, 'manual_edit', 'm3ds.step', n=3)
     paragraph(layout, context, t('quick_about'))
+    if q.get('saved'):
+        paragraph(layout, context, t('quick_as_of', time=q['saved']))
     check_button(layout, context, m, main=stale or not n)

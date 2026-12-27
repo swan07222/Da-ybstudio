@@ -85,6 +85,8 @@ def nudge(rig, bone, step, swivel=False):
         drag.rig, drag.bone = rig, bone
         drag.start = {b: rig.pose.bones[b].matrix.copy() for b in P.BONES}
         drag._swivel(math.radians(wm.studio_angle * step))
+    elif work.pinned(rig, bone):
+        return
     elif bone in P.PLACED:
         axis = Vector((0, 0, 1))
         if wm.studio_axis == 'depth':
@@ -109,11 +111,16 @@ def foot_low(rig, side, meshes, deps):
     return low if low is not None else point(rig, 'foot_ik.' + side)
 
 
+def all_but(thing):
+    """The names of all objects but those a thing is made of"""
+    return {o.name for o in bpy.context.scene.objects} - {o.name for o in (S.parts(thing) if thing else ())}
+
+
 def support_gap(root, rig, side, support):
     scene = bpy.context.scene
     deps = bpy.context.evaluated_depsgraph_get()
     low = foot_low(rig, side, foot_meshes(P.body_meshes(root), side), deps)
-    skip = {o.name for o in scene.objects if o.name != support} if support else S.people_names()
+    skip = all_but(scene.objects.get(support)) if support else S.people_names()
     z = P.surface(scene, deps, low, skip, 1.0)
     return low.z - z if z is not None else None
 
@@ -197,14 +204,15 @@ def _target(context):
 @work.needs_rig
 def _seat(root, rig, context, arg):
     s, wm, f, target = context.scene, context.window_manager, work.frame(), _target(context)
+    if work.outside():
+        return
     if target is None:
         raise Stop('请先选择座椅。', 'Select a seat first.')
 
     def seat(p):
         check_span(f, f)
         before = P.values(rig)
-        skip = {obj.name for obj in s.objects if obj != target}
-        if not P.sit(s, root, rig, skip):
+        if not P.sit(s, root, rig, all_but(target)):
             raise fixes.Stuck('no_seat')
         P.commit(rig, f, before)
         bpy.context.view_layer.update()

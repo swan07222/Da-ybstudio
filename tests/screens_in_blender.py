@@ -1,12 +1,13 @@
 """Run inside Blender by screens.py"""
 
 import os
+import time
 import traceback
 
 import bpy
 
 from blender_side import paint, window
-from model3d_studio import look, model, sample, texts, ui
+from model3d_studio import flow, look, model, sample, texts, ui
 
 out, only = os.environ['SCREENS_OUT'], os.environ['SCREENS_ONLY']
 look.EXTRA = float(os.environ['SCREENS_SCALE'])
@@ -25,14 +26,14 @@ def screens():
         if texts.language != lang:
             bpy.ops.m3ds.language(code=lang)
         m.step, m.reached, m.card, m.open, m.progress = 1, 1, 0, '', None
+        m.shot, m.quick, m.issues, m.local = 2, None, False, {}  # a shot that was not sent back
+        m.result = {'outcome': 'problems'}
         wm.m3ds_who, wm.m3ds_video, wm.m3ds_tab = '', 40, 'people'
         bpy.context.scene.frame_set(1)
         ui.through_camera(True)
         ui.redraw()
         yield f'{lang}-1-choose'
         # Help: the page, a help file made from it, an update waiting, after installing
-        from model3d_studio import flow
-
         bpy.ops.m3ds.do(what='help')
         yield f'{lang}-6-help'
         if lang == 'en':  # the biggest text size, then back
@@ -106,6 +107,9 @@ def screens():
                 while flow.working():
                     yield ''
             ui.redraw()
+            if page == 'models':  # Blender loads their small pictures beside the drawing, once they were asked for
+                for _ in range(8):
+                    yield ''
             yield f'{lang}-5-{page}'
             if page == 'clip':
                 bpy.data.objects.remove(cabinet)
@@ -125,6 +129,10 @@ def screens():
         bpy.ops.m3ds.card(n=2, open='')
         wm.m3ds_video = 50
         yield f'{lang}-4-by-eye'
+        yield from compared(m, lang)
+        yield from sent_back(m, wm, lang)
+        yield from looking(m, lang)
+        yield from told(m, wm, lang)
     # Blender's own window and back
     bpy.ops.m3ds.advanced()
     yield 'zh-advanced'
@@ -135,6 +143,82 @@ def screens():
     wm.m3ds_tab = 'people'
     wm.m3ds_view = 'free'
     yield 'zh-back-to-simple'
+
+
+def compared(m, lang):
+    """Every pose was compared with the video: that card is done"""
+    from model3d_studio import work
+
+    was, work.poses_compared = work.poses_compared, lambda: 12
+    ui.ui_check._seen.clear()
+    m.card, m.shown = 0, False
+    bpy.ops.m3ds.step(n=4)
+    yield f'{lang}-4-compared'
+    work.poses_compared = was
+    ui.ui_check._seen.clear()
+
+
+def sent_back(m, wm, lang):
+    """A shot the reviewer sent back: what they asked for in Fix, beside a problem, alone, and while a request gets its frames"""
+    from model3d_studio import notes
+
+    wm.m3ds_video, wm.m3ds_side, wm.m3ds_tab, m.shot = 0, False, 'people', 0
+    keys = [r['key'] for r in ui.requests(m)]
+    m.local = {'notes': {keys[0]: {'status': notes.DONE}}}
+    m.quick, m.result = {'saved': '10:42'}, None
+    bpy.ops.m3ds.step(n=3)
+    wm.m3ds_fold_notes = True
+    yield f'{lang}-7-asked-fix'
+    wm.m3ds_fold_notes = False
+    bpy.ops.m3ds.do(what='issues')
+    yield f'{lang}-7-asked-problem'
+    m.cards = [c for c in m.cards if c.level != 'fail']
+    bpy.ops.m3ds.do(what='issues')
+    wm.m3ds_side = False
+    yield f'{lang}-7-asked'
+    bpy.ops.m3ds.desk(action='link_note', arg=keys[1])
+    yield f'{lang}-7-asked-link'
+    m.linking = ''
+    bpy.ops.m3ds.step(n=4)
+    wm.m3ds_side = False
+    yield f'{lang}-7-asked-finish'
+
+
+def told(m, wm, lang):
+    """A task of a workspace: what its owner said of it, short and long, over the tools and over the cards"""
+    was, day = flow.task_words, time.strftime('%Y-%m-%d')
+    short, long = {
+        'zh': (
+            '左手一直放在桌面上。',
+            '左手一直放在桌面上，直到这个人转过身来，然后再松开。头部保持不动，两只脚都不要滑动。\n最后十帧要慢下来，和原视频一样。',
+        ),
+        'en': (
+            'Keep the left hand on the table.',
+            'Keep the left hand on the table until the man has turned round, then let it go. The head stays still.\n'
+            'The last ten frames slow down, as in the original video.',
+        ),
+    }[lang]
+    sample.renew()
+    m.shot, m.quick, m.result, wm.m3ds_side = 1, {'saved': '10:42'}, None, False
+    flow.task_words = lambda: {'instructions': short, 'due': day, 'urgent': False}
+    bpy.ops.m3ds.step(n=2)
+    yield f'{lang}-9-task-short'
+    flow.task_words = lambda: {'instructions': long, 'due': '2026-01-05', 'urgent': True}
+    bpy.ops.m3ds.step(n=3)
+    yield f'{lang}-9-task-long'
+    wm.m3ds_fold_task = True
+    yield f'{lang}-9-task-open'
+    wm.m3ds_fold_task = False
+    bpy.ops.m3ds.do(what='issues')
+    yield f'{lang}-9-task-problem'
+    flow.task_words = was
+
+
+def looking(m, lang):
+    """The saved work of a submitted shot, open read only"""
+    m.step, m.peek = 1, m.shots[2].name
+    yield f'{lang}-8-read-only'
+    m.peek = ''
 
 
 steps, waiting = None, None

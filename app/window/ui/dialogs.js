@@ -39,13 +39,14 @@ function askName(form) {
     form.elements.me.required = !room.me;
 }
 
-/** The small menu of a row: [[words, what it does, long]] */
+/** The small menu of a row: [[words, what it does, long, what to know about it, it cannot be done now]] */
 function more(key, items) {
     if (!items.length) return [];
     const b = button(t.more, () => {
         const menu = $('menu');
-        menu.replaceChildren(...items.map(([label, what, long]) => {
-            const item = button(label, () => { menu.hidePopover(); what(); }, 'quiet', { long });
+        menu.replaceChildren(...items.map(([label, what, long, note = '', off = false]) => {
+            const item = button('', () => { menu.hidePopover(); what(); }, 'quiet', { long, off });
+            item.append(make('span', '', label, ...(note ? [make('small', '', note)] : [])));
             item.setAttribute('role', 'menuitem');
             if ([t.remove, t.removeShot, t.giveUp, t.release].includes(label)) item.classList.add('danger');
             return item;

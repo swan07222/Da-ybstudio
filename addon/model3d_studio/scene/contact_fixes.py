@@ -13,12 +13,12 @@ from mathutils.bvhtree import BVHTree
 import numpy as np
 
 from . import pose_tools as P, scene_tools as S
-from .fcurves import curves
 from .fixes import Stuck
-from .geometry import bottom, footprint, local_points, lowest_point, transform, world_box
+from .geometry import bottom, footprint, local_points, lowest_point, transform, world_box, world_points
 from .inside import FAR as FAR, TOL as TOL, _inside as _inside, _need as _need, _pieces as _pieces
 from .inside import body_points, depth as depth, shortest
-from .moving import _bounds as _bounds, _ease_for as _ease_for, _eased as _eased, _together, move_handle, shift
+from .moving import _bounds as _bounds, _ease_for as _ease_for, _eased as _eased
+from .moving import _offsets, _together, move_handle, shift
 from .people import rig_of as rig_of, root_of  # rig_of, root_of: also asked for here by other modules
 from .preview import at_once, relay, runs as _runs  # noqa: F401  (asked for here by the props' tool)
 from .rig_names import CHAINS
@@ -35,6 +35,7 @@ FOLLOW_FLOOR = (
 )  # metres: at the new place a person goes up or down with the floor when it is this much higher or lower
 FLOOR_ASKED = 9  # frames on which a moved person's floor is looked at, before and after
 STANDS = 0.05  # metres: a person this close to the surface stands on it
+SOLES = 0.1  # metres: what is this little above the lowest point of a body is what it stands on
 WAYS = [Vector((math.cos(a), math.sin(a), 0)) for a in (i * math.tau / 16 for i in range(16))]
 UP_WAYS = [Vector((0, 0, 1))] + [(w * 0.5 + Vector((0, 0, 0.87))).normalized() for w in WAYS[::2]]
 
@@ -43,26 +44,21 @@ UP_WAYS = [Vector((0, 0, 1))] + [(w * 0.5 + Vector((0, 0, 0.87))).normalized() f
 
 
 def thing_group(o, people=None):
-    """The thing and what is joined to it (the legs of a table made of several pieces, a lamp on it): moved together.
+    """The meshes of the thing and of what is joined to it (the legs of a table made of several pieces, a lamp on it): moved together.
     Floors, walls, people and moving things are never part of it. people: scene_tools.people_names(), when the caller has it"""
-    people = S.people_names() if people is None else people
-    scene = bpy.context.scene
-    boxes = {}
+    made, boxes = S.things(people), {}
+    o = S.thing_of(o)
 
     def box(x):
         if x.name not in boxes:
-            boxes[x.name] = world_box(x)
+            boxes[x.name] = world_box(x, made.get(x))
         return boxes[x.name]
 
     def big(x):
         lo, hi = box(x)
         return max(hi - lo) > BIG
 
-    candidates = [
-        x
-        for x in scene.objects
-        if x.type == 'MESH' and x.name not in people and not x.hide_render and S.movable(x, people) and not big(x)
-    ]
+    candidates = [x for x, meshes in made.items() if not all(y.hide_render for y in meshes) and not big(x)]
     group, todo = [o], [o]
     while todo and len(group) < GROUP_MOST:
         a = todo.pop()
@@ -74,17 +70,14 @@ def thing_group(o, people=None):
             if all(min(ahi[i], hi[i]) - max(alo[i], lo[i]) > -TOUCH for i in range(3)):
                 group.append(x)
                 todo.append(x)
-    return group
+    return [y for x in group for y in made.get(x) or S.parts(x)]
 
 
 # ---------- Measuring ----------
 
 
 def _static(objects):
-    return all(
-        not curves(o) and o.parent is None and not o.constraints and not any(m.type == 'ARMATURE' for m in o.modifiers)
-        for o in objects
-    )
+    return S.is_still(*objects)
 
 
 def measure(movers, colliders, frames=None):
@@ -99,7 +92,7 @@ def _part(steps, first, last):
 
 def measure_steps(movers, colliders, frames=None):
     """A generator of (done, total) that returns {frame: (depth in metres, mesh of the body that is deepest)} of the frames where some of the movers' meshes are inside the
-    colliders. movers, colliders: lists of mesh objects"""
+    colliders. movers, colliders: lists of mesh objects. Stuck when the colliders have no inside: none of their pieces is closed"""
     scene = bpy.context.scene
     here = scene.frame_current
     frames = frames or range(scene.frame_start, scene.frame_end + 1)
@@ -110,7 +103,9 @@ def measure_steps(movers, colliders, frames=None):
             scene.frame_set(f)
             depsgraph = bpy.context.evaluated_depsgraph_get()
             if pieces is None or not still:
-                pieces = _pieces(colliders, depsgraph)
+                pieces = _pieces(colliders, depsgraph, still)
+            if not pieces:
+                raise Stuck('no_closed')
             pts, names = body_points(movers, depsgraph, pieces)
             d, i = depth(pts, pieces)
             if d > TOL:
@@ -126,13 +121,17 @@ def describe(root, thing, part=None, frame=None, frames=None):
 
 
 def describe_steps(root, thing, part=None, frame=None, frames=None):
-    """A generator of (done, total) that returns what the clipping page shows: {'mover', 'other', 'thing', 'colliders', 'frames', 'worst', 'cm', 'part', 'limb', 'still'}:
-    the person root inside the thing (or inside the other person the thing belongs to)"""
+    """A generator of (done, total) that returns what the clipping page shows: {'mover', 'other', 'thing', 'colliders', 'frames', 'worst', 'cm', 'part', 'limb', 'still', 'open'}:
+    the person root inside the thing (or inside the other person the thing belongs to). open: it could not be measured"""
     other = root_of(thing)
     if other == root:
         return None
     colliders = P.body_meshes(other) if other else thing_group(thing)
-    found = yield from measure_steps(P.body_meshes(root), colliders, frames)
+    found, unmeasured = {}, False
+    try:
+        found = yield from measure_steps(P.body_meshes(root), colliders, frames)
+    except Stuck:
+        unmeasured = True
     worst = max(found, key=lambda f: found[f][0]) if found else frame
     if part is None and found:
         part = found[worst][1].removeprefix(root.name + '_')
@@ -147,6 +146,7 @@ def describe_steps(root, thing, part=None, frame=None, frames=None):
         'part': part,
         'limb': limb_of(part),
         'still': _static(colliders),
+        'open': unmeasured,
     }
 
 
@@ -191,7 +191,7 @@ class _Room:
         for o in scene.objects:
             if o.type != 'MESH' or o.name in mine or o.name in people or o.hide_render or not o.visible_get():
                 continue
-            box = world_box(o)
+            box = world_box(o, [o])
             lo, hi = np.array(box[0]), np.array(box[1])
             if hi[2] > self.lo[2] + 2 * TOUCH and lo[2] < self.hi[2]:
                 self.others.append((o, lo, hi))
@@ -228,7 +228,8 @@ def thing_out(thing, people_roots):
 
     def work(preview):
         scene = bpy.context.scene
-        group = preview.owners
+        things = preview.owners
+        group = [x for o in things for x in S.parts(o)]
         if not _static(group):
             raise Stuck('thing_moves')
         here = scene.frame_current
@@ -236,7 +237,7 @@ def thing_out(thing, people_roots):
         meshes = [o for r in people_roots for o in P.body_meshes(r)]
         frames = range(scene.frame_start, scene.frame_end + 1)
         depsgraph = bpy.context.evaluated_depsgraph_get()
-        pieces = _pieces(group, depsgraph)
+        pieces = _pieces(group, depsgraph, still=True)
         if not pieces:
             raise Stuck('no_closed')
         clouds, worst = [], (0.0, None)
@@ -270,17 +271,17 @@ def thing_out(thing, people_roots):
                 break
         n = min(need, key=need.get) if n is None else n
         by = WAYS[n] * (need[n] + MARGIN)
-        for o in group:
-            o.location += by
+        for o in things:
+            S.slide(o, by)
         bpy.context.view_layer.update()
-        _settle_things(group)
+        _settle_things(things)
         return {
             'frames': list(frames),
             'cm': (need[n] + MARGIN) * 100,
             'issue': worst[1],
             'depth': worst[0] * 100,
-            'label': ', '.join(o.name for o in group),
-            'notes': [('note_hits', {'name': ', '.join(hits[n][:3])})] if hits[n] else [],
+            'label': ', '.join(o.name for o in things),
+            'notes': [('note_hits', {'name': ', '.join(hits[n][:3]), 'things': hits[n][:3]})] if hits[n] else [],
         }
 
     return work
@@ -291,10 +292,10 @@ def _settle_things(group):
     depsgraph = bpy.context.evaluated_depsgraph_get()
     low = min(group, key=lambda o: bottom(o, depsgraph))
     z = bottom(low, depsgraph)
-    under = surface_under(low, set(o.name for o in group) | S.people_names(), depsgraph)
+    under = surface_under(low, {x.name for o in group for x in S.parts(o)} | S.people_names(), depsgraph)
     if under is not None and abs(z - under) < SETTLE:
         for o in group:
-            o.location.z += under - z
+            S.slide(o, Vector((0, 0, under - z)))
         bpy.context.view_layer.update()
 
 
@@ -319,12 +320,14 @@ def person_out(root, rig, colliders, frames=None, limb=None):
         if not first:
             raise Stuck('nothing_inside')
         worst = max(first, key=lambda f: first[f][0])
-        changed, most = set(), 0.0
+        moved = {}  # frame -> how far, over all rounds
         for round_ in range(4):
             at = 0.4 + 0.1 * round_
             found = first
             if round_:
-                found = yield from _part(measure_steps(movers, colliders, sorted(changed | set(first))), at, at + 0.05)
+                found = yield from _part(
+                    measure_steps(movers, colliders, sorted(set(moved) | set(first))), at, at + 0.05
+                )
             if not found:
                 break
             moves, pieces = {}, None
@@ -335,7 +338,7 @@ def person_out(root, rig, colliders, frames=None, limb=None):
                     scene.frame_set(f)
                     depsgraph = bpy.context.evaluated_depsgraph_get()
                     if pieces is None or not still:
-                        pieces = _pieces(colliders, depsgraph)
+                        pieces = _pieces(colliders, depsgraph, still)
                     pts, _ = body_points(movers, depsgraph, pieces, FAR)
                     keep = np.zeros(len(pts), bool)
                     for piece in pieces:
@@ -347,27 +350,21 @@ def person_out(root, rig, colliders, frames=None, limb=None):
                     raise Stuck('too_deep')
                 moves[a, b] = ways[way[0]] * (way[1] + MARGIN)
                 yield round(1000 * (at + 0.07)), 1000
-            bounds = _bounds()
-            change = {}
-            for (a, b), by in moves.items():
-                for f, w in _eased(
-                    [(a, b)], 0, _ease_for(by.length), scene.frame_start, scene.frame_end, bounds
-                ).items():
-                    change[f] = change.get(f, Vector()) + by * w
-                most = max(most, by.length)
+            change = _offsets(moves)
+            for f, by in change.items():
+                moved[f] = moved.get(f, Vector()) + by
             if limb:
                 move_handle(rig, limb, change)
             else:
                 shift(root, rig, change)
-            changed |= set(change)
             bpy.context.view_layer.update()
         scene.frame_set(here)
-        left = yield from _part(measure_steps(movers, colliders, sorted(changed)), 0.8, 1)
+        left = yield from _part(measure_steps(movers, colliders, sorted(moved)), 0.8, 1)
         if left and max(v[0] for v in left.values()) > LEFT_OVER:
             raise Stuck('too_deep')
         return {
-            'frames': sorted(changed),
-            'cm': most * 100,
+            'frames': sorted(moved),
+            'cm': max(by.length for by in moved.values()) * 100,
             'issue': worst,
             'depth': first[worst][0] * 100,
             'limb': limb,
@@ -391,9 +388,7 @@ def surface_under(o, skip, depsgraph):
         for v in (0.1, 0.5, 0.9):
             p = footprint(o, u, v)
             at = Vector((p.x, p.y, z))
-            hit = P.surface_hit(bounds, at, above, top_only=True)[0]
-            if hit is None:  # a mesh with its faces turned inside out has no side that faces up
-                hit = P.surface_hit(bounds, at, above)[0]
+            hit = P.surface_hit(bounds, at, above)[0]
             if hit is not None:
                 found.append(hit)
     return max(found, default=None)
@@ -403,7 +398,7 @@ def thing_down(thing):
     """Put a thing down on the surface under it, or on the lowest floor when there is nothing under it"""
 
     def work(preview):
-        if curves(thing) or thing.parent:
+        if not S.is_still(*S.parts(thing)):
             raise Stuck('thing_moves')
         scene = bpy.context.scene
         depsgraph = bpy.context.evaluated_depsgraph_get()
@@ -411,11 +406,11 @@ def thing_down(thing):
 
         people = S.people_names()
         # what lies on the thing is not under it
-        skip = {thing.name} | people | {o.name for o in dependents(thing, people)}
+        skip = people | {x.name for o in (thing, *dependents(thing, people)) for x in S.parts(o)}
         under = surface_under(thing, skip, depsgraph)
         if under is None:
             others = [
-                bottom(o, depsgraph)
+                bottom(o, depsgraph, [o])
                 for o in scene.objects
                 if o.type == 'MESH' and o.name not in skip and not o.hide_render
             ]
@@ -426,7 +421,7 @@ def thing_down(thing):
         by = bottom(thing, depsgraph) - under
         if abs(by) < 0.005:
             raise Stuck('nothing_off')
-        thing.location.z -= by
+        S.slide(thing, Vector((0, 0, -by)))
         bpy.context.view_layer.update()
         return {'frames': list(range(scene.frame_start, scene.frame_end + 1)), 'cm': by * 100, 'label': thing.name}
 
@@ -441,19 +436,30 @@ def mover_of(root, rig):
     return rig if rig and P.is_standard(rig) else root
 
 
-def feet_at(rig):
-    """The point on the floor between the feet, on the frame of now"""
+def feet_at(rig, root=None):
+    """The point on the floor between the feet, on the frame of now. Somebody without the standard rig (root: the person) may be metres away
+    from where their rig stands: there it is the middle of what the body stands on"""
     if P.is_standard(rig):
         a, b = (rig.matrix_world @ rig.pose.bones[k].matrix.translation for k in ('foot_ik.L', 'foot_ik.R'))
         return (a + b) / 2
-    return rig.matrix_world.translation.copy() if rig else None
+    meshes, depsgraph = P.body_meshes(root) if root else [], bpy.context.evaluated_depsgraph_get()
+    # the body, and not a stick or a bag that hangs on it
+    meshes = [o for o in meshes if any(m.type == 'ARMATURE' for m in o.modifiers)] or meshes
+    points = [p for o in meshes if len(p := world_points(o, depsgraph))]
+    if not points:
+        return None
+    points = np.concatenate(points)
+    low = points[:, 2].min()
+    under = points[points[:, 2] < low + SOLES]
+    x, y, _ = (under.min(axis=0) + under.max(axis=0)) / 2
+    return Vector((x, y, low))
 
 
 def _over_floor(root, rig, skip, still):
     """How far the person is above what carries them, as pose_tools.gap; but between the feet inside something solid (a platform they were
     moved into), how far below its top: the floor under it is nearer and would do for the feet"""
     scene, depsgraph = bpy.context.scene, bpy.context.evaluated_depsgraph_get()
-    low, at = lowest_point(P.body_meshes(root), depsgraph), feet_at(rig)
+    low, at = lowest_point(P.body_meshes(root), depsgraph), feet_at(rig, root)
     if low is not None and at is not None:
         start = Vector((at.x, at.y, low.z + 0.03))
         for e, lo, hi in P.surface_bounds(scene.objects, depsgraph, skip, still):

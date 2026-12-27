@@ -9,12 +9,13 @@ const path = require('path');
 const { problem } = require('../common/errors');
 const { renameNow } = require('../common/files');
 const { SHOT, clean } = require('../common/names');
-const { DAY, SHA, WRONG, going } = require('./protocol');
+const { DAY, SHA, WRONG, about, going } = require('./protocol');
 const { isObject, readKept, writeJson } = require('./storage');
 const { receive, listFiles } = require('./transfer');
 
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0 O 1 I L
 const AWAY = 15e3; // ms without a word from a member: shown as away
+const MOST_WORDS = 5000; // of what the owner writes about a task
 const MOST_BYTES = 64 * 2 ** 30;
 const GONE = ['ENOENT', 'ENOTDIR'];
 
@@ -22,6 +23,7 @@ const newCode = () => Array.from({ length: 8 }, () => LETTERS[crypto.randomInt(L
 /** The list has the shape that is needed here */
 const isState = (s) => isObject(s) && [s.id, s.name, s.code].every((v) => typeof v === 'string') && isObject(s.owner) && isObject(s.members)
     && Array.isArray(s.tasks) && s.tasks.every((t) => isObject(t) && typeof t.id === 'string' && SHOT.test(t.package) && Array.isArray(t.files)) && Number.isSafeInteger(s.next);
+const words = (text) => String(text || '').trim().slice(0, MOST_WORDS);
 /** Nobody has it any more: anyone can claim it */
 const free = (t) => Object.assign(t, { status: 'available', by: null });
 
@@ -88,21 +90,24 @@ class Tasks {
         return { id, folder };
     }
 
-    async addTask(id, { package: name, title, video }) {
+    /** instructions: what is to be done, when the file itself says so (a shot of the website brings its reviewer's notes) */
+    async addTask(id, { package: name, title, video, instructions = '' }) {
         if (!SHOT.test(name)) throw WRONG.gone();
         if (this.state.tasks.some((t) => t.package === name)) {
             fs.rmSync(path.join(this.folder, 'tasks', id), { recursive: true, force: true });
             throw problem('这个文件已经是任务了。', 'That file is a task here already.', { code: 'there' });
         }
         const files = await listFiles(path.join(this.folder, 'tasks', id, name));
-        this.state.tasks.push({ id, package: name, title: clean(title, 100) || name, video: Boolean(video), files, status: 'available', by: null, for: null, due: '', urgent: false, notes: '', round: 0, sent: null, history: [] });
+        this.state.tasks.push({ id, package: name, title: clean(title, 100) || name, video: Boolean(video), files, status: 'available', by: null, for: null, due: '', urgent: false, instructions: words(instructions), notes: '', round: 0, sent: null, history: [] });
         this.save();
     }
 
-    /** What the owner says about a task: its title, who it is kept for ('' anyone), until when (YYYY-MM-DD) and whether it goes first */
-    setTask(id, { title, for: who, due, urgent }) {
+    /** What the owner says about a task: its title, what is to be done, who it is kept for ('' anyone), until when (YYYY-MM-DD) and whether it
+     * goes first */
+    setTask(id, { title, instructions, for: who, due, urgent }) {
         const t = this.task(id);
         if (title !== undefined && clean(title, 100)) t.title = clean(title, 100);
+        if (instructions !== undefined) t.instructions = words(instructions);
         if (who !== undefined) t.for = who === 'owner' || Object.hasOwn(this.state.members, String(who)) ? String(who) : null;
         if (due !== undefined) t.due = DAY.test(String(due)) ? String(due) : '';
         if (urgent !== undefined) t.urgent = Boolean(urgent);
@@ -141,11 +146,11 @@ class Tasks {
     giveBack(id, notes) {
         const t = this.task(id);
         if (!['submitted', 'accepted'].includes(t.status)) throw WRONG.gone();
-        const words = String(notes || '').trim().slice(0, 5000);
+        const said = words(notes);
         const there = t.by === 'owner' || Object.hasOwn(this.state.members, t.by || '');
-        this.note(t, 'returned', 'owner', { notes: words });
+        this.note(t, 'returned', 'owner', { notes: said });
         // whoever made it has left the workspace: anyone can go on with it
-        Object.assign(t, { status: there ? 'returned' : 'available', by: there ? t.by : null, notes: words, round: t.round + 1 });
+        Object.assign(t, { status: there ? 'returned' : 'available', by: there ? t.by : null, notes: said, round: t.round + 1 });
         this.save();
     }
 
@@ -161,8 +166,24 @@ class Tasks {
         this.save();
     }
 
-    /** The accepted work, for "Export all finished": [{ title, file }] */
-    accepted() { return this.state.tasks.filter((t) => t.status === 'accepted' && t.sent).map((t) => ({ title: t.title, file: this.sentFile(t), sha256: t.sent.sha256 })); }
+    /** The accepted work, for "Export all finished": [{ task, title, file, sha256 }]. onlyNew: without what was exported as it is now */
+    accepted(onlyNew = false) {
+        return this.state.tasks.filter((t) => t.status === 'accepted' && t.sent && !(onlyNew && this.wasExported(t))).map((t) => ({ task: t.id, title: t.title, file: this.sentFile(t), sha256: t.sent.sha256 }));
+    }
+
+    wasExported(t) { return Boolean(t.sent && t.exported && t.exported.sha256 === t.sent.sha256); }
+
+    /** These items of accepted() are where the owner wanted them: another export would only make a second copy */
+    exported(items) {
+        for (const { task, sha256 } of items) {
+            const t = this.state.tasks.find((x) => x.id === task);
+            if (t) t.exported = { at: this.now(), sha256 };
+        }
+        if (items.length) this.save();
+    }
+
+    /** Work of others that is whole, and that only their PC says passed: this one's own checker is still to look at it */
+    toCheck() { return this.state.tasks.filter((t) => t.status === 'submitted' && t.by !== 'owner' && t.sent && t.sent.checked && t.sent.look && t.sent.look.whole && !('passed' in t.sent.look)); }
 
     /** What this PC found in work that came in (received.py): that it passed is until then only what the other PC says. sha256: of what was
      * looked at, for newer work may have come meanwhile */
@@ -216,7 +237,7 @@ class Tasks {
         t.lost = true;
         if (first || had) this.save();
         const name = this.who(who);
-        if (first && who !== 'owner') this.onNews({ zh: `“${t.title}”的文件在这台电脑上丢失或损坏了，${name} 没能拿到。请删除这个任务，再重新添加。`, en: `The files of “${t.title}” are missing or damaged on this PC, so ${name} could not get them. Remove the task and add it again.` });
+        if (first && who !== 'owner') this.onNews({ zh: `“${t.title}”的文件在这台电脑上丢失或损坏了，${name} 没能拿到。请删除这个任务，再重新添加。`, en: `The files of “${t.title}” are missing or damaged on this PC, so ${name} could not get them. Remove the task and add it again.`, about: about(t) });
         return WRONG.lost();
     }
 
@@ -272,7 +293,7 @@ class Tasks {
             // being watched, perhaps: it goes when the next one comes
             try { fs.rmSync(path.join(folder, old), { recursive: true, force: true }); } catch (_) { /* above */ }
         }
-        if (who !== 'owner') this.onNews({ zh: `${this.who(who)} 提交了“${t.title}”。`, en: `${this.who(who)} submitted “${t.title}”.` });
+        if (who !== 'owner') this.onNews({ zh: `${this.who(who)} 提交了“${t.title}”。`, en: `${this.who(who)} submitted “${t.title}”.`, about: about(t) });
     }
 
     // ---------- What is shown ----------
@@ -287,8 +308,9 @@ class Tasks {
             tasks: state.tasks.map((t) => ({
                 id: t.id, package: t.package, title: t.title, video: t.video, status: t.status, mine: t.by === who, by: this.who(t.by) || (t.by && t.sent && t.sent.by) || '', round: t.round,
                 size: t.files.reduce((n, f) => n + f.size, 0),
-                for: this.who(t.for), forMe: t.for === who, due: t.due || '', urgent: Boolean(t.urgent), lost: Boolean(t.lost), ...(all ? { forId: t.for || '' } : {}),
-                ...(all || t.by === who ? { notes: t.notes, history: t.history || [], sent: t.sent && { checked: t.sent.checked, score: t.sent.score, at: t.sent.at, ...(all && t.sent.look ? { look: t.sent.look } : {}) } } : {})
+                for: this.who(t.for), forMe: t.for === who, due: t.due || '', urgent: Boolean(t.urgent), instructions: t.instructions || '', lost: Boolean(t.lost),
+                ...(all ? { forId: t.for || '', ...(this.wasExported(t) ? { exported: t.exported.at } : {}) } : {}),
+                ...(all || t.by === who ? { notes: t.notes, history: t.history || [], sent: t.sent && { checked: t.sent.checked, score: t.sent.score, at: t.sent.at, sha256: t.sent.sha256, ...(all && t.sent.look ? { look: t.sent.look } : {}) } } : {})
             })),
             members: Object.entries(state.members).map(([id, m]) => {
                 const seen = this.seen.get(id);
@@ -300,4 +322,4 @@ class Tasks {
     }
 }
 
-module.exports = { Tasks, GONE };
+module.exports = { Tasks, GONE, isState };

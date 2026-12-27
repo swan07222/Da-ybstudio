@@ -13,7 +13,7 @@ Written 2026-12-17 for Studio 0.7.0. Scope: the Blender editor a tasker uses to 
 
 ## Status after the work of 2026-12-17 (read this first)
 
-Every row below now has a **Status**. Of 148: 64 Done, 27 Partly, 18 Already there (the tool had it; my first list was wrong about these), 28 Skipped, 6 Design only, 2 need real people (U141, U142), 2 not started, 1 superseded (U146).
+Every row below now has a **Status**. Of 148: 66 Done, 28 Partly, 16 Already there (the tool had it; my first list was wrong about these), 27 Skipped, 1 Changed, 5 Design only, 2 need real people (U141, U142), 2 not started, 1 superseded (U146).
 
 **What was checked, and how**
 - Studio unit tests: 102 run, all pass (6 skipped), against a fresh build.
@@ -75,7 +75,7 @@ The weakness is not the pieces. It is that they are spread over many places, sho
 | U014 | P0 | S | Give the "Video 0%" slider a label that says what it is: "Video overlay". Show it only when it applies. | **Done**. Slider reads "Video overlay" / "叠加原片" (ui.M3DS_PT_bar). |
 | U015 | P1 | S | Steps ahead of you stay grey, and hovering says why ("Name the people first"). | **Done**. Step buttons have tooltips that say why a step is locked (ui.step_tip). |
 | U016 | P1 | S | Always show the shot name beside the title ("Model3D Studio · 001"). | **Done**. Shot name shown in the title line at every step; "(read-only)" in a peek. |
-| U017 | P1 | S | Make the language button a small globe with the current language, not the other language's name. | **Done**. Language button has a globe icon and the language name; the tip names both. |
+| U017 | P1 | S | Make the language button a small globe with the current language, not the other language's name. | **Done**. A globe only, with room round it; the tip says what a press does. |
 | U018 | P1 | S | Rename **Advanced** to **Full Blender**, warn that the guides are off, and keep the one-click way back. | **Done**. "Full Blender" asks first, with an honest warning; a Back button returns. |
 | U019 | P0 | S | Put **Undo** and **Redo** buttons in the top bar. The only hint today is "Ctrl+Z goes back" in the picture. | **Done**. Undo and Redo icons in the top bar (hidden at large text, where there is no room; Ctrl+Z still works). |
 | U020 | P1 | S | Say "Saved just now" or "Unsaved changes" instead of a clock time, and add a visible **Save** button. | **Done**. "Unsaved changes" / "Saved 10:42" and a Save button (ui.saved_text). |
@@ -89,7 +89,7 @@ The weakness is not the pieces. It is that they are spread over many places, sho
 | U023 | P1 | S | Sort the list: Problems first, then Working, then New, then Ready. Today the order looks fixed. | **Done**. Shots sorted problems, working, new, ready; the shot to continue is pre-selected. |
 | U024 | P1 | S | Make the main button say the action: "Continue 001", "Start 002", "Fix 003". | **Done**. Open button says Continue 001 / Fix 003 / Open 002. |
 | U025 | P1 | S | Say what "Sent back" means in a sentence ("The reviewer sent this back"). | **Done**. A sent-back shot says so in its detail. |
-| U026 | P1 | S | Show the reviewer's note in full, with no hidden part. Rename **Show marked picture** to "See the reviewer's marks". | **Already there**. The reviewer notes box already shows the notes in full. |
+| U026 | P1 | S | Show the reviewer's note in full, with no hidden part. Rename **Show marked picture** to "See the reviewer's marks". | **Done**. Each request is one row with a tick and a button to its frames; the marks have a button of their own. |
 | U027 | P1 | S | Show where a shot came from: website or USB. | **Done**. Detail says "From the website" or "From a USB stick or a folder". |
 | U028 | P2 | M | Show a small picture of the first frame on each row. | **Skipped**. Per-row thumbnails need an ffmpeg pass and taller rows; the selected shot already has a still. |
 | U029 | P2 | S | Add search once there are more than eight shots. | **Done**. Search and filter chips only for more than 8 shots (the code and its protection are unchanged). |
@@ -119,7 +119,7 @@ The weakness is not the pieces. It is that they are spread over many places, sho
 | U043 | P0 | M | Move the People / Room / Camera tabs under a **Manual tools** menu. They become the second way in, not the first. | **Already there**. The problem cards are already the Fix home; the tool tabs appear after "Edit manually". |
 | U044 | P0 | L | Click a person in the picture to select them. The panel then shows only that person's tools. | **Already there**. Clicking a person already selects them (M3DS_OT_pick). |
 | U045 | P0 | L | Replace the four mode buttons (Move, Up/down, Depth, Turn) with direct dragging: drag moves in the picture, Shift+drag moves toward or away from the camera, a ring turns. Keep the buttons as a fallback. | **Skipped**. Not built: modifier-key drags need picture.py gesture work. Design: Ctrl+drag depth, Alt+drag height, ring turns. |
-| U046 | P1 | M | Show fewer circles. At first only head, hands, hips and feet. Elbows and knees appear on select. The render shows about ten at once. | **Skipped**. Not built: only 8 circles exist; fewer needs picture.py. |
+| U046 | P1 | M | Show fewer circles. At first only head, hands, hips and feet. Elbows and knees appear on select. The render shows about ten at once. | **Done**. Elbows and knees have a circle only near the mouse or when their hand or foot is chosen; all circles shrink with a person who is small in the picture. |
 | U047 | P1 | M | Snap a dragged foot to the floor when it is within a few centimetres, with a visible floor line. | **Skipped**. Not built: floor snap needs a visible floor line and a real-window test. |
 | U048 | P1 | M | Add a height ruler at the floor so "10 cm up" is seen without the check. | **Skipped**. Not built: height ruler needs picture.py to draw without a card. |
 | U049 | P1 | M | Make **Save this pose** automatic: any change at this frame keeps a key, and the timeline shows that a key was just written *(verify the current behaviour)*. | **Already there**. Drags and nudges already write the key at once and say so. |
@@ -128,7 +128,7 @@ The weakness is not the pieces. It is that they are spread over many places, sho
 | U052 | P1 | M | Give every tool the same **Before / After** preview with **Keep** and **Undo**. The preview exists for some tools (it is part of the guide) and should be everywhere *(verify which)*. | **Done**. Hold pose and Walk now preview with Keep/Drop; walk is refused near protected frames. |
 | U053 | P1 | M | Show a ghost of the previous and next keyed pose (onion skin) while posing. | **Done**. Onion-skin ghosts are a tick on the People tab (default unchanged). |
 | U054 | P1 | M | Add a **Smooth** tool that removes jitter over the selected frames. | **Done**. "Remove jitter" tool with preview, plus "Smoother still". |
-| U055 | P1 | M | When the reviewer said "keep everything else the same", mark the other people and objects as protected, with a lock icon and a tint, so they cannot be moved by accident. | **Partly**. People tab says only this person changes (lock icon); no tint in the picture. |
+| U055 | P1 | M | When the reviewer said "keep everything else the same", mark the other people and objects as protected, with a lock icon and a tint, so they cannot be moved by accident. | **Partly**. The tip of **Save this pose** says that only this person changes; no tint in the picture. |
 | U056 | P1 | M | Add a **What I changed** view that highlights in the picture what moved compared with the original, and lists "right hand, frames 30–36". | **Skipped**. Not built: needs a baseline snapshot at open. Design: diff against it and list changed frames per body part. |
 | U057 | P1 | S | Disabled tools stay visible and say why, instead of disappearing. | **Done**. Unavailable tools stay visible, greyed, with the reason. |
 | U058 | P1 | S | Group the tool list by problem ("Floating", "Sliding", "Clipping", "Camera"), not by object type. | **Done**. More tools menu groups tools by problem. |
@@ -143,8 +143,8 @@ The weakness is not the pieces. It is that they are spread over many places, sho
 |---|---|---|---|---|
 | U063 | P0 | S | Sort cards by how many points they cost. Show "worth +2 points" on the top one. | **Done**. Cards sort by level, section, points lost, then group. |
 | U064 | P0 | S | Show only what the tasker can act on. Cards from the video or the tool (watermark, no audio, ZIP description) go into a closed **Not caused by your work** group. Today they sit in the same list as real warnings. | **Done**. Cards split into fix, "Look yourself", and a folded "Not caused by your work". |
-| U065 | P0 | S | Do not show "Compare with the video yourself" as a warning. It is a task, not a problem. Put it in a **Look yourself** group. | **Done**. Cards that need your own eyes get an eye icon and a header. |
-| U066 | P1 | S | Clicking a card does what **Show me** does (jump to the frame, select the part, zoom). Keep the button as an extra. | **Already there**. Clicking a card already shows the problem. |
+| U065 | P0 | S | Do not show "Compare with the video yourself" as a warning. It is a task, not a problem. Put it in a **Look yourself** group. | **Done**. Cards that need your own eyes get an eye icon and a header. Once all is compared, “You compared 12 poses” takes the place of the card. |
+| U066 | P1 | S | Clicking a card does what **Show me** does (jump to the frame, select the part, zoom). Keep the button as an extra. | **Changed**. A click opens the card and goes to its frame; only **Show me** goes closer, with the whole person in view. |
 | U067 | P1 | S | When a card is solved, mark it green, fold it, and update "1 problem left". | **Already there**. The Before/After box and problem count already exist. |
 | U068 | P1 | S | Name the final button the same everywhere. The tool says "Check again" on one screen and "Check my work" on another. | **Done**. Button is now "Final check" / "Final check again" (the first and later checks are the same action). |
 | U069 | P1 | S | Say what a passing score is ("Aim for 4 or more") next to the score table. | **Done**. Score legend: what 5, 4, 3, 2 mean; aim for 4 or more. |
@@ -255,7 +255,7 @@ The weakness is not the pieces. It is that they are spread over many places, sho
 | U134 | P1 | M | The app's shot row shows the top problem from the last check, in the same words as the card. | **Done**. Shot row shows "Main problem: … (N more)" in the card words. |
 | U135 | P1 | S | Studio shows "Signed in as …" or "Working offline" in its top bar, so the person knows which Finish they will get. | **Design only**. App writes a one-line account.json; Studio shows Online / Offline. |
 | U136 | P1 | M | One **Outbox** list shared by both: a passed shot waits there until it is sent or copied. | **Design only**. Outbox file drained by the app's existing uploader. |
-| U137 | P0 | M | Show the task **brief** inside Studio (a **Brief** drawer with the reviewer's notes, requirements and reference pictures). Taskers should not switch windows to reread it. | **Design only**. The brief is not stored next to the shot; the app would write work/brief.json first. |
+| U137 | P0 | M | Show the task **brief** inside Studio (a **Brief** drawer with the reviewer's notes, requirements and reference pictures). Taskers should not switch windows to reread it. | **Partly**. What to do, the due date and the urgent mark come with a task (`work/workspace.json`) and stand at the top; no reference pictures. |
 | U138 | P1 | M | **Ask for help** from Studio opens the app's chat with the shot attached. | **Design only**. A "Stuck?" press writes help.json with a screenshot; the app opens chat. |
 | U139 | P1 | S | When Studio closes, the app's list updates at once. | **Done**. The shot list refreshes when Studio finishes a check or changes shot. |
 | U140 | P2 | S | **Back to the app** at the end of Finish. | **Design only**. A "Back to the app" button writing back.json. |

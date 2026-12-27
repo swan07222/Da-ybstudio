@@ -115,6 +115,45 @@ class Cards(unittest.TestCase):
                 self.assertTrue(re.search(r'[一-鿿]', pair[0]), f'{name}: {pair[0]}')
                 self.assertTrue(pair[1] and not re.search(r'[一-鿿]', pair[1]), f'{name}: {pair[1]}')
 
+    def test_the_same_words_are_shown_once(self):
+        silent = [
+            {'id': 'no_audio', 'level': level, 'msg': f'{name} 没有音轨'}
+            for name, level in (('original', 'warn'), ('whitemodel', 'fail'), ('comparison', 'warn'))
+        ]
+        other = {'id': 'letterbox', 'level': 'warn', 'msg': 'original 有黑边'}
+        (card, second), reports = cards.cards({'findings': [*silent, other]}), {'findings': silent}
+        self.assertEqual((card.id, card.level, second.id), ('no_audio', 'fail', 'letterbox'))
+        self.assertEqual(sorted(card.message.split('\n')), sorted(f['msg'] for f in silent))  # all under Details
+        self.assertEqual(cards.new_findings(cards.cards(reports), cards.cards(reports)), [])
+
+    def test_a_thing_is_called_what_the_screen_calls_it(self):
+        there = [{'object': 'obj_09_auto_chair_0_leg0', 'height_above_floor_m': 0.05}]
+        raw = {
+            'findings': [{'id': 'object_floating', 'level': 'warn', 'msg': '...'}],
+            'layers': {'geometry': {'static_objects': {'floating': there}}},
+        }
+        made = cards.cards(raw, called=lambda name: ['椅子', 'Chair'])[0]
+        self.assertEqual(
+            [made.object, made.text[0][:4], made.text[1][:8]], ['obj_09_auto_chair_0_leg0', '椅子 离', 'Chair is']
+        )
+        self.assertTrue(cards.cards(raw)[0].text[1].startswith('obj_09'))  # nobody here to ask
+
+    def test_the_same_words_about_two_people_stay_two_cards(self):
+        jump = {'jump_count': 1, 'jumps': [], 'snaps': [], 'turns': []}
+        raw = {
+            'findings': [{'id': 'person_jump', 'level': 'fail', 'msg': f'{who} jumps'} for who in ('a', 'b')],
+            'layers': {'geometry': {'characters': {'a': {'motion': jump}, 'b': {'motion': jump}}}},
+        }
+        self.assertEqual([c.who for c in cards.cards(raw)], ['a', 'b'])
+
+    def test_no_two_findings_have_the_same_words(self):
+        """Else the same words could stand on two cards of one check"""
+        said = {}
+        for name, entry in cards.DATA['cards'].items():
+            words = {**cards.DATA['shared'].get(entry.get('same'), {}), **entry}
+            said.setdefault((words['title'][1], words['why'][1]), []).append(name)
+        self.assertEqual([names for names in said.values() if len(names) > 1], [])
+
     def test_real_report_of_the_practice_shot(self):
         made = cards.cards(RAW, {'人物_A': 'Man in the red coat'})
         self.assertEqual(

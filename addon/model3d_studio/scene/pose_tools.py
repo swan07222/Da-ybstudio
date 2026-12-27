@@ -29,10 +29,11 @@ from .pose_body import rest_point, sticks as sticks, tilt
 from .pose_drag import Drag as Drag
 from .pose_keys import BENDS as BENDS, ENDS as ENDS, PLACED as PLACED, _all_at as _all_at, _at, _curve, _rest as _rest
 from .pose_keys import channels as channels, clear as clear, commit as commit, hold as hold, is_standard as is_standard
-from .pose_keys import pose_frames as pose_frames, poses_at as poses_at, put as put, remove_pose as remove_pose
-from .pose_keys import shift_pose as shift_pose, values as values, write as write
+from .pose_keys import keep_poses as keep_poses, pose_frames as pose_frames, poses_at as poses_at, put as put
+from .pose_keys import remove_pose as remove_pose, shift_pose as shift_pose, short_way as short_way
+from .pose_keys import values as values, write as write
 from .pose_ready import READY as READY, ready as ready, ready_picture as ready_picture
-from .fcurves import set_way
+from .fcurves import by_index, key_times, map_key, set_way
 from .preview import Stuck
 from .rig_names import BONES as BONES, CHAINS as CHAINS, LIMBS as LIMBS, limb_of_side
 
@@ -41,33 +42,47 @@ _points, _low = world_points, lowest_point  # the names the drawing and the tool
 LANDS = 0.4  # metres: after a walk, a step this close to the surface under it is put on it
 
 
+def _turn(axis, angle):
+    """A turn about an axis. (Quaternion(axis, angle) takes another sign at half a round: seen from the poses before it, a turn back)"""
+    return Quaternion((math.cos(angle / 2), *(axis * math.sin(angle / 2))))
+
+
 def turn_person(rig, angle, first=None, ease=6):
     """Turn the whole person about the upright line through their hips of now, by angle (radians, to the left seen from above). The whole
-    shot (first None), or from first on to the end of the camera shot, coming smoothly over the ease frames before it. Only the body control (master) changes, so the
-    pose itself stays as it is, and nothing else in the room (the camera) is touched. Returns the frames that changed"""
+    shot (first None), or from first on to the end of the camera shot, coming smoothly over the ease frames before it. Only the body control
+    (master) changes, so the pose itself stays as it is, and nothing else in the room (the camera) is touched. Returns the frames that changed"""
     scene = bpy.context.scene
     up = (inverse(rig.matrix_world.to_3x3()) @ UP).normalized()
     pivot = rig.pose.bones['pelvis'].head.copy()
     rest = _rest(rig, 'master')
+    own = rest.to_quaternion()
     found, now = _curve(rig), values(rig)
-    frames = set(pose_frames(rig)) | {scene.frame_current}
+    # the whole shot: turned where it is saved and nowhere else, so that the way from one pose to the next is the same way turned
+    on = {
+        path: {round(x) for c in (found['master', path] or {}).values() for x in key_times(c)}
+        or {min(pose_frames(rig), default=scene.frame_current)}
+        for path in ('location', 'rotation_quaternion')
+    }
     last = scene.frame_end
     if first is not None:
         # every frame of the turn, from the last one that keeps the place it has: between two keys the place goes straight and the turn
         # goes round, so the hips would leave their spot
         low, last = F.bounds(first)
-        coming = range(max(low, first - ease - 1), first + 1)
-        frames = {f for f in frames if first <= f <= last} | set(coming)
+        frames = {*range(max(low, first - ease - 1), first + 1), *(f for f in pose_frames(rig) if first <= f <= last)}
         if last < scene.frame_end:  # after the cut they stand as they did
             frames |= {last, last + 1}
+        on = dict.fromkeys(on, frames)
     table = {}
-    for f in sorted(frames):
-        w = 1.0 if first is None or f >= first else max(0.0, 1 - (first - f) / (ease + 1))
-        w = _soft(w) if f <= last else 0.0
-        loc, rot = _at(found, ('master', 'location'), f, now), _at(found, ('master', 'rotation_quaternion'), f, now)
-        m = about(pivot, up, angle * w) @ rest @ Matrix.LocRotScale(loc, rot, None)
-        basis = rest.inverted() @ m
-        table[f] = {('master', 'location'): basis.translation, ('master', 'rotation_quaternion'): basis.to_quaternion()}
+    for path, frames in on.items():
+        for f in frames:
+            w = 1.0 if first is None or f >= first else max(0.0, 1 - (first - f) / (ease + 1))
+            w = _soft(w) if f <= last else 0.0
+            v = _at(found, ('master', path), f, now, exact=True)
+            table.setdefault(f, {})['master', path] = (
+                rest.inverted() @ about(pivot, up, angle * w) @ rest @ v
+                if path == 'location'
+                else own.inverted() @ _turn(up, angle * w) @ own @ v
+            )
     write(rig, table)
     if first is None:
         return list(range(scene.frame_start, scene.frame_end + 1))
@@ -145,7 +160,7 @@ def _carried(rig, first, last):
 
 def walk(rig, first, last, to, skip=()):
     """Walk from where the person is on first to a point on the floor on last: whole steps, the standing foot does not slide. What comes
-    later goes on from the new place"""
+    later goes on from the new place, up to the next cut: in another camera shot they stay as they are"""
     scene = bpy.context.scene
     if _carried(rig, first, last):
         raise Stuck('walk_carried')
@@ -159,26 +174,31 @@ def walk(rig, first, last, to, skip=()):
         return False
     scene.frame_set(last)
     move = goal - capture(rig)['at']
-    later = poses_at(rig, [f for f in pose_frames(rig) if f > last])
-    standing = _all_at(rig, first)
+    later = [f for f in pose_frames(rig) if f > last]
+    standing, end = _all_at(rig, first), F.bounds(last)[1]
+    cut = end < scene.frame_end
     # what was there after the walk, to go over into it on every frame of a stretch (never across a cut)
-    over = (
-        min(max(WALK_OVER[0], min(later, default=last) - last), WALK_OVER[1], F.bounds(last)[1] - last) if later else 0
-    )
+    over = min(max(WALK_OVER[0], min(later) - last), WALK_OVER[1], end - last) if later else 0
     after = poses_at(rig, range(last + 1, last + over + 1))
-    if first > scene.frame_start:
-        write(rig, {first - 1: _all_at(rig, first - 1)})
+    # saved as they are: the poses just outside of what changes, and the first and the last one that goes along with the person
+    outside = {f for f in (first - 1, end + 1) if scene.frame_start <= f <= scene.frame_end}
+    keep_poses(rig, outside | ({last + over} if over else set()) | ({end} if over and cut else set()))
+    by = _rest(rig, 'master').to_3x3().inverted() @ Vector((move.x, move.y, 0))
+    for held in after.values():
+        held['master', 'location'] = held['master', 'location'] + by
+    for i, c in by_index(rig, 'pose.bones["master"].location').items():
+        for k in c.keyframe_points:
+            if k.co.x > last + 0.4 and not (cut and k.co.x > end + 0.4):
+                map_key(k, lambda v: v + by[i])
+        c.update()
     steps = _Steps(rig, first, last, start, way, floor)
     table = steps.poses()
-    clear(rig, first, scene.frame_end)
+    clear(rig, first, last)
     write(rig, table, 'LINEAR')
-    by = _rest(rig, 'master').to_3x3().inverted() @ Vector((move.x, move.y, 0))
-    for held in (*later.values(), *after.values()):
-        held['master', 'location'] = held['master', 'location'] + by
-    if later:  # nothing saved after the walk when it ends on the last pose
-        write(rig, later)
     _land(rig, table, skip)
     _join(rig, first, last, steps.count, standing, after)
+    if cut and not later:  # they stay where they arrived, until the cut
+        write(rig, {end: _all_at(rig, last)}, 'LINEAR')
     scene.frame_set(first)
     return True
 
@@ -262,8 +282,9 @@ def _land(rig, frames, skip):
 
 
 def _join(rig, first, last, steps, standing, after):
-    """Out of the pose they stood in, and over into what comes after the walk (after: {frame: pose}). The body and the legs go over in
-    about the first half step (it may be a turn right round), the arms and the head with more time, as a hand may be far off"""
+    """Out of the pose they stood in, and over into what comes after the walk (after: {frame: pose}; the last of them is saved already). The body
+    and the legs go over in about the first half step (it may be a turn right round), the arms and the head with more time, as a hand may be
+    far off"""
     legs = max(1, min(6, (last - first) // 4), min(WALK_START, (last - first) // (2 * (steps + 1))))
     arms = max(legs, min(WALK_ARMS, (last - first) // 2))
     blend = {first: standing}
@@ -273,7 +294,9 @@ def _join(rig, first, last, steps, standing, after):
         blend[f] = {
             k: (slow if k[0].startswith(('upper_arm', 'forearm', 'hand_ik', 'head')) else quick)[k] for k in quick
         }
-    arrived = _all_at(rig, last)
+    arrived, final = _all_at(rig, last), last + len(after)
     for f, pose in after.items():
-        blend[f] = between(rig, arrived, pose, _soft((f - last) / len(after)))
+        if f < final:
+            blend[f] = between(rig, arrived, pose, _soft((f - last) / len(after)))
+    short_way(rig, last, final)
     write(rig, blend, 'LINEAR')

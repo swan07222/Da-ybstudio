@@ -9,12 +9,14 @@
 <body>
 <header>
     <div class="brand"><img src="icon.ico" width="36" height="36" alt="">Ybtianke Studio</div>
-    <label class="profile" data-icon="person"><span data-t="yourName"></span><input id="me" maxlength="40" autocomplete="off" spellcheck="false"></label>
+    <label id="me-part" data-icon="person" hidden><span data-t="yourName"></span><input id="me" maxlength="40" autocomplete="off" spellcheck="false"></label>
     <label id="room-part" hidden><span data-t="workspace"></span><input id="room" maxlength="60" autocomplete="off" spellcheck="false"></label>
     <span id="link" role="status"></span>
     <button id="language" data-icon="globe" type="button" class="quiet" data-t="otherLanguage"></button>
+    <button id="settings" data-icon="sliders" type="button" class="quiet" data-t="settings"></button>
 </header>
 <div id="busy" role="status" hidden><span class="spin"></span><span id="busy-text"></span><progress id="progress" max="100" hidden></progress><button id="stop" type="button" data-t="stop"></button></div>
+<div id="opening" role="status" hidden><span id="opening-text"></span><progress id="opening-bar"></progress></div>
 <div id="update" role="status" hidden><span id="update-text"></span><button id="update-now" type="button" class="main" data-t="updateNow"></button></div>
 <div id="notices" aria-live="polite"></div>
 <div id="body">
@@ -33,10 +35,9 @@
             </div>
             <button id="leave" type="button" hidden></button>
         </section>
-        <section>
-            <h2 data-t="recent"></h2>
-            <ul id="recent"></ul>
-            <p id="no-recent" class="dim" data-t="noRecent"></p>
+        <section id="waiting-part" hidden>
+            <h2 data-t="waits"></h2>
+            <ul id="waiting"></ul>
         </section>
         <section id="support" hidden>
             <button type="button" data-icon="play" data-action="practice" data-t="practice"></button>
@@ -46,7 +47,7 @@
     <main>
         <div class="title-line" id="title-line">
             <h1 id="title"></h1>
-            <span id="blender-open" class="dim" data-t="blenderOpen" hidden></span>
+            <span id="blender-open" class="dim" hidden></span>
             <button id="add" type="button" class="main long" data-t="addTasks" data-icon="plus" hidden></button>
             <button id="open" type="button" class="main long" data-t="openFile" data-icon="folder"></button>
         </div>
@@ -59,7 +60,10 @@
         <section id="blender" class="card" hidden>
             <h2 data-t="needBlender"></h2>
             <p data-t="blenderHelp"></p>
-            <button id="choose" data-icon="folder" type="button" class="main" data-t="choose"></button>
+            <div class="both">
+                <button id="get-blender" data-icon="download" type="button" class="main" data-t="getBlender"></button>
+                <button id="choose" data-icon="folder" type="button" data-t="choose"></button>
+            </div>
         </section>
         <div id="welcome" hidden>
             <section class="stage">
@@ -89,6 +93,7 @@
         <section class="card" id="invite">
             <h2 data-icon="join" data-t="invite"></h2>
             <dl><dt data-t="code"></dt><dd id="code"></dd><dt data-t="address"></dt><dd id="address"></dd></dl>
+            <button id="copy-invite" data-icon="copy" type="button" data-t="copyInvite"></button>
             <p class="dim" id="invite-help"></p>
         </section>
         <section>
@@ -96,11 +101,12 @@
             <ul id="members"></ul>
             <p id="no-members" class="dim" data-t="noMembers"></p>
         </section>
-        <button id="export-all" type="button" class="main long" data-t="exportAll"></button>
+        <button id="export-all" type="button" class="main long"></button>
     </aside>
 </div>
 <div id="drop" hidden><p data-t="dropHere"></p></div>
 <div id="menu" role="menu" popover></div>
+<div id="toasts" role="status" aria-live="polite"></div>
 
 <dialog id="create-box" aria-labelledby="create-title"><form>
     <h2 id="create-title" data-t="createTitle"></h2>
@@ -122,15 +128,19 @@
 </form></dialog>
 <dialog id="notes-box" aria-labelledby="notes-title"><form>
     <h2 id="notes-title"></h2>
-    <label><span data-t="notesAsk"></span><textarea name="notes" rows="5" maxlength="5000" required></textarea></label>
+    <label><span data-t="notesAsk"></span><textarea name="notes" rows="5" maxlength="5000" required aria-describedby="notes-help"></textarea></label>
+    <p id="notes-help" class="dim" data-t="notesHelp"></p>
     <p class="problem" role="alert" hidden></p>
     <menu><button type="button" class="cancel" data-t="cancel"></button><button class="main" data-t="giveBack"></button></menu>
 </form></dialog>
 <dialog id="task-box" aria-labelledby="task-title"><form>
     <h2 id="task-title" data-t="editTitle"></h2>
     <label><span data-t="taskTitle"></span><input name="title" maxlength="100" required autocomplete="off" spellcheck="false"></label>
-    <label><span data-t="taskFor"></span><select name="for"></select></label>
-    <label><span data-t="taskDue"></span><input name="due" type="date"></label>
+    <label><span data-t="instructions"></span><textarea name="instructions" rows="3" maxlength="5000"></textarea></label>
+    <div class="pair">
+        <label><span data-t="taskFor"></span><select name="for"></select></label>
+        <label><span data-t="taskDue"></span><input name="due" type="date"></label>
+    </div>
     <label class="pick"><input name="urgent" type="checkbox"><span data-t="taskFirst"></span></label>
     <p class="problem" role="alert" hidden></p>
     <menu><button type="button" class="cancel" data-t="cancel"></button><button class="main" data-t="save"></button></menu>
@@ -139,12 +149,29 @@
     <h2 id="kind-title"></h2>
     <div id="kinds" role="radiogroup" aria-labelledby="kind-title"></div>
     <p class="dim" id="maya-help" data-t="mayaHelp"></p>
+    <label class="pick" id="fresh-part"><input name="fresh" type="checkbox"><span id="fresh-text"></span></label>
     <menu><button type="button" class="cancel" data-t="cancel"></button><button class="main" data-t="next"></button></menu>
 </form></dialog>
 <dialog id="space-box" class="wide" aria-labelledby="space-title"><form>
     <h2 id="space-title" data-t="space"></h2>
     <p class="problem" role="alert" hidden></p>
     <div id="space-list" aria-live="polite"></div>
+    <menu><button type="button" class="cancel" data-t="close"></button></menu>
+</form></dialog>
+<dialog id="settings-box" aria-labelledby="settings-title"><form>
+    <h2 id="settings-title" data-t="settings"></h2>
+    <label><span data-t="yourName"></span><input name="me" maxlength="40" autocomplete="off" spellcheck="false"></label>
+    <div class="pair">
+        <label><span data-t="textSize"></span><select name="zoom"></select></label>
+        <label><span data-t="language"></span><select name="lang"><option value="zh">中文</option><option value="en">English</option></select></label>
+    </div>
+    <label class="pick"><input name="autoUpdate" type="checkbox"><span data-t="autoUpdate"></span></label>
+    <label class="pick"><input name="checkSent" type="checkbox"><span data-t="checkSent"></span></label>
+    <div>
+        <p><span data-t="studioFolder"></span> <span id="folder-path" class="dim"></span></p>
+        <div class="both"><button id="show-folder" type="button" data-t="showFolder"></button><button id="move-folder" type="button" data-t="moveFolder"></button></div>
+    </div>
+    <p class="problem" role="alert" hidden></p>
     <menu><button type="button" class="cancel" data-t="close"></button></menu>
 </form></dialog>
 <script src="icons.js"></script>
@@ -154,6 +181,7 @@
 <script src="ui/dialogs.js"></script>
 <script src="ui/files.js"></script>
 <script src="ui/space.js"></script>
+<script src="ui/settings.js"></script>
 <script src="ui/workspace.js"></script>
 <script src="ui/list.js"></script>
 <script src="ui/draw.js"></script>

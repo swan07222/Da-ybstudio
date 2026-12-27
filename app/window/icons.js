@@ -19,7 +19,10 @@ const paths = {
     search: 'M18 10.5a7.5 7.5 0 1 0-15 0 7.5 7.5 0 0 0 15 0M16 16l5 5',
     arrow: 'M5 12h14m-6-6 6 6-6 6',
     down: 'M6 9l6 6 6-6',
-    export: 'M12 15V3M7 8l5-5 5 5M4 14v6h16v-6'
+    export: 'M12 15V3M7 8l5-5 5 5M4 14v6h16v-6',
+    download: 'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+    copy: 'M8 8h12v12H8zM16 8V4H4v12h4',
+    sliders: 'M3 7h10m6 0h2M3 17h2m6 0h10M19 7a3 3 0 1 0-6 0 3 3 0 0 0 6 0M11 17a3 3 0 1 0-6 0 3 3 0 0 0 6 0'
 };
 
 function icon(name) {

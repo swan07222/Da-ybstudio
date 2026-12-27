@@ -50,6 +50,12 @@ TEXTS = {
     'export_fbx': ('导出为 FBX（Maya 可以打开）…', 'Export as FBX (opens in Maya)…'),
     'export_ma': ('导出为 Maya ASCII（.ma）…', 'Export as Maya ASCII (.ma)…'),
     'export_mb': ('导出为 Maya 二进制（.mb）…', 'Export as Maya binary (.mb)…'),
+    # what the owner of a workspace said of a task: the same words as in the Studio window
+    'task_todo': ('要做', 'To do'),
+    'task_urgent': ('优先', 'Urgent'),
+    'task_due': ('截止 {d}', 'Due {d}'),
+    'task_today': ('今天截止', 'Due today'),
+    'task_late': ('已过期 {d}', 'Overdue {d}'),
     'exported': ('已导出：{file}', 'Exported: {file}'),
     'exporting': ('正在导出', 'Exporting'),
     'taking': ('正在打开文件', 'Opening the file'),
@@ -88,6 +94,10 @@ TEXTS = {
         'Your work and the ZIP are safe. Submit it again; if it still fails, tell the owner.',
     ),
     'now_open': ('打开文件或选择最近的镜头。', 'Open a file or choose a recent shot.'),
+    'now_look': (
+        '这里只能看，改动不会保存。看完请返回。',
+        'This is only to look at: changes are not kept. Go back when you are done.',
+    ),
     'now_open_first': ('点“打开文件…”，选你要改的文件。', 'Press “Open a file…” and choose the file to fix.'),
     'now_same': ('选择接着做，或者重新开始。', 'Resume work or start a new copy.'),
     'now_work_no_video': (

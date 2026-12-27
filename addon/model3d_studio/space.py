@@ -19,6 +19,8 @@ KEY, WAITING = re.compile(r'[0-9a-f]{32}'), re.compile(r'[0-9a-f]{16}')  # folde
 TRASH = '.trash-'  # jobs/.trash-<id>: being deleted
 OF_JOBS = ('.open-*', '.copy-*', '.unpack-*', '.import-*', '.*.part', '*.part', '.incoming/*/tmp*')
 OF_TEMP = ('export-*', 'maya-*', 'import-*', 'convert-*', 'sheet-*', 'delivery-*')
+# of the window, without a lock: a task's files on their way, a comparison video to watch, work handed in without a check
+OF_WINDOW = ('task-*', 'watch-*', 'submit/*')
 DAY = 86400  # what has no lock (made by an older version, or a model waiting for a yes) counts as left only after a day
 
 
@@ -56,6 +58,37 @@ def _waiting(bundle):
     ]
 
 
+def _newest(path):
+    """When anything in a folder was written last. A download that is gone on with writes into a folder made long before"""
+    times = [path.stat().st_mtime]
+    for folder, _, names in os.walk(path):
+        for name in names:
+            with contextlib.suppress(OSError):
+                times.append(os.stat(os.path.join(folder, name), follow_symlinks=False).st_mtime)
+    return max(times)
+
+
+def _to_send(bundle):
+    """Finished work that waits until the owner's PC can be reached (app/workspace/member.js): it lies in tmp/submit, however long"""
+    said = jobs.read_json(bundle.settings / 'workspace.json', {}).get('waiting')
+    rows = said.values() if isinstance(said, dict) else ()
+    return {
+        os.path.normcase(os.path.abspath(str(row['file']))) for row in rows if isinstance(row, dict) and row.get('file')
+    }
+
+
+def _of_window(bundle):
+    waits, now, out = _to_send(bundle), time.time(), []
+    for pattern in OF_WINDOW:
+        for path in bundle.temp.glob(pattern):
+            with contextlib.suppress(OSError):
+                if jobs.is_link(path) or os.path.normcase(os.path.abspath(path)) in waits:
+                    continue
+                if now - _newest(path) > DAY:
+                    out.append(path)
+    return out
+
+
 def _leftovers(bundle):
     """What a killed or crashed program left: half-made folders and files nobody works in any more"""
     root, out = Path(bundle.jobs), list(Path(bundle.jobs).glob(TRASH + '*'))
@@ -64,7 +97,7 @@ def _leftovers(bundle):
     for folder in {bundle.temp, bundle.scratch}:
         for pattern in OF_TEMP:
             out += [p for p in folder.glob(pattern) if not jobs.is_link(p) and fsutil.abandoned(p, DAY)]
-    return out
+    return out + _of_window(bundle)
 
 
 def sizes(bundle):

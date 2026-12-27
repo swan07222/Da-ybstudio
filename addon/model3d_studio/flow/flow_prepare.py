@@ -46,16 +46,19 @@ def _tools(cancelled):
 
 
 def video_facts(j, cancelled):
-    """Size, speed and number of frames of the original; counted once. {} for a shot opened without one (see scene_facts)"""
+    """Size, speed and number of frames of the original, and is it stored sideways (setup_scene.turned); found once. {} for a shot opened
+    without one (see scene_facts)"""
     if j.video is None:
         return {}
     info = j.video.stat()
     stamp = [info.st_size, info.st_mtime_ns]
     known = j.state.get('video') or {}
-    if known.get('stamp') != stamp:
+    if known.get('stamp') != stamp or 'sideways' not in known:
         with _tools(cancelled) as (tools, temp):
-            found = setup_scene.probe_video(tools, j.video, temp / 'video.log')
-        known = {**found, 'rate': str(found['rate']), 'stamp': stamp}
+            if known.get('stamp') != stamp:
+                found = setup_scene.probe_video(tools, j.video, temp / 'video.log')
+                known = {**found, 'rate': str(found['rate']), 'stamp': stamp}
+            known['sideways'] = bool(setup_scene.turned(tools, j.video, temp / 'sideways.log'))
         j.save_state(video=known)
     return {**known, 'rate': Fraction(known['rate'])}
 
@@ -228,7 +231,8 @@ def _prepare(result):
     if had != video['frames'] and 'length' not in j.state:
         j.save_state(length=[had, video['frames']])  # the movement may not fit the video: the tasker is told
     known, mended = yield from _people_of(j, scene, task)
-    changed = changed or mended
+    turned = people.quaternions(p['object'] for p in known)  # also in a shot that an earlier version prepared
+    changed = changed or mended or turned
     scene.frame_set(scene.frame_start)
     if changed:
         try:
@@ -295,7 +299,9 @@ def _opened(known, fresh=False):
     # the camera, the floor and the people: desk.audit, below
     m.ready = {'size_speed': 'warn' if m.length else 'good', 'original': 'good' if flow.job.video else 'warn'}
     kept = any(p.kind == 'kept' for p in m.people)
-    m.lacks = [key for key, lacking in (('other_length', m.length), ('kept', kept)) if lacking]
+    # a phone's video: an upright copy of it was made (files.take_video), or it came like that inside the shot
+    known_video = [('video_sideways', flow.facts.get('sideways')), ('video_upright', flow.job.facts.get('turned'))]
+    m.lacks = [key for key, lacking in (*known_video, ('other_length', m.length), ('kept', kept)) if lacking]
     m.step, m.reached, m.trouble, m.unsaved = 2, 4 if m.all_named() else 2, None, False
     flow._saved_at = time.monotonic()
     flow.tell_now()

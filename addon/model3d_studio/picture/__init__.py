@@ -29,6 +29,8 @@ HANDLES = {
     'shin.R': 11,
 }
 AT_HEAD = ('master', 'hand_ik.L', 'hand_ik.R', 'foot_ik.L', 'foot_ik.R', 'forearm.L', 'forearm.R', 'shin.L', 'shin.R')
+# a person this high on the screen (px at 100%) has circles of that size; those of a smaller one shrink along, down to this part of it
+TALL, LEAST = 330, 0.45
 _handlers = []
 
 
@@ -200,13 +202,14 @@ _loop = (
     None  # while a problem is played again and again: {'a', 'b', 'pos', 't', 'fps', 'slow', 'start', 'frame', 'here'}
 )
 _heavy = 0  # the faces of the scene when it is big, else 0
-_marks = None  # lines over the picture for the open card: {'key', 'paths', 'label'}
+_marks = None  # lines over the picture for the problem worked on: {'key', 'paths', 'label'}
 _seen = None
 _marks_at = 0  # _changes[0] when _marks was worked out
 _changes_seen = 0  # and at the last look of the watch
 _beat = 0.0
 _last_overlay = 40
 _others = (0.0, frozenset(), '')
+_pointer = (-1e4, -1e4)  # where the mouse was last seen over the picture: elbows and knees have a circle only near it
 HEAVY = 800_000  # faces from which a PC may draw slowly (a guess to be adjusted by trying on a weak PC)
 
 # Parts kept in modules of their own; their names are also reached here (other modules and the tests use them)
@@ -231,6 +234,7 @@ from .picture_gizmos import (  # noqa: E402, F401
     _draw_camera,
     _draw_ghosts,
     _draw_lines,
+    _draw_pins,
     _draw_tools,
     _free_hands,
     _gap,
@@ -247,6 +251,7 @@ from .picture_gizmos import (  # noqa: E402, F401
 from .picture_view import (  # noqa: E402, F401
     M3DS_GGT_view,
     M3DS_GT_button,
+    M3DS_OT_frame,
     M3DS_OT_keys,
     M3DS_OT_light,
     M3DS_OT_loop,
@@ -254,6 +259,7 @@ from .picture_view import (  # noqa: E402, F401
     M3DS_OT_overlay,
     M3DS_OT_problem,
     M3DS_OT_range,
+    M3DS_OT_ruler,
     _card_key,
     _errors,
     _frame_text,
@@ -271,6 +277,8 @@ from .picture_view import (  # noqa: E402, F401
     listed,
     looping,
     stop_loop,
+    stretch,
+    to_frame,
     toggle_legend,
     toggle_loop,
 )
@@ -299,20 +307,39 @@ classes = (
     M3DS_GGT_lines,
     M3DS_GGT_view,
     M3DS_OT_overlay,
+    M3DS_OT_frame,
     M3DS_OT_problem,
     M3DS_OT_loop,
     M3DS_OT_loop_stop,
     M3DS_OT_light,
     M3DS_OT_keys,
     M3DS_OT_range,
+    M3DS_OT_ruler,
 )
 _keymaps = []
 
 
 def _keys():
     """V video, N and Shift+N the next and the earlier problem, P and L play it again and again (L slowly), Esc stops that, Shift+L Light mode,
-    H the keys card; a click on a red stretch of the timeline opens its card. They work only in the simple window"""
+    H the keys card; a click on a red stretch of the timeline opens its card; Left and Right (or Alt and the wheel) one frame, with
+    Shift the first and the last. They work only in the simple window"""
     config = bpy.context.window_manager.keyconfigs.addon
+    if config:
+        keymap = config.keymaps.new(name='Frames', space_type='EMPTY')  # every strip of the window, as Blender's own
+        for key, by, end in (
+            ('LEFT_ARROW', -1, False),
+            ('RIGHT_ARROW', 1, False),
+            ('LEFT_ARROW', -1, True),
+            ('RIGHT_ARROW', 1, True),
+            ('WHEELUPMOUSE', -1, False),
+            ('WHEELDOWNMOUSE', 1, False),
+        ):
+            wheel = key.startswith('WHEEL')
+            item = keymap.keymap_items.new('m3ds.frame', key, 'PRESS', shift=end, alt=wheel, repeat=not wheel)
+            item.properties.by, item.properties.end = by, end
+            _keymaps.append((keymap, item))
+        keymap = config.keymaps.new(name='Time Scrub', space_type='EMPTY')  # the ruler
+        _keymaps.append((keymap, keymap.keymap_items.new('m3ds.ruler', 'LEFTMOUSE', 'PRESS')))
     for name, space in (('3D View', 'VIEW_3D'), ('Dopesheet', 'DOPESHEET_EDITOR')) if config else ():
         keymap = config.keymaps.new(name=name, space_type=space)
         for key, idname, shift, props in (

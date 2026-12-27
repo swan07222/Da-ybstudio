@@ -3,12 +3,13 @@ read, and taking a version over keeps the work"""
 
 import json
 import os
+from pathlib import Path
 import unittest
 from unittest import mock
 import zipfile
 
 from folders import fresh
-from model3d_studio import files, fsutil, jobs, launcher, storage
+from model3d_studio import cards, files, fsutil, jobs, launcher, storage
 from model3d_studio.bundle import Bundle
 from model3d_studio.packcheck import Stop
 
@@ -132,6 +133,77 @@ class Launcher(unittest.TestCase):
         self.assertEqual([(s['title'], s['status'], s['video']) for s in shots], [(Q, 'new', True), (P, 'ready', True)])
         items = files.finished_items(self.bundle, jobs.load_all(self.bundle.jobs)[0])
         self.assertEqual([i['title'] for i in items], [P])
+
+    def test_the_list_says_what_to_fix_first(self):
+        self.add(self.shot())
+        job = jobs.Job(self.bundle.jobs / P)
+        job.open_copy()
+        found = [
+            {'id': 'foot_slide', 'level': 'warn', 'msg': 'A slides'},
+            {'id': 'floating', 'level': 'fail', 'msg': 'A floats'},
+            {'id': 'no such finding', 'level': 'fail', 'msg': 'x'},
+        ]
+        jobs.write_json(job.work_dir / 'checks/1212103849/checker-raw.qc.json', {'findings': found})
+        last = {'outcome': 'problems', 'score': 2, 'check': '1212103849'}
+        job.save_state(last={**last, 'stamp': job.stamp()})
+
+        def row():
+            return launcher.state(self.bundle)['shots'][0]
+
+        problems = [c for c in cards.cards({'findings': found}) if c.level == 'fail']  # as Blender's panel counts them
+        self.assertEqual(len(problems), 2, 'the foot that slides is a warning')
+        self.assertEqual(
+            (row()['status'], row()['first'], row()['more'], row()['score']), ('problems', problems[0].title, 1, 2)
+        )
+        (job.work_dir / 'checks/1212103849/checker-raw.qc.json').write_text('no report')
+        self.assertEqual((row()['score'], 'first' in row()), (2, False))
+        job.blend.write_bytes(b'fixed since')
+        self.assertEqual(
+            (row()['status'], 'score' in row()), ('working', False), 'an old check says nothing of new work'
+        )
+
+    def test_the_list_says_when_nothing_was_done_since_the_return(self):
+        self.add(self.shot())
+        job = jobs.Job(self.bundle.jobs / P)
+        job.open_copy()
+        files.review(job, 'The hand goes through the table')
+
+        def as_returned():
+            return launcher.state(self.bundle)['shots'][0].get('asReturned', False)
+
+        os.utime(job.blend, (1e9, 1e9))
+        self.assertTrue(as_returned())
+        job.blend.write_bytes(b'fixed')
+        os.utime(job.blend, (4e9, 4e9))
+        self.assertFalse(as_returned())
+
+    def test_what_is_submitted_says_when_the_work_was_saved(self):
+        """With it, work that nobody touched since it was returned is noticed (session.js)"""
+        job = self.passed()
+        sent = launcher.submission(self.bundle, P, self.dir / 'submit')
+        when = int(job.blend.stat().st_mtime * 1000)
+        self.assertEqual((sent['checked'], sent['saved'], Path(sent['file']).name), (True, when, f'{P}.zip'))
+
+    def test_the_shots_in_zips_and_folders_become_tasks(self):
+        batch = self.zip('batch.zip', self.shot(notes='The foot slides'), self.shot(Q))
+        loose = self.shot('p1_t003-1')
+        scenes = self.dir / 'scenes'
+        scenes.mkdir()
+        (scenes / 'walk.fbx').write_bytes(b'x')
+        (scenes / 'walk.mp4').write_bytes(b'x')
+        empty = self.dir / 'empty'
+        empty.mkdir()
+        bad = self.dir / 'bad.zip'
+        bad.write_bytes(b'no zip')
+        out = launcher.unpack_tasks(self.dir / 'new', [batch, loose, scenes, empty, bad])
+        self.assertEqual([Path(f).parent.name for f in out['files']], [P, Q, 'p1_t003-1', 'scenes'])
+        self.assertEqual([f['title'] for f in out['failed']], ['bad.zip', 'empty'])
+        self.assertTrue(batch.is_file() and loose.is_dir(), 'what was chosen is only read')
+        made = [files.make_task(self.bundle, f, self.dir / f'task{n}') for n, f in enumerate(out['files'][:3])]
+        self.assertEqual(
+            [(m['package'], m['instructions']) for m in made], [(P, 'The foot slides'), (Q, ''), ('p1_t003-1', '')]
+        )
+        self.assertEqual(self.bundle.jobs.is_dir() and list(self.bundle.jobs.iterdir()), [], 'not among the own shots')
 
     def test_a_zip_added_again_brings_back_a_deleted_shot(self):
         import shutil

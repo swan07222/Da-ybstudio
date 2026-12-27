@@ -303,36 +303,57 @@ def _beside(window, view):
     fit_both(window)
 
 
+_zoom = [None]  # how large the video beside the camera view was shown when it was taken out of its half (hold_video)
+
+
+def _video_half():
+    """The image editor of Side by side. Without it an image editor is the tasker's own, in Blender's full window: it is left alone"""
+    window = main_window() if _side else None
+    return next((a for a in window.screen.areas if a.type == 'IMAGE_EDITOR'), None) if window else None
+
+
+def hold_video():
+    """The video is about to be taken out of the half beside the camera view, by a save or by Blender's undo. Put in again it would have its
+    full size: link_video gives it the one it has now"""
+    half = _video_half()
+    if half and half.spaces.active.image:
+        _zoom[0] = half.spaces.active.zoom[0]
+
+
 def link_video():
-    """The video beside the camera view is the one behind the camera (it is loaded again after every save)"""
-    window = main_window()
+    """The video beside the camera view is the one behind the camera (it is loaded again after every save), as large as it was"""
     camera = bpy.context.scene.camera
     back = (
         next((b for b in camera.data.background_images if b.image), None)
         if camera and camera.type == 'CAMERA'
         else None
     )
-    for area in window.screen.areas if window else ():
-        if area.type == 'IMAGE_EDITOR':
-            space = area.spaces.active
-            space.image = back.image if back else None
-            if back:
-                user = space.image_user
-                user.frame_duration, user.frame_start, user.frame_offset = (
-                    back.image_user.frame_duration,
-                    back.image_user.frame_start,
-                    back.image_user.frame_offset,
-                )
-                user.use_auto_refresh = True
-            area.tag_redraw()
+    half = _video_half()
+    if half is None:
+        return
+    if _zoom[0] is None:
+        hold_video()
+    space = half.spaces.active
+    space.image = back.image if back else None
+    if back:
+        user = space.image_user
+        user.frame_duration, user.frame_start, user.frame_offset = (
+            back.image_user.frame_duration,
+            back.image_user.frame_start,
+            back.image_user.frame_offset,
+        )
+        user.use_auto_refresh = True
+        if _zoom[0]:
+            space.zoom_percentage = _zoom[0] * 100
+        _zoom[0] = None
+    half.tag_redraw()
 
 
 def unlink_video():
     """The image editor beside the camera view lets go of the original (before a save: an unused picture is not written)"""
-    window = main_window()
-    for area in window.screen.areas if window else ():
-        if area.type == 'IMAGE_EDITOR' and area.spaces.active.image:
-            area.spaces.active.image = None
+    half = _video_half()
+    if half and half.spaces.active.image:
+        half.spaces.active.image = None
 
 
 def fit_both(window=None):
@@ -496,10 +517,12 @@ def _keep_simple(window):
 
 # Blender's own keys that stay in the simple window; any other key of these lists could change the work by a wrong press
 KEYS = {
-    'Frames': ('screen.frame_offset', 'screen.frame_jump', 'screen.animation_play', 'screen.animation_cancel'),
+    # not Left, Right and the ruler: they go past the end of the shot, and each is a step for Ctrl+Z. Studio's own: picture_view.to_frame
+    'Frames': ('screen.animation_play', 'screen.animation_cancel'),
     'Window': ('wm.quit_blender',),
     'Screen': ('ed.undo', 'ed.redo'),
-    'Animation': ('anim.change_frame',),
+    'Animation': (),
+    'Time Scrub': (),
     'Dopesheet': (),
     'Dopesheet Generic': (),
     'Markers': (),

@@ -3,7 +3,10 @@
 // New versions of Studio
 
 const { problem } = require('../../common/errors');
-const { state } = require('../state');
+const studio = require('../../studio');
+const { sure } = require('../dialogs');
+const { menu } = require('../menu');
+const { state, changed, pick } = require('../state');
 const { lookNow, updateView } = require('../update');
 
 module.exports = {
@@ -22,5 +25,22 @@ module.exports = {
         state.restart = true;
         state.win.close();
         return {};
+    },
+    /** The version before, which stays on this PC: when the new one does not work. This window itself stays as it is */
+    async goBack() {
+        const was = studio.before(state.root);
+        if (!was) throw problem('没有可以回去的版本。', 'There is no earlier version to go back to.');
+        if (!await sure(pick(`改用 Studio 工具 ${was.tool} 版？`, `Use version ${was.tool} of Studio’s tool?`), pick('镜头、工作和设置都会保留。现在的版本也留在这台电脑上，可以用同样的方法换回来。更新的版本出来后会照常安装。', 'Your shots, work and settings are kept. The present version stays on this PC too, and you can change back in the same way. A newer version is installed as usual when it is out.'), pick('改用', 'Use it'))) return { cancelled: true };
+        state.settling = true;
+        try {
+            await state.session.stopChecking();
+            await studio.goBack(state.root);
+            state.trouble = null;
+        } finally {
+            state.settling = false;
+            menu();
+            changed();
+        }
+        return { ok: true, version: was.tool };
     }
 };

@@ -2,7 +2,7 @@
 
 // Ybtianke Studio's own window: open a Blender or Maya file, fix it in Blender, export it; and the local workspace, where an owner
 // shares tasks with others on the same network. The 3D fixing itself happens in Blender through the model3d_studio add-on, which
-// this window starts. Only the search for a new version (update.js) uses the internet, and Help switches it off.
+// this window starts. Only the search for a new version (update.js) uses the internet, and Settings switch it off.
 //
 //   main/       this process: the window, its menu, and what the window may ask for (handlers/)
 //   window/     the page, sandboxed; it reaches this process only through preload.js
@@ -19,22 +19,27 @@ const { newSession, openWorkspace } = require('./room');
 const { setUp } = require('./setup');
 const { state, send, changed, loadLanguage } = require('./state');
 const { installOnClose, keepUpToDate } = require('./update');
-const { openWindow, toFront } = require('./window');
+const { keepWatching } = require('./watch');
+const { applyZoom, openWindow, toFront } = require('./window');
 
 async function start() {
     ipcMain.handle('do', handle);
+    state.drawMenu = menu;
     menu();
     openWindow();
     state.root = await findRoot();
     if (!state.root) { state.leaving = true; app.quit(); return; }
     loadLanguage();
+    applyZoom();
     menu();
     await setUp();
+    menu(); // with the version there is to go back to now
     state.session = newSession();
     isReady();
     changed();
     await openWorkspace();
     if (state.roomTrouble) changed();
+    keepWatching();
     keepUpToDate();
 }
 

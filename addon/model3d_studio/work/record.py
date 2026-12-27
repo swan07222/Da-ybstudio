@@ -5,7 +5,10 @@ from __future__ import annotations
 import contextlib
 import time
 
+import bpy
+
 from .. import flow, jobs, model, work
+from ..notes import DONE, note_range
 
 
 def local(**values):
@@ -42,19 +45,41 @@ def _to_bookmark(context, arg):
 
 
 def _review_note(key, **changes):
-    """One of the reviewer's notes, by its key (review_tools.note_key)"""
+    """One of the reviewer's notes, by its key (notes.note_key)"""
     notes = dict(model.now.local.get('notes', {}))
     notes[key] = {**notes.get(key, {}), **changes}
     local(notes=notes)
 
 
 def _note_status(context, arg):
+    """Done, or open again. An older Studio also had 2, "ask": that one is open"""
     entry = model.now.local.get('notes', {}).get(arg, {})
-    _review_note(arg, status=(entry.get('status', 0) + 1) % 3)
+    _review_note(arg, status=0 if entry.get('status') == DONE else DONE)
+
+
+def when(request):
+    """(first, last) frame a request (notes.requests) is about: the frames linked to it, else those its words name, else None"""
+    s = bpy.context.scene
+    linked = request['range']
+    if linked and s.frame_start <= linked[0] <= linked[1] <= s.frame_end:
+        return linked
+    return note_range(request['text'], s.frame_start, s.frame_end, s.render.fps / s.render.fps_base)
 
 
 def _link_note(context, arg):
+    """From and To under this request, on its frames or on the one shown; pressed again they are put away"""
+    from .. import ui
+
+    m, wm = model.now, context.window_manager
+    m.linking = '' if m.linking == arg else arg
+    request = next((r for r in ui.requests(m) if r['key'] == m.linking), None)
+    if request:
+        wm.m3ds_from, wm.m3ds_to = when(request) or (work.frame(),) * 2
+
+
+def _link_frames(context, arg):
     _review_note(arg, range=list(work.span()))
+    model.now.linking = ''
 
 
 # ---------- Repairs and the time they took ----------
@@ -121,6 +146,7 @@ ACTIONS = {
     'effort': _effort,
     'note_status': _note_status,
     'link_note': _link_note,
+    'link_frames': _link_frames,
     'bookmark': lambda context, arg: keep_typed(context.window_manager, 'bookmark'),
     'intent': lambda context, arg: keep_typed(context.window_manager, 'intent'),
     'resolve': _resolve,

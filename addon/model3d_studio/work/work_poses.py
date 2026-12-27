@@ -20,6 +20,8 @@ from .limbs import apply_part, keep_pins
 
 @work.needs_rig
 def save_pose(root, rig):
+    if work.outside():
+        return
     P.commit(rig, work.frame(), P.values(rig))
     work.step('Save pose')
     work.tell('pose_saved', n=work.frame())
@@ -39,6 +41,14 @@ def tell_held(limb):
         work.tell('protected_motion')
 
 
+def pinned(rig, bone):
+    """Is this hand or foot held in its place; then it is told that it stays there"""
+    if rig is None or bone not in model.now.pins.get(rig.name, {}):
+        return False
+    work.tell('pin_stays', limb=bone)
+    return True
+
+
 @work.needs_rig
 def unpin(root, rig, limb):
     model.now.pins.get(rig.name, {}).pop(limb, None)
@@ -46,6 +56,9 @@ def unpin(root, rig, limb):
 
 def _changed(rig, before, name, reach='one'):
     """Keep the pose as it is now, one step for Ctrl+Z. False, with the reason told, when it may not change: it is as before again"""
+    if work.outside():
+        P.put(rig, before)
+        return False
     bpy.context.view_layer.update()
     held = keep_pins(rig, before)
     if held or guard.conflict(work.frame(), work.frame()):
@@ -122,8 +135,35 @@ def feet_here():
 
 def feet_range():
     root, rig = work.who()
+    a, b = work.span()
     if root:
-        work.preview('feet_on_floor', [mover_of(root, rig)], fixes.feet_on_floor(root, rig, *work.span()))
+        work.preview('feet_on_floor', [mover_of(root, rig)], fixes.feet_on_floor(root, rig, a, b), asked=(a, b))
+
+
+LOOKED = 24  # frames before and after a problem of the floor that are looked at for more of it
+
+
+def off_floor(a, b):
+    """The frames in a row, from a to b and round them, on which the person is off the floor (the check names only the worst ones of a
+    problem). None when they stand on it on a or b"""
+    root, _ = work.who()
+    s, skip, still = bpy.context.scene, S.people_names(), {}
+    here, first, last = work.frame(), max(s.frame_start, a - LOOKED), min(s.frame_end, b + LOOKED)
+
+    def off(f):
+        s.frame_set(f)
+        return abs(P.gap(s, root, skip, still) or 0) > fixes.OFF_FLOOR
+
+    try:
+        if root is None or not (off(a) and off(b)):
+            return None
+        while a > first and off(a - 1):
+            a -= 1
+        while b < last and off(b + 1):
+            b += 1
+    finally:
+        s.frame_set(here)
+    return a, b
 
 
 @work.needs_rig
@@ -140,7 +180,7 @@ def pin(root, rig, limb):
     a, b = work.span()
     if b - a < 2:
         return work.tell('range_short')
-    work.preview('pin_foot', [rig], fixes.keep_still(rig, limb, a, b))
+    work.preview('pin_foot', [rig], fixes.keep_still(rig, limb, a, b), asked=(a, b))
 
 
 @work.needs_rig
@@ -150,9 +190,8 @@ def hold_pose(root, rig):
         return work.tell('range_short')
     if guard.conflict(a, b):
         return work.tell('protected_motion')
-    work.preview(
-        'hold', [rig], fixes.hold(rig, min(max(work.frame(), a), b), a, b)
-    )  # shown first, like every change of many frames
+    # the pose of the playhead, as the page says, also from outside the range. Shown first, like every change of many frames
+    work.preview('hold', [rig], fixes.hold(rig, work.frame(), a, b), asked=(a, b))
 
 
 @work.needs_rig
@@ -160,7 +199,7 @@ def smooth_range(root, rig):
     a, b = work.span()
     if b - a < 2:
         return work.tell('range_short')
-    work.preview('smooth', [rig], fixes.smooth_range(rig, a, b))
+    work.preview('smooth', [rig], fixes.smooth_range(rig, a, b), asked=(a, b))
 
 
 @work.needs_rig
@@ -170,7 +209,7 @@ def smooth_jitter(root, rig):
         return work.tell('range_short')
     if guard.conflict(a, b):
         return work.tell('protected_motion')
-    work.preview('jitter', [rig], fixes.smooth_jitter(rig, a, b))
+    work.preview('jitter', [rig], fixes.smooth_jitter(rig, a, b), asked=(a, b))
 
 
 @work.needs_rig
@@ -205,9 +244,8 @@ def walk_to(place):
         return work.tell('cannot_pose')
     if guard.conflict(a, b):
         return work.tell('protected_motion')
-    work.preview(
-        'walk', [rig], fixes.walk(rig, a, b, place, S.people_names())
-    )  # shown first; too close or too few frames: 'walk_short'
+    # shown first; too close or too few frames: 'walk_short'
+    work.preview('walk', [rig], fixes.walk(rig, a, b, place, S.people_names()), asked=(a, b))
 
 
 # ---------- People ----------
@@ -298,6 +336,9 @@ def remove_person():
     root, _ = work.who()
     if root is None or not 0 <= m.asked < len(m.people):
         return
+    others = {p.object for p in m.people} - {root.name}
+    if any(o.type == 'CAMERA' or o.name in others for o in root.children_recursive):
+        return work.tell('person_holds')
     m.known[root.name] = m.people[m.asked]
     people.remove([*root.children_recursive, root])
     m.people.pop(m.asked)

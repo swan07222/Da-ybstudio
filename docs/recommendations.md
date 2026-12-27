@@ -38,7 +38,7 @@ jobs.py, desk.py, ui.py
 | R016 | P1 | Show the selected shot’s video still on Choose with its package ID and duration. | Superseded | The Choose page is gone. Files are opened from the File menu or from Recent files; the Studio window shows the shots. |
 | R017 | P1 | Offer filters for Returned, In progress, New, Blocked and Ready. | Superseded | The Choose page is gone. Recent files has Find and Show all, and each file shows its state. |
 | R018 | P1 | Search by full package ID and copied ZIP filename. | Implemented | desk.filter_shots normalizes a repair filename and selects an exact match. |
-| R019 | P1 | Give each reviewer note a status and an optional linked frame range. | Implemented | desk.review_notes saves per-line status and an optional interval in the job. |
+| R019 | P1 | Give each reviewer note a status and an optional linked frame range. | Implemented | notes.py keeps a tick and optional frames for each request in the job. Requests without a tick count as work left; Final check and submitting ask about them first. |
 | R020 | P1 | Open reviewer marks inside the comparison view alongside the matching frame. | Implemented | The mark viewer uses a frame in the filename or a linked note. Unmapped marks need manual alignment. |
 
 ## Prepare a rough scene
@@ -66,7 +66,7 @@ ui.py, ui_work.py, cards.py, work.py
 |---|---|---|---|---|
 | R031 | P1 | Rename the four stages Choose, Identify, Fix and Finish. | Superseded | Choose was removed in 0.8.4. The stages are Identify, Fix and Finish; a file is opened from the File menu. |
 | R032 | P1 | Keep quick-check findings in Fix and reserve Finish for review and delivery. | Implemented | Quick findings open in Fix. Finish shows a separate delivery action. |
-| R033 | P1 | Open the first blocking issue with the camera framed on its subject. | Implemented | work.quick_check calls Show me on real shots. Practice retains the guided action. |
+| R033 | P1 | Open the first blocking issue with the camera framed on its subject. | Changed 2026-12-26 | The first blocking issue opens, but a check leaves the whole picture with rings at the problem: people could not tell whom they saw. Show me goes closer and keeps the whole person in view. |
 | R034 | P1 | Group overlapping reports by person, body part, time and cause. | Implemented | cards and ui.related group related findings and preserve the detailed reports. |
 | R035 | P1 | Display a compact issue position and explicit next and previous controls. | Implemented | The issue counter and previous and next controls use the grouped list. |
 | R036 | P1 | Use a single prominent action that changes with the current state. | Implemented | ui_work.deciding and the guided card choose the main button by state. |

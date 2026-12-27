@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import bpy
 
-from .. import flow, look, model
+from .. import flow, look, model, notes
 from ..icons import sign
 from ..texts import t
 from .. import ui
@@ -33,21 +33,35 @@ def now_text():
     return coach_text(m) if coach_step() else next_thing(m)
 
 
-def fix_n(key, n, **values):
-    """Words about n problems, with their own wording for one"""
-    return t(key + ('_1' if n == 1 else ''), n=n, **values)
+def left(m):
+    """What is left to do on the open shot: (problems that must be fixed, requests of the reviewer that are not ticked)"""
+    return len(m.to_fix), notes.left(ui.requests(m))
+
+
+def words_of(key, n):
+    """'1 problem', '3 problems': n of something, with its own words for one"""
+    return t(key + ('_1' if n == 1 else ''), n=n)
+
+
+def fix_n(key, problems, asked, **values):
+    """Words about what is left ({what}: '2 problems', '1 problem and 3 reviewer requests'), with their own wording for one"""
+    found = [words_of(k, n) for k, n in (('n_problems', problems), ('n_requests', asked)) if n]
+    what = t('n_both', a=found[0], b=found[1]) if len(found) > 1 else found[0]
+    return t(key + ('_1' if problems + asked == 1 else ''), what=what, **values)
 
 
 def next_thing(m):
     """What to do now, by the step and what is on screen"""
     from . import ui_work
 
-    n = len(m.to_fix)
+    n, asked = left(m)
     no_video = flow.job is not None and flow.job.video is None
     if m.asks_video:
         return t('now_video')
     if m.asks_same:
         return t('now_same')
+    if m.peek:
+        return t('now_look')
     if m.step == 1:
         return t('now_open' if m.shots else 'now_open_first')
     if m.step == 2:
@@ -62,27 +76,37 @@ def next_thing(m):
     if m.step == 3 and not m.issues:
         if m.page in ui_work.PAGES:
             return ui_work.page_title(m.page)
-        return fix_n('now_fix_n', n, b=check) if n else t('now_work_no_video' if no_video else 'now_work', b=check)
+        if n or asked:
+            return fix_n('now_fix_n' if n else 'now_asked', n, asked, b=check)
+        return t('now_work_no_video' if no_video else 'now_work', b=check)
     if no_video and not (m.issues and (n or flow.changed())):
+        if asked and not flow.submit_state():
+            return fix_n('now_asked', 0, asked, b=t('submit' if flow.is_task(flow.job) else 'quick_check'))
         return t(submit_now() or 'now_no_video')
-    return after_check(m, n, check)
+    return after_check(m, n, asked, check)
 
 
-def after_check(m, n, check):
+def after_check(m, n, asked, check):
     """What to do with what Find problems or the final check found; check: the words on the check button"""
+
+    def then(b):
+        return fix_n('now_asked', 0, asked, b=b) if asked else t('now_final', b=b)
+
     if m.quick and m.issues:
         if flow.changed():
             return t('now_changed', b=check)
-        return fix_n('now_quick_fix', n) if n else t('now_final', b=check)
+        return fix_n('now_quick_fix', n, asked) if n else then(check)
     if m.quick and n:
-        return t('now_final', b=t('to_problems', n=n))
+        return t('now_final', b=t('to_problems', n=n + asked))
     if m.quick or not m.result:
-        return t('now_final', b=check)
+        return then(check)
     if flow.changed():
         return t('now_changed', b=t('check_again'))
     if m.result.get('outcome') == 'passed':
+        if asked and not flow.submit_state():
+            return fix_n('now_passed_asked', 0, asked)
         return t('practice_next') if m.practice else t(submit_now() or 'now_passed', b=t('show_zip'))
-    return fix_n('now_fix_n', n, b=t('check_again')) if n else t('now_final', b=t('check_again'))
+    return fix_n('now_fix_n', n, asked, b=t('check_again')) if n else then(t('check_again'))
 
 
 def coach_text(m):

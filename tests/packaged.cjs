@@ -31,7 +31,7 @@ async function look(port) {
 async function run() {
     fs.mkdirSync(profile, { recursive: true });
     fs.mkdirSync(path.join(root, 'app'), { recursive: true });
-    fs.writeFileSync(path.join(profile, 'folder.json'), JSON.stringify({ root })); // as after Help > Move the Studio folder
+    fs.writeFileSync(path.join(profile, 'folder.json'), JSON.stringify({ root })); // as after moving the Studio folder
     const child = spawn(exe, [`--user-data-dir=${profile}`, '--remote-debugging-port=0'], { stdio: 'ignore' });
     const ended = new Promise((resolve) => { child.once('exit', resolve); child.once('error', resolve); });
     let seen = null;

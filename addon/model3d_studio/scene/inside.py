@@ -17,6 +17,8 @@ EDGE_POINTS_UP_TO = 400  # meshes with fewer edges get points along their edges 
 BLOCK = 2_000_000  # point and triangle pairs worked out at once (memory: about 50 bytes each)
 VOXEL = 0.001  # metres: the clipping search keeps one point of each cube this size
 _RAY = Vector((0.0123, 0.0217, 1)).normalized()  # never exactly along an edge of a box
+WAYS_KEPT = 4  # directions a piece of a still thing remembers: about 100 bytes for each triangle and direction (_Lines)
+LARGE, WAYS_KEPT_LARGE = 500_000, 2  # the same for a piece of more triangles than this
 
 
 # ---------- Closed pieces and points ----------
@@ -30,17 +32,18 @@ def _cross(a, b):
 
 
 class Piece:
-    """A closed piece of a mesh, in the world: its triangles, its box, and (made when first asked) a BVHTree for the nearest surface"""
+    """A closed piece of a mesh, in the world: its triangles, its box, and (made when first asked) a BVHTree for the nearest surface.
+    still: it is asked again on other frames, and remembers what it worked out for the directions asked last"""
 
-    __slots__ = ('points', 'polygons', 'triangles', 'lo', 'hi', 'sides', '_tree')
+    __slots__ = ('points', 'polygons', 'triangles', 'lo', 'hi', 'sides', 'still', '_tree', '_lines')
 
-    def __init__(self, points, polygons, triangles):
-        self.points, self.polygons, self.triangles = points, polygons, points[triangles]
+    def __init__(self, points, polygons, triangles, still=False):
+        self.points, self.polygons, self.triangles, self.still = points, polygons, points[triangles], still
         self.lo, self.hi = points.min(axis=0), points.max(axis=0)
         v0 = self.triangles[:, 0]
         e1, e2 = self.triangles[:, 1] - v0, self.triangles[:, 2] - v0
-        self.sides = v0, e1, e2, _cross(e1, e2)  # a corner, two sides and the normal of every triangle, for _crossings
-        self._tree = None
+        self.sides = v0, e1, e2, _cross(e1, e2)  # a corner, two sides and the normal of every triangle, for _Lines
+        self._tree, self._lines = None, {}
 
     @property
     def tree(self):
@@ -50,6 +53,72 @@ class Piece:
 
     def nearest(self, p):
         return self.tree.find_nearest(Vector(p))[3]
+
+    def lines(self, way):
+        """This piece as lines along way meet it"""
+        if not self.still:
+            return _Lines(self, way)
+        key = way.tobytes()
+        found = self._lines.pop(key, None) or _Lines(self, way)
+        while len(self._lines) >= (WAYS_KEPT_LARGE if len(self.triangles) > LARGE else WAYS_KEPT):
+            self._lines.pop(next(iter(self._lines)))
+        self._lines[key] = found  # the last one asked is the last to go
+        return found
+
+
+class _Lines:
+    """A closed piece as lines along one way meet it: for every triangle that they can cross the numbers of Möller-Trumbore, and
+    those triangles sorted into a grid across the lines, so that each point is only paired with the triangles of its own cell.
+    Nothing of it depends on the points"""
+
+    __slots__ = ('n', 'h', 'g', 'f', 'cn', 'ch', 'cg', 'side', 'up', 'lo', 'hi', 'cells', 'size', 'order', 'starts')
+
+    def __init__(self, piece, way):
+        v0, e1, e2, n = piece.sides
+        h, tri = _cross(way, e2), piece.triangles
+        a = np.einsum('ij,ij->i', e1, h)
+        ok = np.abs(a) > 1e-12  # a triangle along the lines counts nowhere
+        if not ok.all():
+            v0, e1, n, h, a, tri = v0[ok], e1[ok], n[ok], h[ok], a[ok], tri[ok]
+        self.n, self.h, self.g, self.f = n, h, _cross(e1, way), 1 / a
+        self.cn, self.ch, self.cg = (np.einsum('ij,ij->i', v0, x) for x in (n, h, self.g))
+        side = _cross(way, np.array((1, 0, 0) if abs(way[0]) < 0.9 else (0, 1, 0)))
+        self.side = side / np.linalg.norm(side)
+        self.up = _cross(way, self.side)
+        self.cells = max(1, min(64, int(math.sqrt(len(tri) / 8))))
+        if not len(tri):
+            return
+        flat = np.stack((tri @ self.side, tri @ self.up), axis=-1)
+        low, high = flat.min(axis=1), flat.max(axis=1)
+        self.lo, self.hi = low.min(axis=0), high.max(axis=0)
+        self.size = np.maximum((self.hi - self.lo) / self.cells, 1e-9)
+        if self.cells == 1:  # a box or another simple piece: every point with every triangle
+            self.order, self.starts = np.arange(len(tri)), np.array((0, len(tri)))
+        else:
+            self.order, self.starts = self._grid(low, high)
+
+    def _cell(self, q):
+        return np.clip(np.floor((q - self.lo) / self.size).astype(np.int64), 0, self.cells - 1)
+
+    def _grid(self, low, high):
+        """Triangles (their boxes low..high) cell after cell, and where each cell begins in them"""
+        a0, a1 = self._cell(low - 1e-7), self._cell(high + 1e-7)
+        wide = a1 - a0 + 1
+        count = wide[:, 0] * wide[:, 1]
+        tri_of = np.repeat(np.arange(len(low)), count)
+        k = np.arange(len(tri_of)) - np.repeat(np.cumsum(count) - count, count)
+        cell = (a0[tri_of, 0] + k // wide[tri_of, 1]) * self.cells + a0[tri_of, 1] + k % wide[tri_of, 1]
+        order = np.argsort(cell, kind='stable')
+        return tri_of[order], np.searchsorted(cell[order], np.arange(self.cells * self.cells + 1))
+
+    def meets(self, points):
+        """(the points whose line can meet the piece, the cell of each)"""
+        if not len(self.f):
+            return np.zeros(0, np.int64), np.zeros(0, np.int64)
+        flat = np.stack((points @ self.side, points @ self.up), axis=-1)
+        mine = np.nonzero(np.all((flat >= self.lo - 1e-7) & (flat <= self.hi + 1e-7), axis=1))[0]
+        at = self._cell(flat[mine])
+        return mine, at[:, 0] * self.cells + at[:, 1]
 
 
 _TOPOLOGY = {}  # the closed islands of a mesh, kept while its points, edges and faces stay the same: only their places change
@@ -114,8 +183,8 @@ def _islands(mesh, name):
     return out
 
 
-def _pieces(objects, depsgraph):
-    """[Piece] of the closed pieces of some meshes as they are now, in the world"""
+def _pieces(objects, depsgraph, still=False):
+    """[Piece] of the closed pieces of some meshes as they are now, in the world. still: they do not move, and these will do for every frame"""
     out = []
     for o in objects:
         e = o.evaluated_get(depsgraph)
@@ -126,59 +195,21 @@ def _pieces(objects, depsgraph):
         finally:
             e.to_mesh_clear()
         for used, polygons, triangles in islands:
-            out.append(Piece(co[used], polygons, triangles))
+            out.append(Piece(co[used], polygons, triangles, still))
     return out
-
-
-def _grid(lo, hi, tlo, thi, cells, points):
-    """Triangles (their boxes tlo..thi) sorted into cells x cells cells over lo..hi: (the triangles cell after cell, where each cell begins
-    in them, the cell of each point)"""
-    size = np.maximum((hi - lo) / cells, 1e-9)
-
-    def cell_of(q):
-        return np.clip(np.floor((q - lo) / size).astype(np.int64), 0, cells - 1)
-
-    a0, a1 = cell_of(tlo - 1e-7), cell_of(thi + 1e-7)
-    wide = a1 - a0 + 1
-    count = wide[:, 0] * wide[:, 1]
-    tri_of = np.repeat(np.arange(len(tlo)), count)
-    k = np.arange(len(tri_of)) - np.repeat(np.cumsum(count) - count, count)
-    cell = (a0[tri_of, 0] + k // wide[tri_of, 1]) * cells + a0[tri_of, 1] + k % wide[tri_of, 1]
-    order = np.argsort(cell, kind='stable')
-    pc = cell_of(points)
-    return tri_of[order], np.searchsorted(cell[order], np.arange(cells * cells + 1)), pc[:, 0] * cells + pc[:, 1]
 
 
 def _crossings(points, piece, way):
     """(point index, distance along way) of every place where the line through each point along way crosses a triangle: the whole
-    line, behind the point too. Möller-Trumbore for all points and triangles at once; triangles along the line count nowhere"""
-    way = np.asarray(way, np.float64)
-    v0, e1, e2, n = piece.sides
-    h = _cross(way, e2)
-    a = np.einsum('ij,ij->i', e1, h)
-    ok = np.abs(a) > 1e-12
-    if not ok.any() or not len(points):
+    line, behind the point too. Möller-Trumbore for all points and triangles at once, without a loop over the cells of the grid"""
+    if not len(points):
         return np.zeros(0, np.int64), np.zeros(0)
-    v0, e1, n, h, f = v0[ok], e1[ok], n[ok], h[ok], 1 / a[ok]
-    g = _cross(e1, way)
-    ch, cg, cn = (np.einsum('ij,ij->i', v0, x) for x in (h, g, n))
-    # the triangles that can meet a point's line: sorted into a grid across the line, so that each point is only paired with the
-    # triangles of its own cell. All pairs are made at once, without a loop over the cells
-    side = _cross(way, np.array((1, 0, 0) if abs(way[0]) < 0.9 else (0, 1, 0)))
-    side /= np.linalg.norm(side)
-    up = _cross(way, side)
-    tri = piece.triangles[ok]
-    tri_flat = np.stack((tri @ side, tri @ up), axis=-1)
-    tlo, thi = tri_flat.min(axis=1), tri_flat.max(axis=1)
-    pts = np.stack((points @ side, points @ up), axis=-1)
-    lo, hi = tlo.min(axis=0), thi.max(axis=0)
-    cells = max(1, min(64, int(math.sqrt(len(tri) / 8))))
-    inside_grid = np.all((pts >= lo - 1e-7) & (pts <= hi + 1e-7), axis=1)
-    mine = np.nonzero(inside_grid)[0]
-    if cells == 1:  # a box or another simple piece: every point with every triangle
-        tri_sorted, starts, pc = np.arange(len(tri)), np.array((0, len(tri))), np.zeros(len(mine), np.int64)
-    else:
-        tri_sorted, starts, pc = _grid(lo, hi, tlo, thi, cells, pts[mine])
+    lines = piece.lines(np.asarray(way, np.float64))
+    mine, pc = lines.meets(points)
+    if not len(mine):
+        return np.zeros(0, np.int64), np.zeros(0)
+    n, h, g, f, cn, ch, cg = lines.n, lines.h, lines.g, lines.f, lines.cn, lines.ch, lines.cg
+    tri_sorted, starts = lines.order, lines.starts
     many = starts[pc + 1] - starts[pc]
     idx_out, t_out = [], []
     total = np.cumsum(many)

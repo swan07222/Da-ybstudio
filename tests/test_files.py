@@ -9,8 +9,9 @@ import unittest
 from unittest import mock
 import zipfile
 
+from built_tool import TOOL
 from folders import fresh
-from model3d_studio import checks, files, jobs, launcher
+from model3d_studio import checks, files, jobs, launcher, notes, setup_scene
 from model3d_studio.bundle import Bundle
 from model3d_studio.packcheck import NO_WINDOW, Stop
 
@@ -78,7 +79,12 @@ class Files(Folders):
         job = self.job(self.open(file, without=True)['package'])
         self.assertIsNone(job.problem)
         self.assertIsNone(job.video)
-        job.open_copy()
+        self.assertEqual(launcher.submission(self.bundle, job.package, self.dir / 'submit')['saved'], 0, 'never opened')
+        work = job.open_copy()
+        work.write_bytes(b'my work')
+        sent = launcher.submission(self.bundle, job.package, self.dir / 'submit')
+        when = int(work.stat().st_mtime * 1000)
+        self.assertEqual((sent['checked'], sent['saved'], Path(sent['file']).read_bytes()), (False, when, b'my work'))
         self.assertEqual(job.video_digest(), '')
         self.assertEqual(launcher.state(self.bundle)['shots'][0]['video'], False)
         self.assertEqual(
@@ -95,6 +101,19 @@ class Files(Folders):
         file, video = self.file('scene.blend'), self.file('holiday.mp4')
         self.assertEqual(self.open(file), {'need_video': True, 'guess': str(video)})
         self.assertEqual(self.here(), [])
+
+    def test_the_video_of_another_scene_is_no_guess(self):
+        self.file('A.blend')
+        theirs, mine = self.file('A.mp4'), self.file('B.blend')
+        self.assertEqual(self.open(mine), {'need_video': True, 'guess': ''})
+        reference = self.file('reference.mov')
+        self.assertEqual(self.open(mine)['guess'], str(reference))
+        for name in ('A v2.blend', 'A-fixed.blend', 'a (2).fbx'):  # another version of the same scene
+            reference.unlink(missing_ok=True)
+            self.assertEqual(self.open(self.file(name))['guess'], str(theirs), name)
+        self.file('shot_001.blend', folder='numbers')
+        self.file('shot_001.mp4', folder='numbers')
+        self.assertEqual(self.open(self.file('shot_002.blend', folder='numbers'))['guess'], '')
 
     def test_the_wrong_original_can_be_replaced(self):
         job = self.job(self.open(self.file('a.blend'), video=self.file('one.mp4', b'wrong'))['package'])
@@ -121,7 +140,9 @@ class Files(Folders):
     def test_the_same_file_from_another_place(self):
         name = self.open(self.file('a.blend'), without=True)['package']
         copy = self.file('a.blend', folder='stick')
-        self.assertEqual(self.open(copy, without=True), {'same': name})
+        same = self.open(copy, without=True)
+        self.assertEqual((same['same'], same['title']), (name, 'a'))
+        self.assertEqual(same['time'], self.job(name).worked_on)
         self.assertEqual(self.open(copy, choice='continue'), {'package': name})
         self.assertEqual(files.source_of(self.job(name)), Path(os.path.normcase(copy)))
         self.assertEqual(self.open(copy), {'package': name})
@@ -222,6 +243,41 @@ class Files(Folders):
         self.assertEqual(files.export_all(self.bundle, out, 'zip', named)['done'], ['good.zip'])
         self.assertRaises(Stop, files.export_all, self.bundle, self.bundle.jobs, 'zip', items)
 
+    def test_what_was_exported_is_remembered(self):
+        out = self.dir / 'out'
+        out.mkdir()
+        shots = []
+        for name in ('a', 'b'):
+            job = self.job(self.open(self.file(f'{name}.blend', name.encode()), video=self.file('v.mp4'))['package'])
+            job.open_copy()
+            zipped = self.bundle.finished / f'{job.package}.zip'
+            zipped.write_bytes(name.encode())
+            last = {'outcome': 'passed', 'zip': zipped.name, 'zip_sha256': jobs.sha256(zipped), 'zip_bytes': 1}
+            job.save_state(last={**last, 'stamp': job.stamp()})
+            shots.append(job)
+
+        def names(new=False):
+            return [i['title'] for i in files.finished_items(self.bundle, shots, new)]
+
+        def rows():
+            return {r['title']: r.get('exported') for r in launcher.state(self.bundle)['shots']}
+
+        self.assertEqual((names(), rows()), (['a', 'b'], {'a': False, 'b': False}))
+        gone = {**files.finished_items(self.bundle, shots)[1], 'file': str(self.dir / 'gone.zip')}
+        made = files.export_all(self.bundle, out, 'zip', [files.finished_items(self.bundle, shots)[0], gone])
+        self.assertEqual((made['done'], [f['title'] for f in made['failed']]), ([f'{shots[0].package}.zip'], ['b']))
+        self.assertEqual(
+            (names(new=True), rows()), (['b'], {'a': True, 'b': False}), 'the one that failed is still new'
+        )
+        self.assertEqual(names(), ['a', 'b'])
+        zipped = self.bundle.finished / f'{shots[0].package}.zip'  # fixed and checked again: new work
+        zipped.write_bytes(b'better')
+        last = {'outcome': 'passed', 'zip': zipped.name, 'zip_sha256': jobs.sha256(zipped), 'zip_bytes': 6}
+        shots[0].save_state(last={**last, 'stamp': shots[0].stamp()})
+        self.assertEqual(names(new=True), ['a', 'b'])
+        tasks = [{'title': 't', 'file': str(zipped), 'task': 't4'}, {'title': 'x', 'file': 'gone.zip', 'task': 't5'}]
+        self.assertEqual(files.export_all(self.bundle, out, 'zip', tasks)['tasks'], ['t4'])
+
     def test_a_task_from_its_owner_to_a_member_and_back(self):
         file = self.file('scene.blend')
         self.file('scene.mp4', b'video')
@@ -242,7 +298,12 @@ class Files(Folders):
         job.save_state(last={**last, 'stamp': job.stamp()})
         sent = launcher.submission(self.bundle, job.package, self.dir)
         self.assertEqual((sent['file'], sent['checked'], sent['score'], sent['size']), (str(z), True, 5, 3))
+        done = notes.note_key('手穿过桌子')
+        job.save_state(notes={done: {'status': notes.DONE, 'range': [3, 4]}, 'n0': {'status': notes.DONE}})
         files.review(job, '手穿过桌子')
+        self.assertEqual(
+            job.state['notes'], {done: {'range': [3, 4]}, 'n0': {'status': notes.DONE}}, 'asked again: open'
+        )
         self.assertEqual((job.notes, job.fix, job.status), ('手穿过桌子', True, 'working'), 'returned: checked again')
         (source / 'start.blend').write_bytes(b'other')
         self.assertRaises(Stop, launcher.take_task, self.bundle, source)
@@ -255,6 +316,76 @@ class Files(Folders):
         self.job(made['package']).open_copy().write_bytes(b'my work')
         sent = launcher.submission(self.bundle, made['package'], self.dir / 'out')
         self.assertEqual((sent['checked'], Path(sent['file']).read_bytes()), (False, b'my work'))
+
+
+FFMPEG = TOOL / 'app/ffmpeg/ffmpeg.exe'
+
+
+@unittest.skipUnless(FFMPEG.is_file(), 'needs the FFmpeg of a built tool')
+class PhoneVideos(Folders):
+    """A phone stores an upright video sideways, with a mark that tells players to turn it"""
+
+    def setUp(self):
+        super().setUp()
+        self.bundle.ffmpeg, self.bundle.ffprobe = FFMPEG, FFMPEG.with_name('ffprobe.exe')
+        patch = mock.patch.object(files, '_blender', as_is)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def ffmpeg(self, *args):
+        subprocess.run([str(a) for a in (FFMPEG, '-v', 'error', *args)], check=True, creationflags=NO_WINDOW)
+
+    def video(self, name, *mark):
+        plain, out = self.dir / 'plain.mp4', self.dir / 'desk' / name
+        out.parent.mkdir(exist_ok=True)
+        if not plain.exists():
+            look = ['-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=30000/1001', '-f', 'lavfi', '-i', 'sine']
+            self.ffmpeg(*look, '-t', '1', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', plain)
+        self.ffmpeg(*mark, '-i', plain, '-c', 'copy', out)
+        return out
+
+    def facts(self, video):
+        return setup_scene.probe_video(files._tools(self.bundle), video, self.dir / 'facts.log')
+
+    def streams(self, video):
+        ask = [self.bundle.ffprobe, '-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', video]
+        return subprocess.run([str(a) for a in ask], capture_output=True, text=True, creationflags=NO_WINDOW).stdout
+
+    def test_a_sideways_video_gets_upright_frames(self):
+        file, video = self.file('walk.blend'), self.video('walk.mov', '-display_rotation', '90')
+        before = video.read_bytes()
+        was = self.facts(video)
+        self.assertEqual((was['width'], was['height']), (320, 180), 'the packer takes it for a wide one')
+        made = files.open_file(self.bundle, file)
+        self.assertTrue(made['turned'])
+        job = self.job(made['package'])
+        now = self.facts(job.video)
+        self.assertEqual((now['width'], now['height']), (180, 320))
+        self.assertEqual(
+            (now['frames'], now['rate']), (was['frames'], was['rate']), 'the same frames at the same times'
+        )
+        self.assertEqual(setup_scene.turned(files._tools(self.bundle), job.video, self.dir / 'again.log'), 0)
+        self.assertEqual(sorted(self.streams(job.video).split()), ['audio', 'video'])
+        self.assertEqual(video.read_bytes(), before, "the person's own file is only read")
+        job.verify_video()
+
+    def test_an_upright_one_is_copied_as_it_is(self):
+        file, video = self.file('walk.blend'), self.video('walk.mp4')
+        made = files.open_file(self.bundle, file)
+        self.assertNotIn('turned', made)
+        self.assertEqual(self.job(made['package']).video.read_bytes(), video.read_bytes())
+
+    def test_a_replaced_original_is_turned_too(self):
+        job = self.job(files.open_file(self.bundle, self.file('a.blend'), without=True)['package'])
+        for name, mark, want in (('one.mp4', '-90', (180, 320)), ('two.mov', '180', (320, 180))):
+            self.assertTrue(
+                files.replace_video(self.bundle, job, self.video(name, '-display_rotation', mark))['turned']
+            )
+            job = self.job(job.package)
+            facts = self.facts(job.video)
+            self.assertEqual((facts['width'], facts['height']), want)
+            job.verify_video()
+        self.assertEqual([p.name for p in (job.folder / 'target').iterdir()], ['original.mov'])
 
 
 @unittest.skipUnless(BLENDER.is_file(), 'needs Blender 5.3')

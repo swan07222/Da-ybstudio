@@ -139,6 +139,10 @@ TEXTS = {
         '有 {n} 处看起来是跳跃，没有改。要改请打开那个问题再修正。',
         'Jumps left as they are: {n}. To change one, open its problem and fix it there.',
     ),
+    'note_no_floor': (
+        '有 {n} 帧下面没有地面：人在这些帧里跟着旁边的帧一起移动。',
+        'No floor under {n} frames. There the person moves along with the frames beside them.',
+    ),
     'note_hits': ('移开后会碰到：{name}。请检查。', 'After the move it runs into: {name}. Please check.'),
     'note_reach': (
         '手脚够不到这个位置：从第 {a} 帧起，共 {n} 帧。请把身体移近一些。',

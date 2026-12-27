@@ -5,12 +5,13 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import time
 
 import bpy
 from bpy.props import StringProperty
 from bpy_extras.io_utils import ExportHelper, ImportHelper
 
-from .. import files, flow, look, model, texts
+from .. import files, flow, look, model, notes, texts
 from ..icons import sign
 from ..texts import Told, pick, t
 from .. import ui
@@ -222,8 +223,8 @@ def recent_files(layout, context, m):
         ).n = i
         if shot.problem:
             ui.paragraph(col, context, pick(shot.problem), inset=20)
-        elif sent_back(shot) and pick(shot.notes).strip():  # the first words of what the reviewer asked for
-            ui.paragraph(col, context, pick(shot.notes).strip().splitlines()[0][:120], inset=20)
+        elif sent_back(shot):
+            still_asked(col, context, shot)
     if many and not find:
         shown = wm.m3ds_recent_all
         layout.prop(
@@ -234,6 +235,21 @@ def recent_files(layout, context, m):
             emboss=False,
             translate=False,
         )
+
+
+def still_asked(layout, context, shot):
+    """In the list, under a shot that was sent back: how many requests are open, and the first one in the reviewer's words"""
+    text = pick(shot.notes)
+    marks = (
+        ui._cached(('asked', shot.name), int(time.monotonic()), lambda: shot.job.state.get('notes')) if shot.job else {}
+    )
+    asked = notes.requests(text, marks)
+    first = next((r['text'] for r in asked if not r['done']), '')
+    if first:
+        n = notes.left(asked)
+        ui.paragraph(layout, context, ui.words_of('n_requests', n) + t('colon') + first[:120], inset=20)
+    elif text.strip() and not asked:  # words that ask for nothing by themselves
+        ui.paragraph(layout, context, text.strip().splitlines()[0][:120], inset=20)
 
 
 def ask_same(layout, context, m):
@@ -295,42 +311,113 @@ def sent_back(shot):
 
 
 def open_shot(m):
-    """The open shot's row in the list, with what the reviewer wrote"""
-    return next((s for s in m.shots if flow.job and s.name == flow.job.package), None)
+    """The open shot's row in the list, with what the reviewer wrote (a sample screen: the row chosen)"""
+    if m.step < 2:
+        return None
+    return next((s for s in m.shots if s.name == flow.job.package), None) if flow.job else m.current
+
+
+def requests(m):
+    """What the reviewer asked for on the open shot, one by one, with what the tasker marked (notes.requests); none for a shot that was
+    not sent back"""
+    shot = open_shot(m)
+    return notes.requests(pick(shot.notes), m.local.get('notes')) if shot and shot.fix else []
+
+
+def notes_title(m):
+    """The heading over the requests, with how many are open"""
+    asked = requests(m)
+    n = notes.left(asked)
+    return t('notes_left', n=n) if n else t('notes_done' if asked else 'notes')
+
+
+def peeked(m):
+    """The name of the shot whose saved work is open read only, as the list has it"""
+    return next((s.title for s in m.shots if s.name == m.peek and s.title), m.peek)
+
+
+def task_box(layout, context, m):
+    """What the owner said of this task: what to do, only its beginning when it is long, and until when"""
+    shot, said = open_shot(m), flow.task_words()
+    if not shot or not said:
+        return
+    # a shot of the website brings its reviewer's notes in both: they stand there once, as requests
+    asked = {notes.note_key(line) for text in shot.notes for line in text.splitlines()} if sent_back(shot) else ()
+    todo = '\n'.join(line for line in said['instructions'].splitlines() if notes.note_key(line) not in asked).strip()
+    until = task_marks(said)
+    if not (todo or until):
+        return
+    lines = ui.wrap(todo, context.region.width - look.px(60)) if todo else []
+    most = 1 if m.showing_cards else 2  # the cards need the room
+    col, wm = layout.column(align=True), context.window_manager
+    row = col.row()
+    left = row.row()
+    left.alignment = 'LEFT'
+    if len(lines) > most:
+        icon = 'TRIA_DOWN' if wm.m3ds_fold_task else 'TRIA_RIGHT'
+        left.prop(wm, 'm3ds_fold_task', text=t('task_todo'), icon=icon, emboss=False, translate=False)
+        if not wm.m3ds_fold_task:
+            lines = lines[:most]
+            lines[-1] += ' …'
+    elif lines:
+        ui.heading(left, t('task_todo'))
+    if until:
+        text, how = until
+        right = row.row() if lines else left
+        right.alignment = 'RIGHT' if lines else 'LEFT'
+        ui.heading(right, text, sign(how) if how else 0)
+    words = col.column(align=True)
+    words.scale_y = 0.85
+    for line in lines:
+        words.label(text=line, translate=False)
+    if not m.showing_cards:
+        layout.separator(factor=0.5)
+
+
+def task_marks(said):
+    """(words, sign) of a task's date and hurry: ("Urgent · Due today", 'warn'); None when there is nothing to hurry for, as for work that
+    was sent"""
+    if (flow.submit_state() or {}).get('state') == 'sent' or not (said['due'] or said['urgent']):
+        return None
+    due, today = said['due'], time.strftime('%Y-%m-%d')
+    until = '' if not due else 'task_late' if due < today else 'task_today' if due == today else 'task_due'
+    words = [t('task_urgent')] * said['urgent'] + [t(until, d=due)] * bool(until)
+    how = 'bad' if until == 'task_late' else 'warn' if said['urgent'] or until == 'task_today' else ''
+    return ' · '.join(words), how
 
 
 def notes_fold(layout, context, m):
     """What the reviewer asked for, closed until opened: while naming people and while changing things by hand"""
-    shot = open_shot(m)
-    if sent_back(shot):
-        box = ui.folded(layout, context.window_manager, 'm3ds_fold_notes', t('notes'))
+    if sent_back(open_shot(m)):
+        box = ui.folded(layout, context.window_manager, 'm3ds_fold_notes', notes_title(m))
         if box is not None:
-            notes_box(box, context, shot)
+            note_rows(box, context, m)
 
 
-def notes_box(layout, context, shot):
+def notes_box(layout, context, m):
     """What the reviewer asked for, when the shot was sent back"""
-    if not sent_back(shot):
-        return
-    box = layout.box()
-    ui.heading(box, t('notes'), sign('warn'))
-    for line in pick(shot.notes).splitlines():
-        ui.paragraph(box, context, line, inset=20)
-    if flow.job and shot.job and flow.job.folder == shot.job.folder and m_active():
-        from ..work import desk
+    if sent_back(open_shot(m)):
+        box, asked = layout.box(), requests(m)
+        ui.heading(box, notes_title(m), sign('good' if asked and not notes.left(asked) else 'warn'))
+        note_rows(box, context, m)
 
-        desk.review_notes(box, context, shot)
-        more = ui.folded(
-            box, bpy.context.window_manager, 'm3ds_notes_more', t('more_fold')
-        )  # open / done / ask for each note
-        if more is not None:
-            desk.review_status(more, context, shot)
+
+def note_rows(layout, context, m):
+    """Every line of the reviewer once: a request with its tick and the way to its frames, any other line as it was written. Then the
+    reviewer's pictures"""
+    from ..work import desk
+
+    shot, asked = open_shot(m), {r['key']: r for r in requests(m)}
+    for line in filter(str.strip, pick(shot.notes).splitlines()):
+        request = asked.get(notes.note_key(line))
+        if request:
+            desk.request_row(layout, context, request)
+        else:
+            ui.paragraph(layout, context, line.strip(), inset=20)
+    if shot.job:
+        desk.review_marks(layout, shot)
     elif shot.marks:
-        ui.do(box, 'marks', 'marks')
-
-
-def m_active():
-    return model.now.step > 1
+        ui.do(layout, 'marks', 'marks')
 
 
 def people_tools(layout, context, m):

@@ -22,6 +22,7 @@ const MOST_NOTICE = 64 * 1024;
 const MOST_SIZE = 1024 ** 3;
 const TRIES = 2; // an installer that was run this often and changed nothing is not run by itself again
 const QUIET = 60e3; // the server says nothing for so long: given up, and gone on with later
+const MOST_HOURS = 14 * 24; // a new version may take to reach every PC
 
 const publicKey = (hex) => crypto.createPublicKey({ key: Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), Buffer.from(hex, 'hex')]), format: 'der', type: 'spki' });
 const signedBy = (keys, text, sig) => typeof text === 'string' && /^[0-9a-f]{128}$/.test(sig) && Object.values(keys).some((k) => crypto.verify(null, Buffer.from(text, 'utf8'), publicKey(k), Buffer.from(sig, 'hex')));
@@ -32,9 +33,18 @@ function read(notice, keys = KEYS) {
     if (!signedBy(keys, listed, sig)) throw problem('新版本的签名不对，没有使用。', 'The new version is not signed by Ybtianke, so it was not used.', { code: 'signature' });
     const r = JSON.parse(listed);
     const good = r && r.kind === KIND && r.schema === 1 && /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(r.version) && Number.isSafeInteger(r.revision) && r.revision >= 0
-        && /^[\w.-]{1,100}\.exe$/i.test(r.file) && /^[0-9a-f]{64}$/.test(r.sha256) && Number.isSafeInteger(r.size) && r.size > 0 && r.size <= MOST_SIZE && /^\d+\.\d+/.test(r.blender);
+        && /^[\w.-]{1,100}\.exe$/i.test(r.file) && /^[0-9a-f]{64}$/.test(r.sha256) && Number.isSafeInteger(r.size) && r.size > 0 && r.size <= MOST_SIZE && /^\d+\.\d+/.test(r.blender)
+        && (r.hours === undefined || (Number.isFinite(r.hours) && r.hours >= 0 && r.hours <= MOST_HOURS && Number.isFinite(Date.parse(r.from))));
     if (!good) throw problem('新版本的说明有错误，没有使用。', 'The notice of the new version has a mistake, so it was not used.', { code: 'notice' });
     return r;
+}
+
+/** From when on a PC takes a version by itself (ms). The PCs come one after another, over the hours the notice names and in another order for
+ * every version: so a mistake in it is noticed, and the next version is out, before everyone has it */
+function turnOf(r, pc) {
+    if (!r.hours) return 0;
+    const share = parseInt(crypto.createHash('sha256').update(`${r.version}.${r.revision} ${pc}`).digest('hex').slice(0, 8), 16) / 2 ** 32;
+    return Date.parse(r.from) + share * r.hours * 3600e3;
 }
 
 const asTool = (r) => ({ tool: r.version, bundleRevision: r.revision });
@@ -43,14 +53,15 @@ const series = (v) => String(v || '').split('.').slice(0, 2).join('.');
 class Updates {
     /**
      * folder: where installers are kept. have: { tool, bundleRevision } of this Studio. feed: the address of the notice.
-     * blender(): the version the tool here works with. onChange(): what view() says is another now
+     * blender(): the version the tool here works with. pc(): this PC's own number. onChange(): what view() says is another now
      */
-    constructor({ folder, have, feed, blender = () => '', keys = KEYS, fetch = globalThis.fetch, start = spawn, onChange = () => {}, log = () => {}, quiet = QUIET }) {
-        Object.assign(this, { folder, have, feed, blender, keys, fetch, start, onChange, log, quiet });
+    constructor({ folder, have, feed, blender = () => '', pc = () => '', now = Date.now, keys = KEYS, fetch = globalThis.fetch, start = spawn, onChange = () => {}, log = () => {}, quiet = QUIET }) {
+        Object.assign(this, { folder, have, feed, blender, pc, now, keys, fetch, start, onChange, log, quiet });
         this.stage = 'none'; // none, downloading, ready, stuck (ran, and changed nothing), blender (needs another Blender)
         this.found = null;
         this.percent = 0;
-        this.busy = null;
+        this.busy = null; // the look that goes on, and whether the person asked for it
+        this.asked = false;
         this.stopper = null;
     }
 
@@ -69,9 +80,14 @@ class Updates {
         return t && t.sha256 === r.sha256 ? Number(t.times) || 0 : 0;
     }
 
-    /** Look for a newer version and fetch it. One at a time: asked again meanwhile, the same answer. → view() */
-    check() {
-        this.busy ||= this.look().finally(() => { this.busy = null; this.stopper = null; });
+    /** Look for a newer version and fetch it. One at a time: asked again meanwhile, the same answer. by: the person asked, who need not wait
+     * for this PC's turn. → view() */
+    check({ by = false } = {}) {
+        if (this.busy && by && !this.asked) return this.busy.catch(() => {}).then(() => this.check({ by }));
+        if (!this.busy) {
+            this.asked = by;
+            this.busy = this.look(by).finally(() => { this.busy = null; this.stopper = null; });
+        }
         return this.busy;
     }
 
@@ -108,7 +124,7 @@ class Updates {
         return text === null ? null : read(JSON.parse(text), this.keys);
     }
 
-    async look() {
+    async look(by) {
         this.stopper = new AbortController();
         const r = await this.newest();
         if (!r || !newer(asTool(r), this.have)) {
@@ -122,6 +138,10 @@ class Updates {
             return this.view();
         }
         this.tidy(r);
+        if (!by && this.now() < turnOf(r, this.pc()) && sizeOf(this.file(r)) !== r.size) { // what the person fetched before is not left lying
+            this.set('none', null);
+            return this.view();
+        }
         this.percent = 0;
         this.set('downloading', r);
         try { await this.download(r); } catch (e) {
@@ -186,4 +206,4 @@ class Updates {
     }
 }
 
-module.exports = { Updates, KEYS, readRelease: read };
+module.exports = { Updates, KEYS, readRelease: read, turnOf };

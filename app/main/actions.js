@@ -10,7 +10,8 @@ const ACTIONS = {
     ...require('./handlers/window'), ...require('./handlers/files'), ...require('./handlers/space'), ...require('./handlers/workspace'), ...require('./handlers/help'), ...require('./handlers/update')
 };
 /** They take a while: one at a time, and each can be stopped */
-const LONG = new Set(['openFile', 'openWanted', 'openDropped', 'addFolder', 'export', 'exportAll', 'useVersion', 'claim', 'submit', 'addTasks', 'watch', 'checkPc', 'helpFile', 'replaceVideo', 'archiveShot', 'restoreShot', 'deleteKept', 'moveFolder', 'sizes', 'clean', 'cleanZips', 'recheck', 'checkUpdate']);
+const LONG = new Set(['openFile', 'openWanted', 'openDropped', 'addFolder', 'export', 'exportAll', 'useVersion', 'claim', 'submit', 'addTasks', 'addTaskFolders', 'watch', 'checkPc', 'helpFile', 'replaceVideo', 'archiveShot',
+    'restoreShot', 'deleteKept', 'moveFolder', 'sizes', 'clean', 'cleanZips', 'recheck', 'checkUpdate', 'goBack', 'backUp', 'openBackup']);
 /** Answered also while Studio is being set up; the others wait for that */
 const AT_ONCE = new Set(['state', 'workspace', 'setLang', 'cancel']);
 

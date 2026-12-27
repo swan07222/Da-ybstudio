@@ -7,8 +7,10 @@ from __future__ import annotations
 import contextlib
 import hashlib
 from pathlib import Path
+import re
+from types import SimpleNamespace
 
-from . import files, fsutil, helpfile, jobs, selftest, storage, upload
+from . import cards, files, fsutil, helpfile, jobs, selftest, storage, upload
 from .jobs import is_link
 from .packcheck import Stop
 
@@ -46,6 +48,30 @@ def _said(problem, lang):
     return getattr(problem, lang, '') if problem else ''
 
 
+def _to_fix(job):
+    """What the last check found, for the row of a shot that has to be fixed: {'first': [zh, en] of what to do first, 'more': how many
+    others there are, 'score'}: the problems Blender's panel counts, in its order. {} when its report cannot be read"""
+    last = job.state.get('last') or {}
+    report = job.work_dir / 'checks' / re.sub(r'\W', '', str(last.get('check'))) / 'checker-raw.qc.json'
+    raw = jobs.read_json(report, {})
+    try:
+        found = [c for c in cards.cards(raw) if cards.section(c) == 'fix']
+    except (KeyError, TypeError, ValueError, AttributeError):
+        found = []
+    todo = [c for c in found if c.level == 'fail'] or found
+    out = {'score': last.get('score')} if isinstance(last.get('score'), (int, float)) else {}
+    return {**out, 'first': todo[0].title, 'more': len(todo) - 1} if todo else out
+
+
+def _as_returned(job):
+    """The shot was sent back and has not been saved since: what the reviewer asked for cannot be in it yet"""
+    try:
+        came = max(p.stat().st_mtime for p in (job.folder / 'review').glob('*.txt'))
+        return not job.blend.is_file() or job.blend.stat().st_mtime <= came
+    except (OSError, ValueError):
+        return False
+
+
 def state(bundle):
     """{'shots', 'versions', 'errors'}: every shot with what it is up to, the one worked on last first, the other versions that came
     of them, and the ZIPs that could not be used"""
@@ -64,6 +90,9 @@ def state(bundle):
                 'time': job.worked_on,
                 'zh': _said(job.problem, 'zh'),
                 'en': _said(job.problem, 'en'),
+                **(_to_fix(job) if status == jobs.PROBLEMS else {}),
+                **({'exported': files.was_exported(job)} if done else {}),
+                **({'asReturned': True} if job.fix and _as_returned(job) else {}),
             }
         )
     versions = [
@@ -233,6 +262,36 @@ def use_version(bundle, key):
     return {'package': job.package, 'backup': str(jobs.apply_revision(bundle.jobs, job.folder))}
 
 
+def unpack_tasks(folder, paths):
+    """The shots in ZIPs, shot folders and folders of scene files, for files.make_task(), which takes one file for one task: the shots are
+    unpacked in folder, which the one who asks takes away. → {'files': [file], 'failed': [{'title', 'zh', 'en', 'details'}]}"""
+    place, out, failed = SimpleNamespace(jobs=Path(folder)), [], []
+    paths = [Path(p) for p in paths]
+
+    def not_used(name, stop):
+        failed.append({'title': name, 'zh': stop.zh, 'en': stop.en, 'details': stop.details})
+
+    def scenes(path):
+        kinds = (*files.BLENDER, *files.MAYA, *files.FBX)
+        return [p for p in sorted(path.iterdir()) if p.suffix.lower() in kinds and p.is_file()] if path.is_dir() else []
+
+    came = add(place, paths)
+    found, errors = jobs.load_all(place.jobs, wait=WAIT)
+    for name, stop in errors:
+        not_used(name, stop)
+    for job in found:
+        if job.problem:
+            not_used(job.title, job.problem)
+        else:
+            out.append(str(job.start))
+    for name in came['skipped']:
+        inside = scenes(next(p for p in paths if p.name == name))
+        out += map(str, inside)
+        if not inside:
+            not_used(name, Stop('里面没有镜头或三维文件。', 'There is no shot and no 3D file in it.'))
+    return {'files': out, 'failed': failed}
+
+
 def take_task(bundle, source):
     """A workspace's task, downloaded to source, into jobs/. The work begun on it before is gone on with. → 'added' or 'there'"""
     source = Path(source)
@@ -274,8 +333,9 @@ def find(bundle, package):
 
 def submission(bundle, package, folder):
     """What to submit of a workspace's task: its finished ZIP once the final check passed, or, for a task without an original video,
-    its saved work, which nobody can check. → {'file', 'checked', 'score', 'sha256', 'size'}"""
+    its saved work, which nobody can check. → {'file', 'checked', 'score', 'sha256', 'size', 'saved': when the work was, in ms}"""
     job = find(bundle, package)
+    saved = int(job.blend.stat().st_mtime * 1000) if job.blend.is_file() else 0
     if job.video is not None:
         file = upload.finished_zip(bundle, job, verify=True)
         if file is None:
@@ -291,6 +351,7 @@ def submission(bundle, package, folder):
             'score': last.get('score'),
             'sha256': last['zip_sha256'],
             'size': file.stat().st_size,
+            'saved': saved,
         }
     file = files.snapshot(bundle, job, Path(folder) / f'{package}.blend')
     return {
@@ -299,6 +360,7 @@ def submission(bundle, package, folder):
         'score': None,
         'sha256': jobs.sha256(file),
         'size': file.stat().st_size,
+        'saved': saved,
     }
 
 

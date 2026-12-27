@@ -165,8 +165,8 @@ def _part_names(parts):
     return ['、'.join(k[0] for k in known), ', '.join(k[1] for k in known)]
 
 
-def card(finding, raw, names=None):
-    """The Card of one finding. names: {character: what the tasker calls it}"""
+def card(finding, raw, names=None, called=None):
+    """The Card of one finding. names: {character: what the tasker calls it}. called(object): [zh, en], what the screen calls a thing"""
     entry = DATA['cards'].get(finding['id']) or DATA['fallback']
     words = {**DATA['shared'].get(entry.get('same'), {}), **entry}
     layers = raw.get('layers') or {}
@@ -182,9 +182,10 @@ def card(finding, raw, names=None):
             label = (names or {}).get(who) or who
             parts = values.pop('part', None) or ([part] if part else [])
             shown = _part_names(parts)
+            things = called(thing) if called and thing else [thing, thing]
             text = [
-                w.format(**values, who=label, part=p, object=thing, frames=frames_text(frames))
-                for w, p in zip(what, shown)
+                w.format(**values, who=label, part=p, object=o, frames=frames_text(frames))
+                for w, p, o in zip(what, shown, things)
             ]
     except (KeyError, IndexError, TypeError, ValueError):
         pass  # another report layout: the checker's own message is shown instead
@@ -237,11 +238,25 @@ def points_lost(card, raw):
     return max(0.0, 5 - got) if isinstance(got, (int, float)) else 0.0
 
 
-def cards(raw, names=None, notes=False):
+def _once(made):
+    """One card where the words on the screen are the same: a silent original makes every video silent, and the checker says so of each.
+    It has the worst level and the frames of all; what the checker said of each stands under Details. made: the worst first"""
+    kept = {}
+    for c in made:
+        first = kept.setdefault((identity(c), *c.title, *c.text), c)
+        if first is not c:
+            first.message = '\n'.join(dict.fromkeys((*first.message.split('\n'), *c.message.split('\n'))))
+            first.frames = sorted({*first.frames, *c.frames})
+            first.frame = c.frame if first.frame is None else first.frame
+            first.spots, first.complete = {**c.spots, **first.spots}, first.complete and c.complete
+    return list(kept.values())
+
+
+def cards(raw, names=None, notes=False, called=None):
     """Every failure and warning of a report, what the tasker can do first: failures, then by the points they cost, then by group.
-    notes: the checker's remarks as well"""
+    notes: the checker's remarks as well. names, called: as for card()"""
     levels = ('fail', 'warn', 'info') if notes else ('fail', 'warn')
-    made = [card(f, raw, names) for f in raw.get('findings', []) if f.get('level') not in ('info',) or notes]
+    made = [card(f, raw, names, called) for f in raw.get('findings', []) if f.get('level') not in ('info',) or notes]
 
     def order(c):
         return (
@@ -251,7 +266,7 @@ def cards(raw, names=None, notes=False):
             GROUPS.index(c.group),
         )
 
-    return sorted(made, key=order)
+    return _once(sorted(made, key=order))
 
 
 def identity(card):

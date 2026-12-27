@@ -434,6 +434,7 @@ from .flow_save import (  # noqa: E402, F401
     _after_undo,
     _before_frame,
     _before_save,
+    _before_undo,
     _look_through,
     _update_stale,
     changed,
@@ -452,6 +453,7 @@ from .flow_save import (  # noqa: E402, F401
     save,
     save_copy,
     show_video,
+    video_cameras,
 )
 from .flow_app import (  # noqa: E402, F401
     LISTED,
@@ -465,7 +467,16 @@ from .flow_app import (  # noqa: E402, F401
     tell_now,
     want,
 )
-from .flow_files import add_video, export, is_task, open_path, open_same, submit, submit_state  # noqa: E402, F401
+from .flow_files import (  # noqa: E402, F401
+    add_video,
+    export,
+    is_task,
+    open_path,
+    open_same,
+    submit,
+    submit_state,
+    task_words,
+)
 
 
 # ---------- Start and end ----------
@@ -473,6 +484,8 @@ from .flow_files import add_video, export, is_task, open_path, open_same, submit
 HANDLERS = {
     'save_pre': _before_save,
     'save_post': _after_save,
+    'undo_pre': _before_undo,
+    'redo_pre': _before_undo,
     'undo_post': _after_undo,
     'redo_post': _after_undo,
     'load_post': _after_load,

@@ -29,6 +29,8 @@ def camera_work(camera, method):
 
     if camera.parent or camera.constraints or bpy.context.window_manager.studio_lock:
         raise Stop('相机已锁定或受约束。', 'Unlock the camera or resolve camera constraints first.')
+    if bpy.context.window_manager.m3ds_span != 'whole' and work.outside(camera):
+        return
     work.preview('framing', [camera, camera.data], apply)
 
 

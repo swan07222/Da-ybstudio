@@ -6,7 +6,7 @@ const { app, Notification, powerSaveBlocker } = require('electron');
 const { said } = require('../common/errors');
 const studio = require('../studio');
 const { Session } = require('../workspace/session');
-const { state, LONG, send, percent, pick } = require('./state');
+const { state, LONG, send, percent, pick, choice } = require('./state');
 const { toFront } = require('./window');
 
 let awake = null; // the PC is kept from sleeping while others need this workspace
@@ -23,7 +23,7 @@ function workspaceChanged() {
 function news(n) {
     const { win } = state;
     if (win.isDestroyed()) return;
-    if (win.isFocused()) { send('said', { zh: n.zh, en: n.en, details: '', news: true }); return; }
+    if (win.isFocused()) { send('said', { zh: n.zh, en: n.en, details: '', news: true, about: n.about }); return; }
     win.flashFrame(true);
     if (!Notification.isSupported()) return;
     const note = new Notification({ title: 'Ybtianke Studio', body: pick(n.zh, n.en) });
@@ -41,8 +41,8 @@ async function openWorkspace() {
 }
 
 const newSession = () => new Session(state.root, {
-    // only what the person started has a signal, and shows how far it is
-    ask: (args, onPercent, stop) => studio.ask(state.root, args, { ...LONG, onPercent: stop ? onPercent : null, signal: stop }),
+    ask: (args, how) => studio.ask(state.root, args, { ...LONG, ...how }),
+    mayCheck: () => choice('checkSent') !== false && !state.long && !state.settling && !state.leaving,
     onChange: workspaceChanged, onPercent: percent, onNews: news,
     onSaid: (e) => { studio.log(state.root, 'workspace', e.details || e.en); send('said', { zh: e.zh, en: e.en, details: e.details || '' }); },
     ...(!app.isPackaged && process.env.YBSTUDIO_PORT ? { port: Number(process.env.YBSTUDIO_PORT) } : {})

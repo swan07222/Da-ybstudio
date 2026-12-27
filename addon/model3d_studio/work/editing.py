@@ -10,4 +10,4 @@ from .limbs import (
     offset_work as offset_work,
     point as point,
 )
-from .props import dependents as dependents
+from .props import Standing as Standing, dependents as dependents

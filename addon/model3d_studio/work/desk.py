@@ -30,8 +30,8 @@ from .desk_panels import (
     prop as prop,
     read_only as read_only,
     recover as recover,
-    review_notes as review_notes,
-    review_status as review_status,
+    request_row as request_row,
+    review_marks as review_marks,
     words as words,
 )
 from .record import activity as activity, local as local
@@ -176,14 +176,15 @@ def _revisit(context, arg):
 
 
 def _issue(context, arg):
-    """The problem open now (0), or the next or last one that is not listed under another"""
+    """The problem worked on (0), or the next or last one that is not listed under another"""
     from ..ui import related, show_card
 
     m = model.now
     under = {v for group in related(m.cards).values() for v in group}
     ids = [i for i in range(len(m.cards)) if i not in under]
+    here = next((i for i, c in enumerate(m.cards) if c is m.in_hand), m.card)
     if ids:
-        m.card = ids[((ids.index(m.card) if m.card in ids else 0) + int(arg)) % len(ids)]
+        m.card = ids[((ids.index(here) if here in ids else 0) + int(arg)) % len(ids)]
         m.step, m.issues, m.page = (3 if m.quick else 4), bool(m.quick), ''
         show_card()
 
@@ -205,7 +206,6 @@ ACTIONS = {
     'expert': lambda context, arg: flow.keep(expert=arg == 'on'),
     'revisit': _revisit,
     'issue': _issue,
-    'issue_step': lambda context, arg: review_tools.jump_issue(context, step=int(arg)),
     'issue_frame': lambda context, arg: review_tools.jump_issue(context, frame=int(arg)),
     'scan_motion': lambda context, arg: review_tools.inspect_motion(),
     'batch_feet': lambda context, arg: work.batch_feet(),
@@ -240,7 +240,7 @@ class M3DS_OT_desk(bpy.types.Operator):
     def execute(self, context):
         m = model.now
         if flow.working() or (
-            m.preview and self.action not in ('range', 'loop', 'speed', 'stop', 'side', 'frame', 'zoom')
+            m.preview and self.action not in ('range', 'use_frame', 'loop', 'speed', 'stop', 'side', 'frame', 'zoom')
         ):
             return {'CANCELLED'}
         if (m.peek and self.action != 'back') or (m.inspecting and self.action != 'return'):

@@ -245,7 +245,7 @@ class M3DS_OT_place(Told, bpy.types.Operator):
         eye, way = region_2d_to_origin_3d(region, view, xy), region_2d_to_vector_3d(region, view, xy)
         skip = scene_tools.people_names() | ({self.o.name} if self.o else set())
         if self.kind == 'spot:thing' and work.chosen():
-            skip.add(work.chosen().name)
+            skip |= {x.name for x in scene_tools.parts(work.chosen())}
         p, surface = scene_tools.under_ray(context.scene, context.evaluated_depsgraph_get(), eye, way, skip)
         model.now.placing_on = (
             surface.name if surface and hasattr(surface, 'name') else 'Z = ' + str(round(self.floor, 2))
@@ -264,7 +264,8 @@ class M3DS_OT_place(Told, bpy.types.Operator):
         return Vector((round(p.x / grid) * grid, round(p.y / grid) * grid, p.z))
 
     def modal(self, context, event):
-        if event.type in ('ESC', 'RIGHTMOUSE') and event.value == 'PRESS' or not model.now.placing:
+        # Delete is for what hangs on the pointer, not for the thing chosen before
+        if event.type in ('ESC', 'RIGHTMOUSE', 'DEL', 'X') and event.value == 'PRESS' or not model.now.placing:
             return self._end(context, None)
         if event.type == 'MOUSEMOVE':
             p = self._floor(context, event)
@@ -308,7 +309,7 @@ class M3DS_OT_pick(Told, bpy.types.Operator):
 
     def invoke(self, context, event):
         m = model.now
-        if m.progress is not None or m.preview or m.compare or m.step in (1, 4) or m.issues or m.lines:
+        if m.progress is not None or m.preview or m.compare or m.step in (1, 4) or m.issues or m.matching:
             return {'PASS_THROUGH'}  # nothing to choose here: the click is Blender's (the timeline, a strip's border)
         xy = event.mouse_region_x, event.mouse_region_y
         eye, way = (
@@ -337,13 +338,12 @@ def choose(o):
         if not m.showing_cards:
             flow.ask(here[o.name])
     elif m.step == 3 and o:
-        while o.parent is not None and o.parent.library is None:  # a part of a model: the whole model is the thing
-            o = o.parent
+        o = scene_tools.thing_of(o)  # a part of a model: the whole model is the thing
         if scene_tools.draggable(o):  # a wall, a door, a chair: Room opens on it, from any tab
             wm.m3ds_tab = 'room'
             work.choose_thing(o)
         else:
-            work.tell('locked')
+            work.tell(work.why_not(o))
     elif m.step == 3:
         work.choose_thing(None)
 

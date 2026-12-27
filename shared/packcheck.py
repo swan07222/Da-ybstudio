@@ -332,7 +332,7 @@ def pack(tools, work, name, out, options=None, frames=0):
     if code or not result.get('package'):
         why = [str(x) for x in result.get('reasons') or said.strip().splitlines()[-3:]]
         lines = ''.join(f'\n  - {x}' for x in why)
-        raise Stop(f'打包没有成功：{lines}', 'Packing did not work (the reasons are listed above).', said[-4000:])
+        raise Stop(f'打包没有成功：{lines}', f'Packing did not work:{lines}', said[-4000:])
     return Path(result['package'])
 
 

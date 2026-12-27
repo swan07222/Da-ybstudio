@@ -36,26 +36,36 @@ function running(root, check = isBlender) {
     return [...new Set([pidFile(root), heartbeatFile(root)].map((file) => (readJson(file) || {}).pid))].some((pid) => check(pid));
 }
 
-/** Blender is open on this Studio, as cheaply as it can be told: for the window's list, not for a decision */
-const looksOpen = (root) => mine() || Boolean(heartbeat(root));
+/** What Blender does now, as cheaply as it can be told: for the window's list, not for a decision. shot: the one that is open in it (the
+ * practice has no name); look: open only to be looked at; step: status.py; error: why no shot is open, in Blender's words */
+function blenderNow(root) {
+    const said = heartbeat(root) || {};
+    const name = (v) => (typeof v === 'string' && v ? v : null);
+    const [busy, shot, look] = [said.busy, said.shot, said.look].map(name);
+    const { zh, en } = (!shot && !look && said.error) || {};
+    return { open: mine() || Boolean(said.at), shot, look, step: name(said.step), busy, progress: busy && Number.isFinite(said.progress) ? Math.floor(said.progress * 100) : null, error: name(zh) && name(en) ? { zh, en } : null };
+}
 
 /**
  * Open Blender with the add-on, on a shot ('' the shot list, 'practice' the practice shot). Already open: the request in
- * app/settings/open.json moves it to the shot. → 'started' or 'asked'. onExit(failed): it ended; failed: not by being closed
+ * app/settings/open.json moves it to the shot. look: only to look at it, nothing of it can be changed. → 'started' or 'asked'.
+ * onExit(failed): it ended; failed: not by being closed
  */
-function openBlender(root, shot = '', { start = spawn, onExit = () => {}, check = isBlender } = {}) {
+function openBlender(root, shot = '', { look = false, start = spawn, onExit = () => {}, check = isBlender } = {}) {
     const blender = findBlender(root);
     if (!blender) throw noBlender();
     const settings = path.join(root, 'app', 'settings');
-    if (shot) writeText(path.join(settings, 'open.json'), JSON.stringify({ package: shot }));
+    if (shot) writeText(path.join(settings, 'open.json'), JSON.stringify({ package: shot, ...(look ? { look: true } : {}) }));
     if (running(root, check)) return 'asked';
     const env = { ...toolEnv(root), BLENDER_SYSTEM_SCRIPTS: path.join(root, 'app', 'scripts'), BLENDER_USER_RESOURCES: path.join(settings, 'blender') };
     child = start(blender, BLENDER_ARGS, { cwd: root, env, stdio: 'ignore', windowsHide: false });
-    const pid = pidFile(root);
-    try { if (child.pid) writeText(pid, JSON.stringify({ pid: child.pid })); } catch (_) { /* the heartbeat tells it soon */ }
+    const [pid, beat, number] = [pidFile(root), heartbeatFile(root), child.pid];
+    try { if (number) writeText(pid, JSON.stringify({ pid: number })); } catch (_) { /* the heartbeat tells it soon */ }
     const ended = (failed) => {
         child = null;
         try { fs.rmSync(pid, { force: true }); } catch (_) { /* a number that is no Blender counts for nothing */ }
+        // one that crashed leaves what it said last: a shot opened again at once would seem to be open already
+        try { if (number && (readJson(beat) || {}).pid === number) fs.rmSync(beat, { force: true }); } catch (_) { /* it is old soon */ }
         onExit(failed);
     };
     child.on('exit', (code) => ended(code !== 0));
@@ -63,4 +73,4 @@ function openBlender(root, shot = '', { start = spawn, onExit = () => {}, check 
     return 'started';
 }
 
-module.exports = { running, looksOpen, openBlender };
+module.exports = { running, blenderNow, openBlender };

@@ -28,7 +28,9 @@ class Status(unittest.TestCase):
     def test_only_the_agreed_keys_written_whole(self):
         self.assertTrue(status.write(self.folder, {**status.value(shown(), 'p1_t001-1', '0.8.2'), 'other': 1}))
         data = self.read()
-        self.assertEqual(list(data), ['pid', 'at', 'version', 'shot', 'step', 'busy', 'progress', 'error', 'unsaved'])
+        self.assertEqual(
+            list(data), ['pid', 'at', 'version', 'shot', 'step', 'busy', 'progress', 'error', 'unsaved', 'look']
+        )
         self.assertEqual(
             (data['pid'], data['version'], data['shot'], data['step']), (os.getpid(), '0.8.2', 'p1_t001-1', 'choose')
         )
@@ -54,8 +56,13 @@ class Status(unittest.TestCase):
                 'progress': None,
                 'error': None,
                 'unsaved': False,
+                'look': None,
             },
         )
+
+    def test_the_shot_that_is_open_read_only(self):
+        self.assertEqual(status.value(shown(peek='p1_t001-1'))['look'], 'p1_t001-1')
+        self.assertIsNone(status.value(shown(peek=''), 'p1_t001-1')['look'])
 
     def test_steps(self):
         for step, name in ((1, 'choose'), (2, 'prepare'), (3, 'work'), (4, 'check'), (9, None), (None, None)):

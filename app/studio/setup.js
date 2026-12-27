@@ -6,7 +6,8 @@
 const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
-const { readJson, rename, stat } = require('../common/files');
+const { readJson, rename, stat, writeText } = require('../common/files');
+const { problem } = require('../common/errors');
 const { findBlender, pythonOf } = require('./blender');
 const { running } = require('./running');
 const { toolEnv } = require('./tool');
@@ -138,4 +139,30 @@ async function setup(root, source, { check = undefined, run = execFile } = {}) {
     return true;
 }
 
-module.exports = { newer, setup };
+/** The version before, which every new one leaves in app/previous, when it is whole and works with the same Blender: { tool,
+ * bundleRevision, newer: it is the newer of the two (the person went back once) }, or null */
+function before(root) {
+    const app = path.join(root, 'app');
+    const at = path.join(app, 'previous');
+    const [have, was] = [app, at].map((dir) => readJson(path.join(dir, 'version.json')));
+    if (!have || !was || !was.tool || was.blender !== have.blender) return null;
+    const there = (rel) => Boolean(stat(path.join(at, rel)));
+    // an update of Studio's own keeps only the parts it changed: Blender and FFmpeg stay where they are
+    const listed = [...Object.keys(was.sha256 || {}), ...Object.keys(was.sizes || {})].filter((rel) => there(rel.split('/')[0]));
+    const whole = ['addon', 'studio.py', ...listed].every(there) && Object.entries(was.sizes || {}).every(([rel, size]) => !there(rel) || stat(path.join(at, rel)).size === size);
+    return whole ? { tool: was.tool, bundleRevision: revision(was), newer: newer(was, have) } : null;
+}
+
+/** Change the tool for the version before, which the present one becomes. Nothing of the tool itself is run: it may be what is broken */
+async function goBack(root, { check = undefined } = {}) {
+    if (!before(root)) throw problem('没有可以回去的版本。', 'There is no earlier version to go back to.');
+    if (running(root, check)) throw problem('请先保存并关闭 Blender。', 'Save and close Blender first.');
+    const app = path.join(root, 'app');
+    const leaving = readJson(path.join(app, 'version.json'));
+    await exchange(app, path.join(app, 'previous'), true);
+    // as update.py go_back: the version left is not put in again at the next start
+    writeText(path.join(app, 'settings', 'stay.json'), JSON.stringify({ not: { tool: leaving.tool, bundleRevision: revision(leaving) } }));
+    return readJson(path.join(app, 'version.json')).tool;
+}
+
+module.exports = { newer, setup, before, goBack };

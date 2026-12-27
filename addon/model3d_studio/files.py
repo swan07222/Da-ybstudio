@@ -17,7 +17,7 @@ import time
 from types import SimpleNamespace
 import zipfile
 
-from . import fsutil, jobs, storage, upload, versions
+from . import fsutil, jobs, notes, setup_scene, storage, upload, versions
 from .packcheck import Stop, Tools, run
 
 BLENDER, MAYA, FBX = ('.blend',), ('.ma', '.mb'), ('.fbx',)
@@ -190,22 +190,35 @@ def _age(file):
 # ---------- Opening ----------
 
 
+# at the end of a file's name: which version of the same scene it is ("walk v2", "walk (2)", and what Studio's own export adds)
+WHICH_VERSION = re.compile(r'(?:[\s_.-]*(?:v\d+|\(\d+\)|copy|副本|final|fixed|edited))+$')
+
+
+def _scene_name(file):
+    """The name of the scene a file belongs to, whichever version of it that is"""
+    stem = Path(file).stem.casefold()
+    return WHICH_VERSION.sub('', stem) or stem
+
+
 def find_video(file):
     """(video, guess). video: the original that surely belongs to a file, of the same name beside it or in target/ as in a shot.
-    guess: the only other video there, to be used only when the person says so. None where there is none"""
-    folder, stem = Path(file).parent, Path(file).stem.casefold()
+    guess: the only other video there, to be used only when the person says so; one that carries the name of another scene file in the
+    folder is that one's. None where there is none"""
+    file = Path(file)
+    folder, stem = file.parent, file.stem.casefold()
 
-    def videos(at):
+    def there(at, kinds):
         try:
-            return [p for p in sorted(at.iterdir()) if p.suffix.lower() in jobs.VIDEO_TYPES and p.is_file()]
+            return [p for p in sorted(at.iterdir()) if p.suffix.lower() in kinds and p.is_file()]
         except OSError:
             return []
 
-    beside, given = videos(folder), videos(folder / 'target')
+    beside, given = there(folder, jobs.VIDEO_TYPES), there(folder / 'target', jobs.VIDEO_TYPES)
     sure = [p for p in beside if p.stem.casefold() == stem] or [
         p for p in given if p.stem.casefold() in (stem, 'original')
     ]
-    others = given or beside
+    taken = {_scene_name(p) for p in there(folder, (*BLENDER, *MAYA, *FBX))} - {_scene_name(file)}
+    others = [p for p in given or beside if _scene_name(p) not in taken]
     return (sure[0], None) if sure else (None, others[0] if len(others) == 1 else None)
 
 
@@ -222,6 +235,46 @@ def _video_or_stop(video):
             str(video),
         )
     return video
+
+
+def _tools(bundle, cancelled=None):
+    return Tools(
+        skills=bundle.skills,
+        ffmpeg=str(bundle.ffmpeg),
+        ffprobe=str(bundle.ffprobe),
+        env=bundle.env(),
+        cancelled=cancelled,
+    )
+
+
+def take_video(bundle, video, target, cancelled=None):
+    """The original video into a shot, at target. A phone stores an upright video sideways, with a mark that tells players to turn it.
+    Neither Blender's scene nor the packer goes by that mark, so such a one gets upright frames here: the same ones, at the same times.
+    → it was turned. The person's own file is only read"""
+    video, target = Path(video), Path(target)
+    with fsutil.work_folder(_scratch(bundle), 'convert-') as folder:
+        tools = _tools(bundle, cancelled)
+        clock = setup_scene.turned(tools, video, folder / 'turned.log')
+        if not clock:
+            fsutil.atomic_copy(video, target)
+            return False
+        made = folder / f'upright{video.suffix.lower()}'
+        args = [tools.ffmpeg, '-y', '-v', 'error', '-i', video, '-map', '0:v:0', '-map', '0:a:0?']
+        args += ['-c:v', 'libx264', '-preset', 'fast', '-crf', '12', '-pix_fmt', 'yuv420p', '-c:a', 'copy']
+        args += ['-fps_mode', 'passthrough', '-enc_time_base', 'demux', '-video_track_timescale', clock, made]
+        code, said = run(tools, args, folder / 'upright.log', grows=(folder,), ceiling=TIMEOUT)
+        same = False
+        if not code and made.is_file():
+            was, now = (setup_scene.probe_video(tools, v, folder / f'{v.stem}-facts.log') for v in (video, made))
+            same = was['frames'] == now['frames'] and {was['width'], was['height']} == {now['width'], now['height']}
+        if not same:
+            raise Stop(
+                f'“{video.name}”是横着保存的（手机视频常常这样），没能转正。请用别的程序把它另存为正的，再选一次。',
+                f'“{video.name}” is stored sideways, as phones do, and could not be turned upright. Save it upright with another program, then choose it again.',
+                said[-2000:],
+            )
+        fsutil.atomic_copy(made, target)
+    return True
 
 
 def shot_folder(file):
@@ -271,7 +324,9 @@ def package_name(title, salt):
 
 
 def build(bundle, file, video, folder, title, *, source=None, whole=False, cancelled=None):
-    """Make the shot folder of a file, whole or not at all. source: what to keep of the file (SOURCE); whole: as in to_blend"""
+    """Make the shot folder of a file, whole or not at all. source: what to keep of the file (SOURCE); whole: as in to_blend.
+    → the video was stored sideways and is upright there (take_video)"""
+    turned = False
     file, folder = Path(file), Path(folder)
     if video is not None:
         video = _video_or_stop(video)
@@ -285,19 +340,22 @@ def build(bundle, file, video, folder, title, *, source=None, whole=False, cance
             facts['no_video'] = True
         else:
             copy = part / 'target' / f'original{video.suffix.lower()}'
-            fsutil.atomic_copy(video, copy)
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            turned = take_video(bundle, video, copy, cancelled)
             facts['sha256']['video'] = jobs.sha256(copy)
+            facts.update({'turned': True} if turned else {})
         jobs.write_json(part / 'job.json', facts)
         if source:
             jobs.write_json(part / 'work' / SOURCE, source)
         fsutil.replace(part, folder)
-    return folder
+    return turned
 
 
 def open_file(bundle, file, video=None, without=False, choice='', cancelled=None):
-    """Take a file into jobs/, or find the work begun on it. → {'package'} to open; {'same': shot} when a shot was made from a copy of
-    this file elsewhere (choice says then: 'continue' that one, or 'new'); {'need_video': True, 'guess': a video or ''} when no original
-    of its name is there and nobody said to go on without; or what launcher.add says of a ZIP or shot folder"""
+    """Take a file into jobs/, or find the work begun on it. → {'package'} to open ('turned': its video was stored sideways); {'same':
+    shot, 'title', 'time'} when a shot was made from a copy of this file elsewhere, with its name and when it was last worked on (choice
+    says then: 'continue' that one, or 'new'); {'need_video': True, 'guess': a video or ''} when no original of its name is there and
+    nobody said to go on without; or what launcher.add says of a ZIP or shot folder"""
     from . import launcher  # it uses this module for what it hands in
 
     file = Path(file)
@@ -323,7 +381,7 @@ def open_file(bundle, file, video=None, without=False, choice='', cancelled=None
     job, copy, digest = _made_from(bundle, file, now)
     if job is None and copy is not None and choice != 'new':
         if choice != 'continue':
-            return {'same': copy.package}
+            return {'same': copy.package, 'title': copy.title, 'time': copy.worked_on}
         job = copy
     if job is not None:
         kept = jobs.read_json(job.work_dir / SOURCE, {})
@@ -341,7 +399,7 @@ def open_file(bundle, file, video=None, without=False, choice='', cancelled=None
         folder.exists()
     ):  # made from this file before, and gone on with from another copy of it since: 'new' is another shot
         folder = root / package_name(file.stem, f'{json.dumps(now)} {time.time_ns()}')
-    build(
+    turned = build(
         bundle,
         file,
         video,
@@ -350,7 +408,7 @@ def open_file(bundle, file, video=None, without=False, choice='', cancelled=None
         source={**now, 'sha256': digest or jobs.sha256(file)},
         cancelled=cancelled,
     )
-    return {'package': folder.name}
+    return {'package': folder.name, **({'turned': True} if turned else {})}
 
 
 def source_of(job):
@@ -360,14 +418,15 @@ def source_of(job):
 
 
 def set_video(bundle, job, video):
-    """Give a shot opened without its original the video it needs for the final check"""
+    """Give a shot opened without its original the video it needs for the final check. → it was stored sideways (take_video)"""
     if job.video is not None:
         raise Stop('这个镜头已经有原片了。', 'This shot has its original video already.')
-    _put_video(job, _video_or_stop(video))
+    return _put_video(bundle, job, _video_or_stop(video))
 
 
-def _put_video(job, video):
-    """video as the shot's original. Whenever this is cut off, the shot can still be opened: its facts name no digest meanwhile"""
+def _put_video(bundle, job, video):
+    """video as the shot's original. Whenever this is cut off, the shot can still be opened: its facts name no digest meanwhile.
+    → it was stored sideways (take_video)"""
     copy = job.folder / 'target' / f'original{video.suffix.lower()}'
     part = copy.with_name(copy.name + '.new')  # not of a video's name
     old = [
@@ -377,8 +436,9 @@ def _put_video(job, video):
     ]
     facts_file, had = job.folder / 'job.json', job.facts
     try:
-        fsutil.atomic_copy(video, part)
-        facts = {k: v for k, v in job.facts.items() if k != 'no_video'}
+        turned = take_video(bundle, video, part)
+        facts = {k: v for k, v in job.facts.items() if k not in ('no_video', 'turned')}
+        facts.update({'turned': True} if turned else {})
         digests = {k: v for k, v in (facts.get('sha256') or {}).items() if k != 'video'}
         digest = jobs.sha256(part)
         jobs.write_json(facts_file, {**facts, 'sha256': digests})
@@ -395,6 +455,7 @@ def _put_video(job, video):
         for path in old:
             fsutil.unlink(path)
         jobs.write_json(facts_file, {**facts, 'sha256': {**digests, 'video': digest}})
+        return turned
     finally:
         part.unlink(missing_ok=True)
 
@@ -411,8 +472,8 @@ def replace_video(bundle, job, video):
         )
     if job.video is None:
         with storage.writer(job):
-            set_video(bundle, job, video)
-        return {'package': job.package}
+            turned = set_video(bundle, job, video)
+        return {'package': job.package, 'turned': turned}
     storage.recover_shot(bundle, job)
     # the lease must not hold the very file that is replaced
     shut = SimpleNamespace(work_dir=job.work_dir, start=job.start, video=None)
@@ -422,11 +483,11 @@ def replace_video(bundle, job, video):
         if job.blend.is_file():
             versions.keep(job, always=True)
         storage.archive(bundle, job, synchronous=True)
-        _put_video(job, video)
+        turned = _put_video(bundle, job, video)
         with jobs.STATE_LOCK:
             of_the_video = ('people', 'last', 'failed', 'uploaded', 'video_digest', 'video', 'length')
             job.write_state({k: v for k, v in job.read_state().items() if k not in of_the_video})
-    return {'package': job.package}
+    return {'package': job.package, 'turned': turned}
 
 
 # ---------- Exporting ----------
@@ -535,10 +596,27 @@ def free_name(folder, stem, suffix, taken):
     return path
 
 
+EXPORTED = 'exported.json'  # in work/: {'sha256', 'at'} of the finished ZIP that "Export all finished" took out last
+
+
+def was_exported(job):
+    """The finished work of a shot was exported as it is now, so another export would only make a second copy of it"""
+    done = jobs.read_json(job.work_dir / EXPORTED, {}).get('sha256')
+    return bool(done) and done == (job.state.get('last') or {}).get('zip_sha256')
+
+
+def _remember_export(bundle, item):
+    """In a file of its own: Blender may have the shot open, and state.json is its"""
+    with contextlib.suppress(OSError):
+        work = Path(bundle.jobs) / item['package'] / 'work'
+        if item.get('sha256') and work.is_dir():
+            jobs.write_json(work / EXPORTED, {'sha256': item['sha256'], 'at': int(time.time())})
+
+
 def export_all(bundle, folder, kind, items, tell=lambda done, total: None):
-    """Finished work to a folder: items [{'title', 'file', 'sha256'?}], each a finished ZIP or a .blend. kind 'zip': as it is, checked against its
-    copy; '.blend', '.fbx', '.ma', '.mb': its scene. → {'done': [file name], 'failed': [{'title', 'zh', 'en'}]}: one that fails
-    does not keep the others from being made"""
+    """Finished work to a folder: items [{'title', 'file', 'sha256'?, 'package'?, 'task'?}], each a finished ZIP or a .blend. kind 'zip': as
+    it is, checked against its copy; '.blend', '.fbx', '.ma', '.mb': its scene. → {'done': [file name], 'tasks': [task of a workspace],
+    'failed': [{'title', 'zh', 'en'}]}: one that fails does not keep the others from being made. A shot of this PC (package) remembers it"""
     folder = Path(folder)
     if not folder.is_dir():
         raise Stop('找不到这个文件夹。', 'That folder is not there.', str(folder))
@@ -546,7 +624,7 @@ def export_all(bundle, folder, kind, items, tell=lambda done, total: None):
         raise Stop("请选择 Studio 自己的文件夹以外的位置。", "Choose a folder outside Studio's own.", str(folder))
     if kind != 'zip' and kind not in SAVES:
         raise Stop('不支持这种格式。', 'That kind of file cannot be made.', str(kind))
-    out, taken = {'done': [], 'failed': []}, set()
+    out, taken = {'done': [], 'tasks': [], 'failed': []}, set()
     tell(0, len(items))
     for n, item in enumerate(items, 1):
         file = Path(item['file'])
@@ -562,6 +640,10 @@ def export_all(bundle, folder, kind, items, tell=lambda done, total: None):
                     blend = blend_in(file, holder / 'work.blend') if file.suffix.lower() == '.zip' else file
                     from_blend(bundle, blend, target)
             out['done'].append(target.name)
+            if item.get('task'):
+                out['tasks'].append(item['task'])
+            if item.get('package'):
+                _remember_export(bundle, item)
         except (Stop, OSError, zipfile.BadZipFile) as exc:
             stop = exc
             if isinstance(exc, zipfile.BadZipFile):
@@ -573,15 +655,14 @@ def export_all(bundle, folder, kind, items, tell=lambda done, total: None):
     return out
 
 
-def finished_items(bundle, found):
-    """The finished shots on this PC, for export_all"""
+def finished_items(bundle, found, new=False):
+    """The finished shots on this PC, for export_all. new: only those not exported as they are now"""
     items = []
     for job in found:
         path = upload.finished_zip(bundle, job)
-        if path:
-            items.append(
-                {'title': job.title, 'file': str(path), 'sha256': (job.state.get('last') or {}).get('zip_sha256')}
-            )
+        if path and not (new and was_exported(job)):
+            digest = (job.state.get('last') or {}).get('zip_sha256')
+            items.append({'title': job.title, 'file': str(path), 'sha256': digest, 'package': job.package})
     return items
 
 
@@ -589,8 +670,8 @@ def finished_items(bundle, found):
 
 
 def make_task(bundle, file, folder, video=None, without=False, cancelled=None):
-    """A file as a task to hand to others: its shot folder under folder. → {'package', 'title', 'video'}, or {'need_video', 'guess'} as
-    open_file()"""
+    """A file as a task to hand to others: its shot folder under folder. → {'package', 'title', 'video', 'instructions'?: what the shot's
+    own notes ask for, 'turned'?: the video was stored sideways}, or {'need_video', 'guess'} as open_file()"""
     file, folder = Path(file), Path(folder)
     if file.suffix.lower() not in (*BLENDER, *MAYA, *FBX):
         raise Stop(
@@ -606,21 +687,30 @@ def make_task(bundle, file, folder, video=None, without=False, cancelled=None):
         if job.start.name != 'start.blend':  # the one shape members get
             fsutil.atomic_copy(job.start, made / 'start.blend')
             job = jobs.Job(made)
-        return {'package': job.package, 'title': job.title, 'video': job.video is not None}
+        return {**_task(job), 'instructions': job.notes[:5000]}
     if not video:
         video, guess = find_video(file)
         if video is None and not without:
             return _ask_video(guess)
     name = file.stem if jobs.NAME_RE.fullmatch(file.stem) else package_name(file.stem, str(folder))
-    job = jobs.Job(build(bundle, file, video, folder / name, file.stem, whole=True, cancelled=cancelled))
+    turned = build(bundle, file, video, folder / name, file.stem, whole=True, cancelled=cancelled)
+    return {**_task(jobs.Job(folder / name)), **({'turned': True} if turned else {})}
+
+
+def _task(job):
     return {'package': job.package, 'title': job.title, 'video': job.video is not None}
 
 
 def review(job, text):
-    """The owner's words on a returned task, where the shot's own notes are. The work goes on where it was"""
+    """The owner's words on a returned task, where the shot's own notes are. The work goes on where it was. A request that was marked as
+    done and comes again was not done well enough: it is open again"""
     folder = job.folder / 'review'
     folder.mkdir(exist_ok=True)
     fsutil.atomic_write(folder / 'notes.txt', text[:20000])
+    marks = job.state.get('notes') or {}
+    again = notes.asked_again(marks, text)
+    if again != marks:
+        job.save_state(notes=again)
 
 
 def snapshot(bundle, job, target):

@@ -34,6 +34,8 @@ def wrap(text, width, size=None):
 
 
 def _wrap(text, width, px):
+    if '\n' in text:
+        return [line for part in text.split('\n') for line in _wrap(part, width, px)]
     blf.size(0, px)
 
     def wide(s):
@@ -56,7 +58,7 @@ def _wrap(text, width, px):
             yield part
 
     for word in pieces():
-        if line and wide((line + word).rstrip()) > width and word not in '，。、：；！？”）,.:;!?)':
+        if line and wide((line + word).rstrip()) > width and word.rstrip() not in '，。、：；！？”）,.:;!?)':
             lines.append(line.rstrip())
             line = word.lstrip()
         else:
@@ -72,7 +74,9 @@ def _pieces(text):
                 yield word
             word = ch
         elif ord(ch) > 0x2E7F or ch == '”':
-            if word:
+            if word == '“':
+                ch = word + ch
+            elif word:
                 yield word
             word = ''
             yield ch
@@ -163,7 +167,7 @@ class M3DS_PT_bar(Strip, bpy.types.Panel):
         narrow = width < 970 and m.step > 1
         bar_steps(row, m, narrow)
         row.separator()
-        if m.step > 1 and m.progress is None:
+        if (m.step > 1 or m.peek) and m.progress is None:
             bar_view(row, wm, width)
         else:
             row.label(text='')
@@ -177,14 +181,18 @@ def bar_steps(row, m, narrow):
     if m.step == 1:
         steps.alignment = 'LEFT'
     steps.enabled = not (m.progress or m.preview or m.peek or m.inspecting)
+    problems, asked = left(m)
     for n in (2, 3, 4):  # step 1, no file open, has no button: files are opened from the File menu
         part = steps.row(align=True)
         part.enabled = n <= m.reached
         words = f"{n - 1} {t(f'step_{n}')}" if n == m.step or not narrow else str(n - 1)
+        icon = 'good'
+        if n == 3 and problems + asked:  # Fix is not done while something is left: how much, in place of the tick
+            words, icon = f'{words} ({problems + asked})', 'bad' if problems else 'warn'
         part.operator(
             'm3ds.step',
             text=words,
-            icon_value=sign('good') if n < m.step else 0,
+            icon_value=sign(icon) if n < m.step else 0,
             depress=n == m.step,
             emboss=n == m.step,
             translate=False,
@@ -228,8 +236,10 @@ def bar_end(row, m, width, narrow):
         history.enabled = not (m.preview or m.peek or m.inspecting)
         history.operator('ed.undo', text='', icon='LOOP_BACK')
         history.operator('ed.redo', text='', icon='LOOP_FORWARDS')
-    end.operator(
-        'm3ds.language', text='', icon='WORLD', translate=False
+    globe = end.row()
+    globe.scale_x = 1.3  # squeezed with the rest of the bar, the sign would touch the edge
+    globe.operator(
+        'm3ds.language', text='', icon='INTERNET', translate=False
     )  # a sign only: the tip says what a press does; also in Help, Settings
     end.operator(
         'm3ds.do', text='' if width < 810 else t('help'), icon='QUESTION', depress=m.help, translate=False
@@ -269,6 +279,7 @@ class M3DS_PT_side(Strip, bpy.types.Panel):
             return ui_work.deciding(self.layout, context, m)
         if m.compare:
             return ui_work.comparing(self.layout, context, m)
+        task_box(self.layout, context, m)
         exported_line(self.layout, context, m)
         if m.step == 3 and m.issues:
             return check(self.layout, context, m)
@@ -314,11 +325,13 @@ from .ui_now import (  # noqa: E402, F401
     do,
     fold_row,
     end_practice,
+    left,
     now_lines,
     now_text,
     people_row,
     room_for_now,
     status_row,
+    words_of,
 )
 from .ui_files import (  # noqa: E402, F401
     CLASSES,
@@ -329,18 +342,21 @@ from .ui_files import (  # noqa: E402, F401
     notes_box,
     notes_fold,
     open_shot,
+    peeked,
     people_tools,
     remove_here,
+    requests,
     show_exported,
     start,
+    task_box,
 )
 from .ui_check import (  # noqa: E402, F401
     _cached,
+    answered,
     card_list,
     check,
     checking,
     coordinator_text,
-    count,
     finish_details,
     help_page,
     helped,
@@ -360,13 +376,19 @@ class M3DS_PT_buttons(Strip, bpy.types.Panel):
         layout = self.layout
         row = layout.row(align=True)
         row.scale_y = BIG
-        row.enabled = model.now.progress is None and flow.job is not None
-        row.operator('m3ds.pose', text=t('prev_pose'), icon='PREV_KEYFRAME', translate=False).next = False
+        row.enabled = model.now.progress is None
+
+        def part(works):
+            one = row.row(align=True)
+            one.enabled = bool(works)
+            return one
+
+        part(flow.job).operator('m3ds.pose', text=t('prev_pose'), icon='PREV_KEYFRAME', translate=False).next = False
         playing = context.screen.is_animation_playing
-        row.operator(
+        part(flow.job or model.now.peek).operator(  # a read-only copy can be played too
             'm3ds.play', text=t('stop' if playing else 'play'), icon='PAUSE' if playing else 'PLAY', translate=False
         )
-        row.operator('m3ds.pose', text=t('next_pose'), icon='NEXT_KEYFRAME', translate=False).next = True
+        part(flow.job).operator('m3ds.pose', text=t('next_pose'), icon='NEXT_KEYFRAME', translate=False).next = True
         scene = context.scene
         sec = (scene.frame_current - scene.frame_start) * scene.render.fps_base / scene.render.fps
         layout.label(text=t('frame', n=scene.frame_current) + f' / {scene.frame_end}    {sec:.2f} s', translate=False)
@@ -386,7 +408,7 @@ def draw_top(self, context):
             if m.practice
             else flow.job.title
             if flow.job
-            else f"{m.peek} ({t('read_only_tag')})"
+            else f"{peeked(m)} ({t('read_only_tag')})"
             if m.peek
             else ''
         )
@@ -488,7 +510,7 @@ _keymaps = []
 
 
 def _keys():
-    """Up and Down go from pose to pose; Space, Left, Right, Ctrl+Z and Ctrl+S are Blender's own"""
+    """Up and Down go from pose to pose. Space and Ctrl+Z are Blender's own; Left and Right are in picture/__init__.py"""
     config = bpy.context.window_manager.keyconfigs.addon
     for name, space in (('3D View', 'VIEW_3D'), ('Dopesheet', 'DOPESHEET_EDITOR')) if config else ():
         keymap = config.keymaps.new(name=name, space_type=space)
@@ -503,7 +525,6 @@ CLOSED = (  # the folded sections and the ticks: closed or off at the start, the
     'm3ds_help_blend',
     'm3ds_all_tools',
     'm3ds_advanced',
-    'm3ds_notes_more',
     'm3ds_marks',
     'm3ds_fold_helpfile',
     'm3ds_fold_settings',
@@ -511,6 +532,7 @@ CLOSED = (  # the folded sections and the ticks: closed or off at the start, the
     'm3ds_fold_updates',
     'm3ds_fold_about',
     'm3ds_fold_notes',
+    'm3ds_fold_task',
     'm3ds_fold_export',
     'm3ds_recent_all',
 )

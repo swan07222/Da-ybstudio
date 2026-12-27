@@ -232,17 +232,19 @@ async function studio(t, port, name) {
             if (ask.full) return { ok: false, zh: '满', en: 'Full' };
             fs.cpSync(a, path.join(root, 'jobs', path.basename(a)), { recursive: true });
         }
-        if (what === 'submission') return { ok: true, ...finished(`${a}.zip`) };
+        if (what === 'submission') return { ok: true, ...finished(`${a}.zip`, ask.work), saved: ask.saved };
         if (what === 'review') put(path.join(root, 'jobs', a, 'review', 'notes.txt'), fs.readFileSync(b, 'utf8'));
         return { ok: true };
     };
+    Object.assign(ask, { work: 'PK zip', saved: 0 }); // what is finished here, and when it was saved
     const said = [];
     const news = [];
-    const s = new Session(root, { ask, port, onSaid: (e) => said.push(e.en), onNews: (e) => news.push(e.en) });
+    const about = []; // how the task stood that each piece of news is about
+    const s = new Session(root, { ask, port, onSaid: (e) => said.push(e.en), onNews: (e) => { news.push(e.en); about.push(e.about ? e.about.status : ''); }, mayCheck: () => Boolean(ask.free) });
     await s.setName(name);
     t.after(() => s.stop());
     const at = (...rel) => path.join(root, 'jobs', 'scene_1-1', ...rel);
-    return Object.assign(s, { asked, said, news, at, fake: ask });
+    return Object.assign(s, { asked, said, news, about, at, fake: ask });
 }
 
 test('a claimed task becomes a shot here; Finish and submit in Blender sends it; the owner\'s notes come to the shot', async (t) => {
@@ -274,6 +276,7 @@ test('a claimed task becomes a shot here; Finish and submit in Blender sends it;
     assert.equal(fs.readFileSync(anna.at('review', 'notes.txt'), 'utf8'), 'Hand clips');
     assert.equal(fs.existsSync(anna.at('work', 'workspace.json')), true);
     assert.equal(fs.existsSync(anna.at('work', 'submit-result.json')), false, 'Blender does not say Submitted of returned work');
+    anna.fake.work = 'PK better';
     await anna.submit(task.id);
     boss.host.accept(task.id);
     assert.equal(JSON.parse(fs.readFileSync(boss.exportItems(), 'utf8'))[0].title, 'Scene');
@@ -487,7 +490,9 @@ test('news for both; unsaved work is not sent; the tasks are there while the own
     assert.equal(anna.member.state.notes[id], 1);
     assert.deepEqual(boss.news, ['Anna submitted “Scene”.']);
     assert.deepEqual(anna.news, ['The owner kept “Scene” for you.', '“Scene” was returned: Again']);
+    assert.deepEqual([boss.about, anna.about], [['submitted'], ['available', 'returned']], 'so that it goes when the task went on');
     await boss.stop();
+    anna.fake.work = 'PK better';
     assert.deepEqual(await anna.submit(id), { waiting: true });
     assert.equal(json(anna.at('work', 'submit-result.json')).state, 'waiting');
     await anna.stop();
@@ -580,6 +585,7 @@ test('task files gone at the owner\'s: the task is free again, the owner is told
     assert.equal(news.length, 1);
     assert.match(news[0].en, /“scene_1-1”.*Anna/);
     assert.match(news[0].zh, /“scene_1-1”/);
+    assert.deepEqual(news[0].about, { id, status: 'available' });
     // lost before it is claimed: nobody gets stuck with it, and the owner is not told again and again
     await assert.rejects(ben.claim(id), refused('lost'));
     assert.throws(() => host.claim(id, 'owner'), refused('lost'));
@@ -673,4 +679,261 @@ test('an owner\'s PC that sends nonsense: no file outside its place, no endless 
     await anna.tick();
     assert.deepEqual([anna.view().tasks.map((x) => [x.id, x.package, x.title]), anna.view().role, anna.said], [[[good.id, 'scene_1-1', '5']], 'member', []]);
     assert.deepEqual(anna.asked.filter(([what]) => what === 'review'), []);
+});
+
+/** An owner and a member with a claimed task */
+async function pair(t, port) {
+    const boss = await studio(t, port, 'Boss');
+    const anna = await studio(t, port, 'Anna');
+    await boss.create('Room');
+    await boss.addTask('C:/Scene.blend');
+    const [{ id }] = boss.view().tasks;
+    const where = { address: `127.0.0.1:${boss.host.port}`, code: boss.view().code };
+    await anna.join(where);
+    await anna.claim(id);
+    await anna.tick();
+    return { boss, anna, id, where };
+}
+
+test('work that was returned is not sent again as it was, unless the person says so', async (t) => {
+    const { boss, anna, id } = await pair(t, 49010);
+    await anna.submit(id);
+    await boss.giveBack(id, 'Hand clips');
+    await anna.tick();
+    await assert.rejects(anna.submit(id), refused('unchanged'));
+    assert.deepEqual([boss.view().tasks[0].status, boss.view().tasks[0].notes], ['returned', 'Hand clips'], 'the request still stands');
+    assert.equal(fs.existsSync(anna.at('work', 'submit-result.json')), false, 'the window asks: nothing failed');
+    put(anna.at('work', 'submit-request.json'), '{}');
+    await anna.tick();
+    assert.equal(json(anna.at('work', 'submit-result.json')).state, 'failed', 'Blender says why');
+    assert.match(anna.said.at(-1), /Nothing was saved since/);
+    // checked once more without any change: another ZIP of the same work. This PC's own clock tells, not the owner's
+    Object.assign(anna.fake, { work: 'PK packed again', saved: anna.member.state.sent[id].at - 1000 });
+    boss.host.task(id).sent.at = 0;
+    await assert.rejects(anna.submit(id), refused('unchanged'));
+    delete anna.member.last.tasks[0].sent; // an owner's Studio of before does not say what it has
+    await assert.rejects(anna.submit(id), refused('unchanged'));
+    assert.deepEqual(await anna.submit(id, { again: true }), {});
+    await boss.giveBack(id, 'Really');
+    await anna.tick();
+    anna.fake.saved = Date.now() + 1000;
+    anna.fake.work = 'PK fixed';
+    await anna.submit(id);
+    assert.deepEqual([boss.view().tasks[0].status, fs.readFileSync(boss.host.sentFile(boss.host.task(id)), 'utf8')], ['submitted', 'PK fixed']);
+    boss.host.accept(id);
+    await anna.tick();
+    await anna.tick();
+    assert.deepEqual(Object.keys(anna.member.state.sent), [id], 'kept as long as the task is theirs');
+    boss.host.removeTask(id);
+    await anna.tick();
+    assert.deepEqual(anna.member.state.sent, {});
+    // the same for a task the owner does themself
+    await boss.addTask('C:/Scene.blend');
+    const [own] = boss.view().tasks;
+    await boss.claim(own.id);
+    await boss.submit(own.id);
+    await boss.giveBack(own.id, 'Hand clips');
+    await assert.rejects(boss.submit(own.id), refused('unchanged'));
+    boss.fake.work = 'PK fixed';
+    assert.deepEqual(await boss.submit(own.id), {});
+});
+
+test('left while the owner\'s PC was off: the owner hears it later, also after a restart; not when the person came back', async (t) => {
+    const { boss, anna, id, where } = await pair(t, 49020);
+    const { port } = boss.host;
+    const kept = path.join(anna.settings, 'workspace-left.json');
+    await boss.host.close();
+    assert.deepEqual(await anna.leave(), { later: true });
+    assert.deepEqual([anna.view().role, json(kept).length, boss.view().tasks[0].by], [null, 1, 'Anna']);
+    await anna.stop();
+    const again = new Session(anna.root, { ask: async () => ({ ok: true }), port: 49020 });
+    t.after(() => again.stop());
+    await again.left.tell(); // still off
+    assert.equal(again.left.list.length, 1);
+    boss.host.first = port;
+    boss.host.answerSearches = async () => {};
+    await boss.host.open();
+    assert.equal(boss.host.port, port);
+    await again.left.tell();
+    assert.equal(again.left.list.length, 1, 'not asked again and again');
+    again.left.next = 0;
+    await again.left.tell();
+    assert.deepEqual([again.left.list, fs.existsSync(kept), boss.view().tasks[0].status, boss.view().members], [[], false, 'available', []]);
+    // in it again before it could be said: it is not true any more
+    await again.join(where);
+    await boss.host.close();
+    await again.leave();
+    assert.equal(again.left.list.length, 1);
+    await boss.host.open();
+    again.left.next = Infinity;
+    await again.join({ ...where, address: `127.0.0.1:${boss.host.port}` });
+    assert.deepEqual([again.left.list, boss.view().members.length], [[], 1]);
+    // the key of before means nothing any more: refused once, and forgotten
+    again.left.add({ id: 'x', name: 'R', host: '127.0.0.1', port: boss.host.port, token: `${boss.view().members[0].id}.${'0'.repeat(64)}`, at: Date.now() - 1e10 });
+    await again.left.tell();
+    assert.deepEqual([again.left.list, boss.view().members.length], [[], 1]);
+    fs.writeFileSync(kept, '[5, {"id":"a"}, null]');
+    assert.deepEqual(new Session(anna.root, { ask: async () => ({ ok: true }), port: 49020 }).left.list, []);
+    assert.ok(id);
+});
+
+test('what is to be done goes with the task, to the list and to Blender', async (t) => {
+    const { boss, anna, id } = await pair(t, 49030);
+    const mark = () => json(anna.at('work', 'workspace.json'));
+    assert.deepEqual(mark(), { task: id, instructions: '', due: '', urgent: false });
+    boss.host.setTask(id, { instructions: `  Only the hands\nframe 12 to 20 ${'x'.repeat(6000)}`, due: '2027-01-05', urgent: true });
+    await anna.tick();
+    assert.equal(boss.view().tasks[0].instructions.length, 5000);
+    assert.match(anna.view().tasks[0].instructions, /^Only the hands\nframe 12/);
+    assert.deepEqual([mark().instructions.length, mark().due, mark().urgent], [5000, '2027-01-05', true]);
+    const { mtimeMs } = fs.statSync(anna.at('work', 'workspace.json'));
+    await anna.tick();
+    assert.equal(fs.statSync(anna.at('work', 'workspace.json')).mtimeMs, mtimeMs, 'written only when it says something else');
+    boss.host.setTask(id, { title: 'Kitchen' });
+    assert.equal(boss.view().tasks[0].instructions.length, 5000, 'left as it is by everything else');
+    // a shot that brings its reviewer's words
+    const { id: other, folder } = boss.host.newFolder();
+    put(path.join(folder, 'scene_2-1', 'start.blend'), 'blend');
+    await boss.host.addTask(other, { package: 'scene_2-1', title: 'Two', video: false, instructions: 'Feet float' });
+    await anna.tick();
+    assert.equal(anna.view().tasks[1].instructions, 'Feet float', 'before anybody claims it');
+});
+
+test('submitted work is checked here by itself: one after another, behind everything the person does', async (t) => {
+    const boss = await studio(t, 49040, 'Boss');
+    await boss.create('Room');
+    const ids = [await addTask(boss.host, 'aa-1'), await addTask(boss.host, 'bb-1'), await addTask(boss.host, 'cc-1', false)];
+    const anna = await member(boss.host, 'Anna');
+    for (const [n, name] of ['aa-1', 'bb-1', 'cc-1'].entries()) {
+        await anna.claim(ids[n]);
+        anna.queue(ids[n], finished(`${name}.zip`, `PK ${name}`, n < 2));
+    }
+    await anna.sendWaiting();
+    const real = boss.ask;
+    const runs = [];
+    boss.ask = (args, signal, more) => {
+        if (args[0] === 'look-submission') return Promise.resolve({ whole: true, video: 'same' });
+        if (args[0] !== 'recheck-submission') return real(args, signal, more);
+        return new Promise((resolve, reject) => {
+            runs.push({ package: args[2], more, end: resolve });
+            signal.addEventListener('abort', () => reject(Object.assign(new Error('x'), { code: 'cancelled', cancelled: true })));
+        });
+    };
+    await boss.tick();
+    assert.deepEqual([runs.length, boss.view().checking], [0, null], 'something the person started runs');
+    boss.fake.free = true;
+    await boss.tick();
+    await boss.tick();
+    assert.deepEqual([runs.map((r) => r.package), runs[0].more.low, boss.view().checking], [['aa-1'], true, { id: ids[0], percent: 0 }]);
+    runs[0].more.onPercent(40);
+    assert.equal(boss.view().checking.percent, 40);
+    // the person asks for one: it goes first, and the other begins again
+    const asked = boss.recheck(ids[1], new AbortController().signal);
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+    assert.deepEqual([runs.map((r) => r.package), boss.view().checking], [['aa-1', 'bb-1'], null]);
+    runs[1].end({ whole: true, video: 'same', passed: true, score: 5 });
+    await asked;
+    await boss.tick();
+    assert.deepEqual(runs.map((r) => r.package), ['aa-1', 'bb-1', 'aa-1']);
+    const before = boss.news.length;
+    runs[2].end({ whole: true, video: 'same', passed: false, score: 2, zh: '不', en: 'no' });
+    await boss.checking.done;
+    assert.match(boss.news[before], /“aa-1” did not pass the check on this PC/);
+    await boss.tick();
+    assert.deepEqual([runs.length, boss.view().checking], [3, null], 'all are checked; one without a video cannot be');
+    // new work of the same task is checked; returned meanwhile, it is needed no more
+    boss.host.giveBack(ids[0], 'Again');
+    anna.queue(ids[0], finished('aa-1.zip', 'PK two'));
+    await anna.sendWaiting();
+    await boss.tick();
+    assert.equal(boss.view().checking.id, ids[0]);
+    boss.host.giveBack(ids[0], 'And again');
+    await boss.tick();
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+    assert.equal(boss.view().checking, null);
+    anna.queue(ids[0], finished('aa-1.zip', 'PK three'));
+    await anna.sendWaiting();
+    put(path.join(boss.root, 'tmp', 'studio-status.json'), JSON.stringify({ at: new Date().toISOString(), busy: 'check' }));
+    await boss.tick();
+    assert.equal(boss.view().checking, null, 'a check runs in Blender');
+    fs.rmSync(path.join(boss.root, 'tmp', 'studio-status.json'));
+    await boss.tick();
+    await boss.stop();
+    assert.equal(boss.checking, null, 'it ends with Studio');
+});
+
+test('what was exported is known, until newer work takes its place', async (t) => {
+    const { boss, anna, id } = await pair(t, 49050);
+    await anna.submit(id);
+    boss.host.accept(id);
+    assert.equal(json(boss.exportItems(true))[0].task, id);
+    boss.exported([]); // it failed
+    assert.equal(json(boss.exportItems(true)).length, 1);
+    boss.exported([id]);
+    assert.throws(() => boss.exportItems(true), /nothing to export/);
+    assert.equal(json(boss.exportItems())[0].task, id, 'all of it can still be had');
+    assert.ok(boss.view().tasks[0].exported > 0);
+    assert.equal(new ws.Host(boss.folder, { port: 0 }).accepted(true).length, 0, 'also after a restart');
+    await anna.tick();
+    assert.equal(anna.view().tasks[0].exported, undefined, 'the owner\'s own business');
+    boss.host.giveBack(id, 'Again');
+    await anna.tick();
+    anna.fake.work = 'PK better';
+    await anna.submit(id);
+    boss.host.accept(id);
+    assert.equal(boss.host.accepted(true).length, 1);
+});
+
+test('a backup of the workspace is whole, and work goes on with it on another PC', async (t) => {
+    const { boss, anna, id } = await pair(t, 49060);
+    await anna.submit(id);
+    const disk = tmp();
+    await assert.rejects(boss.backUp(path.join(boss.root, 'jobs')), (e) => /outside the Studio folder/.test(e.en));
+    await assert.rejects(boss.backUp(disk, AbortSignal.abort()), (e) => e.cancelled === true);
+    assert.deepEqual(fs.readdirSync(disk), [], 'nothing half');
+    // newer work comes in while the files are copied: the copy holds that one
+    const { copyFile } = fs.promises;
+    const newer = async () => {
+        boss.host.giveBack(id, 'Again');
+        await anna.tick();
+        anna.fake.work = 'PK newer';
+        await anna.submit(id);
+    };
+    let once = false;
+    t.mock.method(fs.promises, 'copyFile', async (from, to) => { if (/sent/.test(from) && !once) { once = true; await newer(); } return copyFile(from, to); });
+    const { folder, missing } = await boss.backUp(disk);
+    t.mock.restoreAll();
+    assert.match(path.basename(folder), /^Room \d{4}-\d\d-\d\d \d{4}$/);
+    const sent = json(path.join(folder, 'state.json')).tasks[0].sent;
+    assert.deepEqual([missing, fs.readFileSync(path.join(folder, 'sent', id, sent.file), 'utf8'), fs.readdirSync(disk).length], [[], 'PK newer', 1]);
+    assert.notEqual((await boss.backUp(disk)).folder, folder, 'never over another');
+    // the PC is gone; another one, which had a workspace of its own once
+    await boss.stop();
+    const cara = await studio(t, 49060, 'Cara');
+    await cara.create('Old');
+    await cara.closeWorkspace();
+    await assert.rejects(cara.openCopy(disk), (e) => /no workspace in that folder/i.test(e.en));
+    // a list that names something outside the backup, whoever wrote it, is not followed
+    const list = path.join(folder, 'state.json');
+    const good = fs.readFileSync(list, 'utf8');
+    for (const wrong of [(task) => { task.files[0].rel = '../../../../outside.txt'; }, (task) => { task.id = '..'; }, (task) => { task.sent.file = '../../state.json'; }]) {
+        const state = JSON.parse(good);
+        wrong(state.tasks[0]);
+        fs.writeFileSync(list, JSON.stringify(state));
+        await assert.rejects(cara.openCopy(folder), (e) => /list of tasks in this backup is not right/.test(e.en));
+    }
+    assert.equal(ws.Host.nameOf(cara.folder), 'Old', 'nothing was changed');
+    fs.writeFileSync(list, good);
+    await cara.openCopy(folder);
+    assert.deepEqual([cara.view().name, cara.view().role, cara.view().tasks[0].status, cara.host.state.owner.name], ['Room', 'owner', 'submitted', 'Cara']);
+    const aside = fs.readdirSync(cara.root).filter((n) => n.startsWith('workspace-before'));
+    assert.deepEqual([aside.length, ws.Host.nameOf(path.join(cara.root, aside[0]))], [1, 'Old'], 'put aside, not lost');
+    anna.member.state.port = cara.host.port; // found by the workspace's own number (lookAgain)
+    await anna.tick();
+    assert.deepEqual([anna.view().online, anna.view().tasks[0].status], [true, 'submitted'], 'without joining again');
+    cara.host.accept(id);
+    await assert.rejects(cara.openCopy(folder), (e) => /Leave the workspace/.test(e.en));
+    // files that are gone are said, and keep nothing else from being saved
+    fs.rmSync(cara.host.sentFile(cara.host.task(id)));
+    assert.deepEqual((await cara.backUp(disk)).missing, ['Scene']);
 });

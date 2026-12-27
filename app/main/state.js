@@ -18,6 +18,7 @@ const state = {
     restart: false, // Studio closes to install its new version, and opens again
     ending: false, // Windows shuts down
     settling: false, // the tool's files are being put in place
+    drawMenu: () => {}, // the menu again (menu.js), for those it needs itself
     leaving: false // no question holds the window up any more
 };
 

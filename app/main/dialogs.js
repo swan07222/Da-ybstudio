@@ -5,7 +5,7 @@
 const { dialog, shell } = require('electron');
 const path = require('path');
 const { said } = require('../common/errors');
-const { state, pick } = require('./state');
+const { state, zh, pick } = require('./state');
 
 const VIDEOS = ['mp4', 'mov', 'mkv', 'avi', 'm4v'];
 
@@ -47,15 +47,31 @@ async function askVideo(file, guess = '') {
     return video ? ['--video', video] : null;
 }
 
-/** The same file was opened before, from another place: go on with that work, or begin again */
-async function askSame(file) {
+/** A file with the same content was opened before, from another place and perhaps under another name: go on with that work (title, and time:
+ * when it was last worked on, in seconds), or begin again */
+async function askSame(file, { title = '', time = 0 } = {}) {
+    const name = path.basename(file);
+    const shot = title || name;
+    const at = time ? new Date(time * 1000).toLocaleString(zh() ? 'zh-CN' : 'en-GB', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
     const r = await dialog.showMessageBox(state.win, {
         type: 'question', noLink: true, defaultId: 0, cancelId: 2,
-        message: pick(`你以前打开过“${path.basename(file)}”。`, `You have opened “${path.basename(file)}” before.`),
-        detail: pick('内容一样，只是位置不同。可以接着以前的工作做，也可以重新开始；以前的工作会保留。', 'Resume your saved work or start a new copy. Your previous work stays on this PC.'),
+        message: pick(`“${name}”和你打开过的镜头“${shot}”是同一个文件。`, `“${name}” is the same file as your shot “${shot}”.`),
+        detail: pick(`${at ? `“${shot}”上次编辑：${at}。` : ''}可以接着做，也可以重新开始；以前的工作会保留。`, `${at ? `“${shot}” was last worked on ${at}. ` : ''}Resume that work or start a new copy. Your previous work stays on this PC.`),
         buttons: [pick('接着做', 'Resume work'), pick('重新开始', 'Start new copy'), pick('取消', 'Cancel')]
     });
     return [['--continue'], ['--new'], null][r.response];
 }
 
-module.exports = { show, choose, sure, askVideo, askSame, pickVideo };
+/** Files dropped on the window of someone who has a workspace of their own → 'tasks', 'open', or null */
+async function askDropped(files) {
+    const [one] = files;
+    const what = files.length === 1 ? pick(`“${path.basename(one)}”`, `“${path.basename(one)}”`) : pick(`这 ${files.length} 个文件`, `these ${files.length} files`);
+    const r = await dialog.showMessageBox(state.win, {
+        type: 'question', noLink: true, defaultId: 0, cancelId: 2, message: pick(`要怎样使用${what}？`, `What should happen with ${what}?`),
+        detail: pick('添加为任务：工作区的成员可以领取。自己打开：放进你的镜头列表。', 'Add as tasks: members of your workspace can claim them. Open here: they go into your own list of shots.'),
+        buttons: [pick('添加为任务', 'Add as tasks'), pick('自己打开', 'Open here'), pick('取消', 'Cancel')]
+    });
+    return ['tasks', 'open', null][r.response];
+}
+
+module.exports = { show, choose, sure, askVideo, askSame, askDropped, pickVideo };

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from .. import flow, model
 from ..texts import t
-from ..ui import BIG, button, paragraph
+from ..ui import ACTION, BIG, button, paragraph
 from ..work import desk
 from ..work.editing import handle_name
 
@@ -60,10 +60,15 @@ def tick(layout, wm, key, text):
 
 
 def between(layout, wm):
-    """From frame, to frame"""
-    row = big(layout, True)
-    row.prop(wm, 'm3ds_from', text=t('from_frame'), translate=False)
-    row.prop(wm, 'm3ds_to', text=t('to_frame'), translate=False)
+    """From frame, to frame: each is typed, or taken from the picture with the button beside it"""
+    both = layout.column(align=True)
+    for end, key in (('from', 'from_frame'), ('to', 'to_frame')):
+        row = both.row(align=True)
+        row.scale_y = ACTION
+        row = row.split(factor=0.6, align=True)
+        row.prop(wm, 'm3ds_' + end, text=t(key), translate=False)
+        take = row.operator('m3ds.desk', text=t('use_frame'), translate=False)
+        take.action, take.arg = 'use_frame', end
 
 
 def radio(layout, options):
@@ -89,10 +94,10 @@ def said(layout, context):
     if model.now.said:
         key, values = model.now.said
         box = layout.box()
-        if key == 'pin_holds':  # the limb by its name, and the way out: the pin itself
-            limb = handle_name(values['limb'])
-            paragraph(box, context, t(key, limb=limb), inset=20)
-            return act(box, '', 'unpin', values['limb'], text=t('unpin', limb=limb), icon='UNPINNED')
+        if (
+            'limb' in values
+        ):  # a pinned hand or foot, by its name; the button that lets it go stands over the tools (editing_ui.tools)
+            values = {**values, 'limb': handle_name(values['limb'])}
         paragraph(box, context, t(key, **values), inset=20)
         fact_notes(box, context, values)
         if flow.job and key in WAY_OUT:

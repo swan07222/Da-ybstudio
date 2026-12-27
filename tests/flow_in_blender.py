@@ -1,8 +1,10 @@
 """Run inside Blender without a window by test_flow_in_blender.py: -- TOOL FOLDER. A shot opened, checked, changed and closed as the
 buttons do it, with the timers turned by hand (Blender runs none without a window). One CASE line of JSON per case."""
 
+import math
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import time
 import traceback
@@ -13,7 +15,7 @@ from mathutils import Vector
 
 from blender_side import tell
 import model3d_studio
-from model3d_studio import flow, model, quick, texts, work
+from model3d_studio import files, flow, model, notes, quick, texts, work
 from model3d_studio.scene import people as people_module, scene_tools as S
 from model3d_studio.work import desk
 from model3d_studio.bundle import Bundle
@@ -252,6 +254,7 @@ def story():
     tell('walks', room=room, thing=m.thing, clip=m.clip, trouble=m.trouble)
 
     workflow()
+    by_angles()
 
     # closing Blender while a thing hangs on the pointer: it is not saved with the shot
     o = bpy.data.objects.new('hanging', bpy.data.meshes.new('hanging'))
@@ -263,6 +266,75 @@ def story():
     with bpy.data.libraries.load(str(folder / 'left.blend')) as (there, _):
         names = list(there.objects)
     tell('leave', hanging='hanging' in names, objects=len(names))
+
+
+def by_angles():
+    """A rig that turns by Euler angles, in a shot that an earlier version prepared: made ready when it is opened, and when an earlier save comes
+    back"""
+    flow.save()
+    flow.close_file()
+    file, other = job().blend, folder / 'angles.blend'
+    flow._load(file)
+    for rig in (o for o in bpy.data.objects if o.type == 'ARMATURE'):
+        head = rig.pose.bones['head']
+        head.rotation_mode = 'XYZ'
+        for f, angle in ((1, 0.0), (12, 0.4)):
+            head.rotation_euler = (angle, 0, 0)
+            head.keyframe_insert('rotation_euler', frame=f)
+
+    def seen():
+        _, rig = work.who()
+        bpy.context.scene.frame_set(12)
+        head = rig.pose.bones['head']
+        return [head.rotation_mode, round(math.degrees(head.matrix_basis.to_quaternion().angle), 1)]
+
+    bpy.ops.wm.save_mainfile(filepath=str(file))
+    shutil.copyfile(file, other)
+    flow._load(None)
+    flow.refresh()
+    flow.want(SHOT)
+    turn()
+    opened = seen()
+    shutil.copyfile(other, flow.job.blend)
+    flow.reopen()
+    tell('by_angles', opened=opened, back=seen(), unsaved=flow.unsaved())
+    flow.save()
+
+
+def sideways():
+    """A phone's video, stored sideways with a mark: said on Prepare. In a shot that brings it, it stays as it is; of a file, an upright copy"""
+    phone, made = folder / 'phone.mp4', flow.bundle.jobs / 'pcase01_t002-1'
+    ffmpeg = [
+        str(flow.bundle.ffmpeg),
+        '-v',
+        'error',
+        '-display_rotation',
+        '90',
+        '-i',
+        str(tool / 'app/sample/original.mp4'),
+    ]
+    subprocess.run([*ffmpeg, '-map', '0:v:0', '-c', 'copy', str(phone)], check=True)
+    (made / 'target').mkdir(parents=True)
+    shutil.copyfile(tool / 'app/sample/start.blend', made / 'start.blend')
+    shutil.copyfile(phone, made / 'target/original.mp4')
+    shutil.copyfile(tool / 'app/sample/start.blend', folder / 'from my phone.blend')
+    taken = files.open_file(flow.bundle, folder / 'from my phone.blend', video=phone)
+    said, shape = [], []
+    for name in (made.name, taken['package']):
+        flow.close_file()
+        flow.refresh()
+        flow.want(name)
+        turn()
+        render = bpy.context.scene.render
+        said.append(model.now.lacks[:1])
+        shape.append(render.resolution_x > render.resolution_y)
+    tell(
+        'sideways',
+        said=said,
+        wide=shape,
+        of_the_video=[flow.facts['width'], flow.facts['height']],
+        trouble=model.now.trouble,
+    )
 
 
 def workflow():
@@ -347,7 +419,9 @@ def workflow():
     flow.changed = real
     m.step, m.reached = 3, 3
     tell('locked', why=ui_ops.step_tip(4), names=texts.t('step_wait_names'))
-    # the reviewer's notes come while the shot is open
+    # the reviewer's notes come while the shot is open; one that comes again was not met, so it is open again
+    key = notes.note_key('Hand clips')
+    desk.local(notes={key: {'status': notes.DONE, 'range': [1, 2]}})
     flow._new_notes()
     (flow.job.folder / 'review').mkdir()
     (flow.job.folder / 'review/notes.txt').write_text('Hand clips', 'utf-8')
@@ -355,7 +429,8 @@ def workflow():
     first, m.said = shot.notes[0], None
     news = flow._new_notes(), flow._new_notes()
     shot = next(x for x in m.shots if x.name == SHOT)
-    tell('notes', first=first, then=shot.notes[0], news=news, said=(m.said or [''])[0])
+    said = (m.said or [''])[0]
+    tell('notes', first=first, then=shot.notes[0], news=news, said=said, mark=m.local['notes'][key])
     # an export is told of until the work is another one
     m.exported = 'x.blend'
     m.unsaved = True
@@ -367,6 +442,7 @@ def workflow():
     turn()
     tell('made_up', step=m.step, said=(m.said or [''])[0], compare=bool(m.compare))
     m.guessed = set()
+    sideways()
 
 
 model3d_studio.register()

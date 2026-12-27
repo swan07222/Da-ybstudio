@@ -2,6 +2,7 @@
 Whatever this test puts into sys.modules is taken out again afterwards, so the other tests see the add-on as they always do."""
 
 import io
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -214,7 +215,7 @@ class OnTheWay(Fresh):
         self.addCleanup(setattr, flow, 'going', None)
 
     def test_a_request_that_waits_too_long_says_why(self):
-        for shown, key in (({'peek': 'x'}, 'open_waited_copy'), ({'preview': object()}, 'open_waited_preview')):
+        for shown, key in (({'inspecting': True}, 'open_waited_copy'), ({'preview': object()}, 'open_waited_preview')):
             model.now = model.Model(**shown)
             flow.going = flow.Going('p1_t001-1', since=time.monotonic() - 121)
             self.assertIsNone(flow._go())
@@ -225,6 +226,32 @@ class OnTheWay(Fresh):
         with mock.patch.object(flow, 'working', return_value=True), mock.patch.object(flow, 'look_again') as listed:
             self.assertEqual(flow._go(), 0.3)
         listed.assert_not_called()
+
+    def test_the_taskbar_button_blinks_once_the_shot_is_here(self):
+        """Only for a shot the window asked for: its window is in front of Studio then"""
+        for asked in (True, False):
+            flow.going = going = flow.Going('p1_t001-1', flow.OPENING, asked=asked)
+            with mock.patch('model3d_studio.taskbar.flash') as flash:
+                with mock.patch.object(flow, 'working', return_value=True):
+                    self.assertEqual(flow._go(), 0.3)  # still opening
+                flash.assert_not_called()
+                job, steps = SimpleNamespace(package=going.package), flow.flow_app.STEPS
+                shows = {
+                    'landing': lambda going, m: setattr(going, 'state', 'checking')
+                }  # the quick check for its problems runs
+                with mock.patch.object(flow.flow_app, 'named', return_value=True), mock.patch.dict(steps, shows):
+                    with mock.patch.object(flow, 'job', job):
+                        self.assertEqual(
+                            [flow._go(), going.state, flow._go(), going.state], [0.3, 'landing', 0.3, 'checking']
+                        )
+            self.assertEqual(flash.call_count, asked)
+
+    def test_the_taskbar_button_blinks_when_the_shot_is_not_there(self):
+        flow.want('p1_t001-1')
+        with mock.patch('model3d_studio.taskbar.flash') as flash, mock.patch.object(flow, 'look_again'):
+            self.assertEqual([flow._go(), flow._go()], [0.3, None])
+        flash.assert_called_once()
+        self.assertEqual(model.now.trouble['text'], list(texts.TEXTS['shot_gone']))
 
     def test_an_error_does_not_leave_it_hanging(self):
         flow.going = flow.Going('p1_t001-1')
@@ -479,6 +506,42 @@ class Helpers(Fresh):
             before.unlink()
             flow.keep_before_preparation(j)  # prepared already: nothing to keep
             self.assertFalse(before.exists())
+
+    def test_what_the_owner_said_of_a_task(self):
+        """Written by the Studio window while the shot is open; an older window, or a damaged file, says nothing"""
+        nothing = {'instructions': '', 'due': '', 'urgent': False}
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            flow.job = SimpleNamespace(folder=folder, work_dir=folder)
+            clock, file = mock.patch.object(flow.flow_files.time, 'monotonic'), folder / 'workspace.json'
+            with clock as second:
+                second.return_value = 5.0
+                self.assertIsNone(flow.task_words())
+                full = {'instructions': ' Both feet stay down.\nSlower. ', 'due': '2026-12-31', 'urgent': True}
+                file.write_text(json.dumps({'task': 't3', **full}), 'utf-8')
+                second.return_value = 5.9
+                self.assertIsNone(flow.task_words())  # looked at within this second
+                for i, (value, said) in enumerate(
+                    (
+                        (full, {**full, 'instructions': 'Both feet stay down.\nSlower.'}),
+                        ({'task': 't3'}, None),
+                        ({'instructions': '', 'due': '', 'urgent': False}, None),
+                        ({'instructions': ['x'], 'due': 20261231, 'urgent': 1}, None),
+                        ({'instructions': None, 'due': '2026-02-30', 'urgent': 'true'}, None),
+                        ({'due': '20261231'}, None),
+                        ({'due': '2026-12-31'}, {**nothing, 'due': '2026-12-31'}),
+                        ({'urgent': True}, {**nothing, 'urgent': True}),
+                        (['task'], None),
+                    )
+                ):
+                    file.write_text(json.dumps(value), 'utf-8')
+                    second.return_value = 7.0 + i
+                    self.assertEqual(flow.task_words(), said, value)
+                file.write_text('{"task": ', 'utf-8')
+                second.return_value = 99
+                self.assertIsNone(flow.task_words())
+                flow.job = None
+                self.assertIsNone(flow.task_words())
 
     def test_settings_are_read_again_only_when_changed(self):
         """Review 189"""

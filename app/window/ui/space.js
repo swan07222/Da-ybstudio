@@ -4,14 +4,13 @@
 
 /** How much every shot takes, and what may go. main.js asks before anything is deleted for good */
 async function space() {
-    if (acting) { notice('info', t.busyNow); return; }
+    if (acting) { notice('info', () => t.busyNow); return; }
     const list = $('space-list');
     const say = (text) => problemIn($('space-box'), text);
     const load = async () => {
         list.replaceChildren(make('p', 'dim', t.reading));
         const r = await window.studio.do('sizes').catch(() => ({ ok: false }));
         if (wrong(r)) { list.replaceChildren(); say(wrong(r)); return; }
-        const title = (name) => (files.shots.find((s) => s.package === name) || {}).title || name;
         const does = (label, name, ...args) => button(label, async () => {
             for (const b of list.querySelectorAll('button')) b.disabled = true;
             const bad = await problemOf(name, ...args);
@@ -25,11 +24,11 @@ async function space() {
         const sum = (rows) => rows.reduce((n, k) => n + k.bytes, 0);
         const part = (label, bytes, rows) => make('section', 'group', '', make('div', 'line', '', make('h2', '', label, make('span', 'n', t.total(size(bytes))))), ...(rows.length ? rows : [make('p', 'dim none', t.nothingKept)]));
         list.replaceChildren(
-            ...(waiting.length ? [part(t.spaceWaiting, sum(waiting), waiting.map((k) => line(title(k.package), `${size(k.bytes)} · ${when(k.time)}`, does(t.useVersion, 'useVersion', k.key), does(t.erase, 'deleteKept', k.key))))] : []),
-            part(t.spaceKept, sum(kept), kept.map((k) => line(title(k.package), `${size(k.bytes)} · ${when(k.time)}`, does(t.restore, 'restoreShot', k.key), does(t.erase, 'deleteKept', k.key)))),
+            ...(waiting.length ? [part(t.spaceWaiting, sum(waiting), waiting.map((k) => line(titleOf(k.package), `${size(k.bytes)} · ${when(k.time)}`, does(t.useVersion, 'useVersion', k.key), does(t.erase, 'deleteKept', k.key))))] : []),
+            part(t.spaceKept, sum(kept), kept.map((k) => line(titleOf(k.package), `${size(k.bytes)} · ${when(k.time)}`, does(t.restore, 'restoreShot', k.key), does(t.erase, 'deleteKept', k.key)))),
             part(t.spaceLeft, r.leftovers || 0, r.leftovers ? [line(size(r.leftovers), '', does(t.cleanUp, 'clean'))] : []),
             ...(r.zips ? [part(t.spaceZips, r.zips, [line(size(r.zips), t.spaceZipsHelp, does(t.erase, 'cleanZips'))])] : []),
-            part(t.spaceShots, shots.reduce((n, [, b]) => n + b, 0), shots.map(([name, bytes]) => line(title(name), size(bytes), does(t.removeShot, 'archiveShot', name))))
+            part(t.spaceShots, shots.reduce((n, [, b]) => n + b, 0), shots.map(([name, bytes]) => line(titleOf(name), size(bytes), does(t.removeShot, 'archiveShot', name))))
         );
     };
     await ask('space-box', load);

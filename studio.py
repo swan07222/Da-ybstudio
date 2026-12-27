@@ -18,17 +18,11 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / 'addon'))
 
 from model3d_studio import checks, coordinator, files, helpfile, jobs, launcher, packcheck  # noqa: E402
-from model3d_studio import received, selftest, space, storage, update, upload  # noqa: E402
+from model3d_studio import received, selftest, space, storage, texts, update, upload  # noqa: E402
 from model3d_studio.bundle import Bundle  # noqa: E402
 from model3d_studio.packcheck import Stop  # noqa: E402
 
-STATUS = {
-    'new': '未开始 new',
-    'working': '进行中 working',
-    'problems': '有问题 problems',
-    'ready': '已完成 ready',
-    'broken': '不能用 cannot be used',
-}
+STATUS = {key: ' '.join(texts.TEXTS[key]) for key in ('new', 'working', 'problems', 'ready', 'broken')}
 OUTCOME = {
     'passed': '通过 PASSED',
     'problems': '有问题 PROBLEMS FOUND',
@@ -160,11 +154,15 @@ def _make_task(bundle, file, folder, options):
     return files.make_task(bundle, file, folder, options['video'], options['without'])
 
 
-def _items(bundle, file):
-    """What to export: a list in a JSON file (the accepted tasks of a workspace), else the finished shots of this PC"""
-    if file:
-        return json.loads(Path(file).read_text('utf-8'))
-    return files.finished_items(bundle, jobs.load_all(bundle.jobs)[0])
+ONLY_NEW = '--only-new'  # of export-all
+
+
+def _items(bundle, which):
+    """What to export: a list in a JSON file (the accepted tasks of a workspace), else the finished shots of this PC; '--only-new': those
+    not exported before"""
+    if which and which != ONLY_NEW:
+        return json.loads(Path(which).read_text('utf-8'))
+    return files.finished_items(bundle, jobs.load_all(bundle.jobs)[0], new=which == ONLY_NEW)
 
 
 def _review(bundle, package, file):
@@ -175,8 +173,8 @@ def _review(bundle, package, file):
 def _set_video(bundle, package, video):
     job = launcher.find(bundle, package)
     with storage.writer(job):
-        files.set_video(bundle, job, video)
-    return {'package': package}
+        turned = files.set_video(bundle, job, video)
+    return {'package': package, 'turned': turned}
 
 
 WINDOW = {  # command: (how many arguments at least, what it does)
@@ -198,6 +196,7 @@ WINDOW = {  # command: (how many arguments at least, what it does)
     'export': (2, lambda b, a, o: {'file': str(files.export(b, launcher.find(b, a[0]), a[1]))}),
     'export-all': (2, lambda b, a, o: files.export_all(b, a[0], a[1], _items(b, a[2] if a[2:] else ''), _progress())),
     'make-task': (2, lambda b, a, o: _make_task(b, a[0], a[1], o)),
+    'unpack-tasks': (2, lambda b, a, o: launcher.unpack_tasks(a[0], a[1:])),
     'take-task': (1, lambda b, a, o: {'how': launcher.take_task(b, a[0])}),
     'submission': (2, lambda b, a, o: launcher.submission(b, a[0], a[1])),
     'look-submission': (2, lambda b, a, o: received.of_task(b, *a[:3])),

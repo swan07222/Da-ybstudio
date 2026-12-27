@@ -76,6 +76,17 @@ class Flow(unittest.TestCase):
         self.assertTrue(c['thing'])
         self.assertIsNotNone(c['clip'])
 
+    def test_a_sideways_video_is_told_on_prepare(self):
+        c = self.case['sideways']
+        self.assertEqual((c['said'], c['trouble']), ([['video_sideways'], ['video_upright']], None))
+        self.assertEqual(c['wide'], [True, False], 'the shot of the ZIP as the packer measures it, the file upright')
+        self.assertLess(*c['of_the_video'])
+
+    def test_a_rig_that_turns_by_angles_is_made_ready_when_it_is_opened(self):
+        c = self.case['by_angles']
+        self.assertEqual((c['opened'], c['back']), (['QUATERNION', 22.9], ['QUATERNION', 22.9]))
+        self.assertTrue(c['unsaved'])
+
     def test_the_everyday_mirror_is_the_whole_person(self):
         c = self.case['mirror']
         self.assertTrue({'foot_ik.L', 'foot_ik.R'} <= set(c['everyday']), c)
@@ -114,6 +125,7 @@ class Flow(unittest.TestCase):
         self.assertEqual(
             (c['first'], c['then'], c['news'], c['said']), ('', 'Hand clips', [True, False], 'sent_back_now')
         )
+        self.assertEqual(c['mark'], {'range': [1, 2]})  # it was ticked, and is asked for again
 
     def test_an_old_export_is_not_told_of_for_ever(self):
         self.assertEqual(self.case['exported']['now'], '')

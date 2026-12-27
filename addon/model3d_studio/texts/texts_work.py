@@ -8,6 +8,7 @@ TEXTS = {
     'add_remove': ('添加或删除人物', 'Add or remove a person'),
     'from_frame': ('从', 'From'),
     'to_frame': ('到', 'To'),
+    'use_frame': ('用这一帧', 'Use this frame'),
     'copy_now': ('复制这个姿势', 'Copy this pose'),
     'copied_from': (
         '已复制第 {n} 帧。换到别的帧或别的人，再粘贴。',
@@ -34,8 +35,8 @@ TEXTS = {
     'pose_hold': ('拿东西', 'Hold'),
     'pose_fall': ('摔倒', 'Fall'),
     'walk_about': (
-        '先定帧数，再点地面上要走到的地方。这些帧里原来的姿势会换成走路。',
-        'Set the frames, then click where the person walks to. Walking replaces the poses in these frames.',
+        '先定帧数，再点地面上要走到的地方。这些帧里原来的姿势会换成走路，之后的姿势跟着移到新的位置，到下一次镜头切换为止。',
+        'Set the frames, then click where the person walks to. Walking replaces the poses in these frames. The later poses move along, up to the next camera cut.',
     ),
     'walk_to': ('选择要走到的地方', 'Choose the place'),
     'smooth_about': (
@@ -43,7 +44,10 @@ TEXTS = {
         'The poses between the two frames are replaced by an even movement.',
     ),
     'hold': ('保持姿势', 'Hold pose'),
-    'hold_about': ('第 {n} 帧的姿势会在这些帧里保持不动。', 'The pose of frame {n} stays the same in these frames.'),
+    'hold_about': (
+        '画面上的姿势（第 {n} 帧）会在这些帧里保持不动。',
+        'The pose in the picture, frame {n}, stays the same in these frames.',
+    ),
     'shift_about': ('把这一帧的姿势提前或推后：', 'Move the pose of this frame in time:'),
     'drop_pose': ('删掉这个姿势', 'Remove this pose'),
     'reach_about': ('拖动圆圈时，改动哪些帧：', 'A dragged circle changes:'),
@@ -84,6 +88,15 @@ TEXTS = {
         '拖动红、绿、蓝箭头（X、Y、Z）沿一个方向移动；拖大圆圈放到别处的地面上，拖旁边的小圆圈转方向，拖顶角的小圆圈整体放大缩小，拖方块改一边的大小。上面放着的东西会一起移动；按住 Alt 开始拖，只移动它自己。',
         'Drag the red, green or blue arrow (X, Y, Z) to slide it one way; the big circle to put it on another spot of the floor, the small one beside it to turn it, the small one at the top corner to scale it, a square to change one side. What stands on it moves along; hold Alt as you start the drag to move it alone.',
     ),
+    'thing_parts': (
+        '拖动红、绿、蓝箭头（X、Y、Z）沿一个方向移动；拖大圆圈放到别处的地面上，拖旁边的小圆圈转方向，拖顶角的小圆圈整体放大缩小。它由几个部件组成，这些部件一起改动，所以没有改一边大小的方块。上面放着的东西会一起移动；按住 Alt 开始拖，只移动它自己。',
+        'Drag the red, green or blue arrow (X, Y, Z) to slide it one way; the big circle to put it on another spot of the floor, the small one beside it to turn it, the small one at the top corner to scale it. It is made of several parts that change together, so it has no squares to change one side. What stands on it moves along; hold Alt as you start the drag to move it alone.',
+    ),
+    'thing_arrows': (
+        '它自己会动，或者没有实体（例如灯光），所以这里只能移动和删除：拖动红、绿、蓝箭头（X、Y、Z）沿一个方向移动。',
+        'It moves by itself, or it is nothing solid (a light, for example), so here it can only be moved and removed: drag the red, green or blue arrow (X, Y, Z) to slide it one way.',
+    ),
+    'name_in_file': ('文件里的名字：{name}', 'Name in the file: {name}'),
     'next_thing': ('添加别的物体', 'Add another object'),
     'hint_thing': (
         '点别的物体可以选它。按 Ctrl+Z 可以撤销。',
@@ -113,13 +126,13 @@ TEXTS = {
     'span_near': ('这一帧和附近', 'This frame and nearby'),
     'span_here': ('只改这一帧', 'This frame only'),
     'move_about': ('在数字上左右拖动，或点一下再输入。', 'Drag a number left or right, or click it and type.'),
-    'cam_turn': ('相机左右转', 'Camera turn'),
-    'cam_tilt': ('上下看', 'Look up/down'),
-    'cam_lean': ('歪斜', 'Lean'),
-    'cam_side': ('左右移', 'Left/right'),
-    'cam_forward': ('前后移', 'Forward/back'),
-    'cam_height': ('高度', 'Height'),
-    'cam_zoom': ('焦距', 'Zoom (mm)'),
+    'cam_turn': ('相机左右转（°）', 'Camera turn (°)'),
+    'cam_tilt': ('上下看（°）', 'Look up/down (°)'),
+    'cam_lean': ('歪斜（°）', 'Lean (°)'),
+    'cam_side': ('左右移（米）', 'Left/right (m)'),
+    'cam_forward': ('前后移（米）', 'Forward/back (m)'),
+    'cam_height': ('高度（米）', 'Height (m)'),
+    'cam_zoom': ('焦距（毫米）', 'Zoom (mm)'),
     'cameras': ('选择相机', 'Choose camera'),
     'cameras_about': (
         '选一个相机，或在现在看的位置添加一个。',
@@ -128,11 +141,23 @@ TEXTS = {
     'add_camera': ('在这里添加相机', 'Add a camera here'),
     # answers
     'locked': ('这个部分是锁定的，没有改动。', 'This part is locked. Nothing was changed.'),
+    'holds_someone': (
+        '人物或相机和它连在一起，所以不能在这里选中、移动或删除它。',
+        'A person or the camera is attached to this, so it cannot be selected, moved or removed here.',
+    ),
+    'person_holds': (
+        '相机或另一个人物和这个人物连在一起，所以不能删除。',
+        'The camera or another person is attached to this person, so they cannot be removed.',
+    ),
     'cannot_pose': (
         '这个人物保留了原来的样子，不能用圆圈改姿势。',
         'This person was kept as they were, so the circles cannot pose them.',
     ),
     'pose_saved': ('第 {n} 帧的姿势已保存。', 'The pose is saved at frame {n}.'),
+    'outside_shot': (
+        '第 {n} 帧不在这个镜头里（第 {a} 到 {b} 帧），所以没有改动。请先回到镜头里的一帧。',
+        'Frame {n} is outside this shot ({a} to {b}), so nothing was changed. Go to a frame of the shot first.',
+    ),
     'pose_copied': ('已复制第 {n} 帧的姿势。', 'Copied the pose of frame {n}.'),
     'copy_first': ('请先复制一个姿势。', 'Copy a pose first.'),
     'pose_pasted': ('姿势已放到第 {n} 帧。', 'The pose is now at frame {n}.'),
@@ -164,11 +189,16 @@ TEXTS = {
     'person_gone': ('人物已删除。', 'The person is removed.'),
     'room_made': ('房间已做好。拖动方块可以改大小。', 'The room is there. Drag a square to change a size.'),
     'thing_put': ('已放好。拖动方块可以改大小。', 'Placed. Drag a square to resize.'),
+    'thing_there': ('已放好。', 'Placed.'),
     'thing_gone': ('已删除。', 'Object removed.'),
     'no_camera_yet': ('还没有相机。', 'There is no camera yet.'),
     'camera_still': ('相机在这里没有动作，不用改。', 'The camera does not move here, so there is nothing to change.'),
     'camera_saved': ('相机已保存。', 'The camera is saved.'),
     'camera_chosen': ('现在用这个相机。', 'This camera is used now.'),
+    'camera_chosen_cut': (
+        '第 {a} 到 {b} 帧现在用这个相机，其他切镜不变。',
+        'This camera is used now on frames {a} to {b}. The other cuts keep theirs.',
+    ),
     'camera_matched': ('相机已对齐。请播放看看。', 'The camera is matched. Play the shot to look.'),
     'lines_flat': (
         '两组线都是平行的，看不出方向。请换更斜的边。',
@@ -196,13 +226,18 @@ TEXTS = {
         '{limb}固定在原处，这样改它就够不到了，所以没有改。',
         'Not changed: {limb} is pinned in place and could not reach its place any more.',
     ),
+    'pin_stays': (
+        '{limb}固定在原处。要移动它，请先解除固定。',
+        '{limb} is pinned in place. Unpin it to move it.',
+    ),
+    'pinned_here': ('{limb}固定在这里', '{limb} pinned here'),
     'unpin': ('解除固定：{limb}', 'Unpin {limb}'),
     'part_only': (
         '只改：{part}。在“精调”里可以换。',
         'Changes only: {part}. Choose another part under “Fine moves”.',
     ),
     'mirror_part': ('翻转选中的部位', 'Mirror the chosen part'),
-    'ready_part': ('选中部位的姿势', 'Ready pose for the part'),
+    'ready_part': ('选中部位的姿势', 'Ready pose for part'),
     'names_guessed': (
         '有的人物名称是工具填的。请看一看，对的话点“{b}”，再做最终检查。',
         'Studio filled in some names itself. Look at them. If they are right, press “{b}”, then do the final check.',
@@ -297,6 +332,10 @@ TEXTS = {
         'No clipping found. Press Find problems and open the card of a clipping problem, or choose a person and an object.',
     ),
     'clip_clear': ('{who} 没有进到 {thing} 里面。', '{who} is not inside {thing}.'),
+    'clip_open': (
+        '量不出 {who} 有没有进到 {thing} 里面：{thing} 的模型不是封闭的。请自己看一看画面。',
+        'It could not be measured whether {who} is inside {thing}: the model of {thing} is not closed. Please look at the picture yourself.',
+    ),
     'clip_found': (
         '{who} 进到了 {thing} 里面：第 {frames} 帧。最深在第 {worst} 帧，{cm} 厘米。',
         '{who} goes into {thing} on frames {frames}. Deepest on frame {worst}: {cm} cm.',
@@ -329,15 +368,15 @@ TEXTS = {
     ),
     'choose_thing_first': ('请先在画面里点选一个东西。', 'Select an object in the scene first.'),
     'no_closed': (
-        '这个东西不是封闭的模型，检查不会算它穿模。',
-        'This object is not a closed model, so the check does not count clipping with it.',
+        '这个模型不是封闭的，量不出穿模有多深。请自己看一看画面。',
+        'This model is not closed, so clipping with it cannot be measured. Please look at the picture yourself.',
     ),
     'nothing_inside': ('现在没有穿模。', 'Nothing is inside it now.'),
     'too_deep': (
         '进得太深，自动移不开。请用圆圈手动改姿势，或者把东西挪开。',
         'The overlap is too deep for an automatic fix. Drag the pose handles or move the object.',
     ),
-    'thing_down': ('放到地面或桌面上', 'Put it on the floor or surface'),
+    'thing_down': ('放到地面或桌面上', 'Put it down'),  # the longer words did not fit in half a row
     'thing_at_video': ('点原片里的位置放过去', 'Click its place in the video'),
     'place_about': (
         '打开原片重叠，看人物的脚在原片里的位置。可以拖动人物脚下的圆圈，用箭头一点点移动，或者点一下原片里的脚。',
@@ -372,10 +411,6 @@ TEXTS = {
     'grp_place': ('位置和原片不同', 'Not where the video shows them'),
     'grp_poses': ('姿势', 'Poses'),
     'hold_shift': ('保持、提前、推后、删除姿势', 'Hold, move or remove poses'),
-    'only_one': (
-        '姿势调整仅影响 {who}。',
-        'Pose edits affect only {who}.',
-    ),
     'why_menu': ('现在不能用这些工具：', 'These tools cannot be used now:'),
     'why_camera_none': (
         '还没有相机，这些按钮暂时不能用。请先选择或添加一个相机。',
@@ -398,14 +433,14 @@ TEXTS = {
     ),
     'did_hold': ('第 {frames} 帧保持同一个姿势。', 'Frames {frames}: the pose stays the same.'),
     'did_walk': (
-        '第 {frames} 帧里人物走到点击的地方，之后的姿势跟着移到新的位置。',
-        'Frames {frames}: the person walks to the place you clicked, and the later poses move along with them.',
+        '第 {frames} 帧里人物走到点击的地方，之后的姿势跟着移到新的位置，到下一次镜头切换为止。',
+        'Frames {frames}: the person walks to the place you clicked, and the later poses move along with them, up to the next camera cut.',
     ),
     # what a button does, when the mouse rests on it
     'tip_back': ('回到工具列表。', 'Goes back to the list of tools.'),
     'tip_save_pose': (
-        '把这一帧的姿势存成一个关键帧。拖动圆圈时会自动保存。',
-        'Keeps the pose of this frame as a key. Dragging a circle already does this.',
+        '把这一帧的姿势存成一个关键帧，只存这个人物的。拖动圆圈时会自动保存。',
+        'Keeps the pose of this frame as a key, for this person only. Dragging a circle already does this.',
     ),
     'tip_copy_pose': (
         '复制这一帧的姿势，之后可以粘贴到别的帧或别的人。',
@@ -511,7 +546,10 @@ TEXTS = {
         '接着对照剩下的姿势；改过的会再问一次。',
         'Goes on with the poses that are left. A pose you changed is asked again.',
     ),
-    'tip_unpin': ('不再把这只手或脚固定在原处。', 'This hand or foot is not held in place any more.'),
+    'tip_unpin': (
+        '这只手或脚固定在一个地方：无论在哪一帧改姿势，它都会回到那里。点这里就不再固定。',
+        'This hand or foot is held in one place: a change of the pose, on any frame, puts it back there. Press to let it go.',
+    ),
     'tip_page_ready_part': ('只给选中的部位一个现成的姿势。', 'Gives only the chosen part a ready pose.'),
     'tip_compare_fix': ('这一处和原片不一样，去修改。', 'This place does not match the video. Go and change it.'),
     'tip_looking': ('换一种把场景和原片放在一起看的方式。', 'Another way to look at the scene next to the video.'),
@@ -597,7 +635,6 @@ TEXTS = {
     ),
     # ---- the folded sections: Advanced tools (Fix, Identify) and More (Choose, the reviewer's notes) ----
     'adv': ('高级工具', 'Advanced tools'),
-    'more_fold': ('更多', 'More'),
     # the drawers of Advanced tools
     'adv_precision': ('精调', 'Fine moves'),
     'adv_contact': ('接触', 'Contact'),
@@ -611,7 +648,7 @@ TEXTS = {
     'adv_height': ('高度', 'Height'),
     'adv_cm': ('厘米', 'cm'),
     'adv_pin': ('固定位置', 'Pin here'),
-    'adv_release': ('解除固定', 'Release'),
+    'adv_release': ('解除固定', 'Unpin'),
     'adv_bend': ('调整弯曲方向', 'Adjust bend'),
     'adv_angle': ('角度', 'Angle °'),
     'adv_bend_turn': ('弯曲', 'Bend'),
@@ -646,7 +683,7 @@ TEXTS = {
     'adv_path_thing': ('相对物体的轨迹', 'Path relative to object'),
     # timing
     'adv_protect': ('保护这个姿势', 'Protect pose'),
-    'adv_zoom_problem': ('放大问题段', 'Zoom to the problem'),
+    'adv_zoom_problem': ('放大问题段', 'Zoom in'),
     'adv_zoom_all': ('全片', 'Whole shot'),
     'adv_event_scene': ('标记场景里的事件', 'Mark event in scene'),
     'adv_event_video': ('原片里的同一事件', 'Same event in video'),
@@ -694,10 +731,9 @@ TEXTS = {
     'incoming': ('返修版本 · {name}', 'Returned version · {name}'),
     'incoming_look': ('只读查看返修版本', 'Look at the returned version'),
     # the reviewer's notes
-    'note_open': ('待处理', 'Open'),
-    'note_done': ('已处理', 'Done'),
-    'note_ask': ('需确认', 'Ask'),
+    'note_go': ('跳到第 {at} 帧', 'Go to {at}'),
     'note_link': ('关联这些帧', 'Link these frames'),
+    'note_link_about': ('这条要求说的是哪些帧？', 'Which frames is this request about?'),
     # notes on the picture
     'bm_note': ('画面备注', 'Note'),
     'bm_flag': ('记下不一样', 'Note a difference'),

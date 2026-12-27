@@ -58,6 +58,13 @@ def _quiet_corner(region, view, text):
     return picture._corner
 
 
+RINGS = (
+    'ring_drag',
+    'ring_chosen',
+    'ring_bad',
+    'key_drag',
+    'key_joint',
+)  # the circles of a person, and the keys for them
 KEYS = (
     'key_frame',
     'key_pose',
@@ -66,43 +73,45 @@ KEYS = (
     'key_video',
     'key_space',
     'key_slow',
-    'key_drag',
-    'key_joint',
     'key_undo',
     'key_light',
     'key_hide',
 )
 
 
-def _draw_legend(region, side, rings, avoid=None):
-    """The keys and (while handles are shown) what the colours of the circles mean; above the hint when the two would meet.
-    avoid is (left, right, top) of the hint"""
-    rows = ['ring_drag', 'ring_chosen', 'ring_bad'] if rings else []
-    rows += KEYS
-    texts, title = [t(k) for k in rows], t('keys_title')
+def _draw_legend(region, side, rings, limit, avoid=None):
+    """The keys, and (while handles are shown) what the circles and the keys for them mean; above the hint when the two would meet.
+    limit: how high it may reach; avoid is (left, right, top) of the hint. The card is closed until asked for, so then it is there in every
+    view: in a narrow one its long lines are broken, and in a low one the last keys are left out"""
+    from ..ui import wrap
+
     line, size, pad, head, indent = look.px(19), 12, look.px(10), look.px(22), look.px(26 if rings else 0)
-    wide = max(picture._width(x, size) for x in texts + [title]) + indent + pad * 2
-    if (
-        wide > region.width * 0.3
-    ):  # a narrow view (Side by side): the card would cover the picture and the measurement; the keys are in Help
+    most = min(region.width - look.px(28), max(region.width * 0.5, look.px(250))) - indent - pad * 2
+    if most < look.px(80):
         return
+    rows, title = [(k, wrap(t(k), most, size)) for k in (RINGS if rings else ()) + KEYS], t('keys_title')
+    wide = max(picture._width(x, size) for x in [title, *(x for _, texts in rows for x in texts)]) + indent + pad * 2
     x = look.px(14) if side == 'left' else region.width - look.px(14) - wide
     y = look.px(14)
     if avoid and x < avoid[1] + look.px(8) and avoid[0] - look.px(8) < x + wide:
         y = avoid[2] + look.px(8)
-    count = len(rows)
-    while count > 3 and y + pad * 2 + head + line * count > region.height * 0.6:
-        count -= 1
-    high = pad * 2 + head + line * count
-    rect = picture._corners(x, y, wide, high)
+
+    def high():
+        return pad * 2 + head + line * sum(len(texts) for _, texts in rows)
+
+    while len(rows) > 3 and y + high() > limit:
+        rows.pop()
+    rect = picture._corners(x, y, wide, high())
     picture._fill(rect, (0.06, 0.075, 0.11, 0.93))
     picture._line(rect, (0.33, 0.36, 0.4, 1), look.px(1), closed=True)
-    _words(x + pad, y + high - pad - look.px(13), title, 13, WHITE)
-    for i, (key, text) in enumerate(zip(rows[:count], texts)):
-        base = y + high - pad - head - line * (i + 1) + look.px(5)
+    _words(x + pad, y + high() - pad - look.px(13), title, 13, WHITE)
+    base = y + high() - pad - head + look.px(5)
+    for key, texts in rows:
         if key.startswith('ring_'):
-            _ring(key, x + pad + look.px(8), base + look.px(5), look.px(6))
-        _words(x + pad + indent, base, text, size, (0.9, 0.92, 0.94, 1))
+            _ring(key, x + pad + look.px(8), base - line + look.px(5), look.px(6))
+        for text in texts:
+            base -= line
+            _words(x + pad + indent, base, text, size, (0.9, 0.92, 0.94, 1))
 
 
 def _words(x, y, text, size, colour):
@@ -131,7 +140,7 @@ def _centred(region, y, text, size, back):
 
 def _draw_corners(context, region, m, wm, hint_side, hint=None):
     """The frame and time in big letters, what is running, the keys card"""
-    text, (x, y, _, _), _ = picture._top_right(region, context.scene)
+    text, (x, y, _, _), (_, button, _, _) = picture._top_right(region, context.scene)
     picture._text(x, y, text, 20, WHITE, PLATE)
     if picture.looping():
         loop, top = picture._loop, region.height - look.px(14) - look.px(31)
@@ -143,7 +152,8 @@ def _draw_corners(context, region, m, wm, hint_side, hint=None):
         picture._text(look.px(14), region.height - look.px(44) - look.px(40), chip, 12, (1, 0.93, 0.7, 1), PLATE)
     if picture.legend_on():
         side = 'right' if hint_side == 'left' else 'left'
-        _draw_legend(region, side, picture._free_hands() and wm.m3ds_tab == 'people', hint)
+        # up to the button that puts it away again
+        _draw_legend(region, side, picture._free_hands() and wm.m3ds_tab == 'people', button - look.px(8), hint)
 
 
 def _draw_safe(frame):
@@ -163,7 +173,7 @@ def _draw_safe(frame):
 
 
 def _draw_marks(region, view, m):
-    """For the open card: where a foot slides, where a person or the camera jumps, the safe areas of a crop card"""
+    """For the problem worked on: where a foot slides, where a person or the camera jumps, the safe areas of a crop card"""
     card = picture._open_card()
     if card is None:
         return
@@ -195,7 +205,7 @@ def _draw_marks(region, view, m):
 
 
 def _draw_gap(context, region, view):
-    """How high the foot of the open card is over the floor, or how deep in it"""
+    """How high the foot of the problem worked on is over the floor, or how deep in it"""
     gap = picture._gap(context)
     if not gap or abs(gap[0]) <= 0.005:
         return
@@ -249,7 +259,7 @@ def _hint(m, wm):
         return ''
     if m.placing:
         return f'hint_place_{m.placing}'
-    if m.lines:
+    if m.matching:
         return 'hint_lines'
     if m.step == 3 and wm.m3ds_tab == 'room' and m.thing in bpy.data.objects:
         return 'hint_thing'
@@ -283,9 +293,11 @@ def _draw_view():
     _draw_flash(region, view, m)
     if look.is_side_by_side() and view.view_perspective == 'CAMERA':
         _draw_side_name(context, region, 'camera_side')
-    if picture._free_hands() and wm.m3ds_ghosts and wm.m3ds_tab == 'people' and not look.is_light():
-        picture._draw_ghosts(region, view)
-    if m.lines and m.step == 3:
+    if picture._free_hands() and wm.m3ds_tab == 'people':
+        if wm.m3ds_ghosts and not look.is_light():
+            picture._draw_ghosts(region, view)
+        picture._draw_pins(region, view)
+    if m.matching:
         picture._draw_lines(region, view)
     side, spot = _draw_hint(region, view, _hint(m, wm))
     if picture._shown():
@@ -418,7 +430,7 @@ def _problem_signs(cards, at, region):
 
 
 def _draw_stretches(at, region, frames, card):
-    """The frames of the open card, or of the change shown, as a band; the name of the problem, with its sign, at the start of each"""
+    """The frames of the problem worked on, or of the change shown, as a band; the name of the problem, with its sign, at the start of each"""
     title = pick(card.title) if card else ''
     shape, colour = picture.SIGNS[picture.kind_of(card) if card else 'other']
     red, high = (*look.BAD, 1), region.height
@@ -440,7 +452,7 @@ def _draw_stretches(at, region, frames, card):
 
 
 def _draw_time():
-    """Seconds; poses (the person asked about as diamonds, the others small and dim); problems by kind; notes; the open card as a band with its name"""
+    """Seconds; poses (the person asked about as diamonds, the others small and dim); problems by kind; notes; the one worked on as a band with its name"""
     from ..ui import pose_frames
 
     context, m = bpy.context, model.now
@@ -460,7 +472,7 @@ def _draw_time():
         picture._tris(triangles, colour)
     if m.progress is not None:
         return
-    card = m.open_card if not m.preview and m.step >= 3 else None
+    card = m.in_hand if not m.preview else None
     frames = m.preview.facts.get('frames', []) if m.preview else card.frames if card else []
     if frames:
         _draw_stretches(at, region, frames, card)

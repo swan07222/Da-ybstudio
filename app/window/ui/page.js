@@ -48,8 +48,8 @@ function problemIn(form, text) {
     if (problem) { problem.textContent = text; problem.hidden = !text; }
 }
 
-/** A row of a list: a shot, a task */
-function row(title, lines, tone, buttons, marks = [], below = []) {
+/** A row of a list: a shot, a task. key: what it is, to be found again; open: what a double click on it does */
+function row(title, lines, tone, buttons, marks = [], below = [], { key = '', open = null } = {}) {
     const symbol = tone === 'good' ? 'check' : tone ? 'warning' : 'cube';
     const badge = make('span', `badge ${tone}`, '', icon(symbol));
     const about = make('div', 'about', '', make('div', 'name', title, ' ', ...marks),
@@ -57,6 +57,14 @@ function row(title, lines, tone, buttons, marks = [], below = []) {
     const item = make('div', 'row', '', badge, about, make('div', 'buttons', '', ...buttons));
     item.setAttribute('role', 'group');
     item.setAttribute('aria-label', title);
+    if (key) item.dataset.row = key;
+    if (open) {
+        item.addEventListener('dblclick', (e) => {
+            if (e.target.closest('button, summary, .history, .todo')) return;
+            getSelection().removeAllRanges(); // the double click chose a word
+            open();
+        });
+    }
     return item;
 }
 

@@ -113,11 +113,13 @@ class NowFile(unittest.TestCase):
         file = self.folder / 'open.json'
         file.write_text(json.dumps({'package': 'p1_t001-1', 'at': 'x', 'card': 'foot_slide', 'frame': 137}), 'utf-8')
         self.assertEqual(
-            nowfile.read_request(self.folder), {'package': 'p1_t001-1', 'card': 'foot_slide', 'frame': 137}
+            nowfile.read_request(self.folder),
+            {'package': 'p1_t001-1', 'card': 'foot_slide', 'frame': 137, 'look': False},
         )
         self.assertFalse(file.exists())
         file.write_text(json.dumps({'package': 'p1_t001-1', 'at': 'x'}), 'utf-8')  # an app that asks for no place
-        self.assertEqual(nowfile.read_request(self.folder), {'package': 'p1_t001-1', 'card': None, 'frame': None})
+        plain = {'package': 'p1_t001-1', 'card': None, 'frame': None, 'look': False}
+        self.assertEqual(nowfile.read_request(self.folder), plain)
         for bad in (
             {'card': '../x'},
             {'card': 'A B'},
@@ -131,9 +133,7 @@ class NowFile(unittest.TestCase):
             {'frame': 10**9},
         ):
             file.write_text(json.dumps({'package': 'p1_t001-1', **bad}), 'utf-8')
-            self.assertEqual(
-                nowfile.read_request(self.folder), {'package': 'p1_t001-1', 'card': None, 'frame': None}, bad
-            )
+            self.assertEqual(nowfile.read_request(self.folder), plain, bad)
         for bad in (
             '[]',
             '{}',

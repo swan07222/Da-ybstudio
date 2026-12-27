@@ -18,7 +18,10 @@ TEXTS = {
         '拖动圆圈：Ctrl 旋转，Alt 上下，Ctrl+Alt 前后',
         'Drag a circle: Ctrl turn, Alt up / down, Ctrl+Alt depth',
     ),
-    'key_joint': ('拖动肘或膝：手脚不动；按住 Alt 一起动', 'Elbow or knee: the hand or foot stays; Alt moves it too'),
+    'key_joint': (
+        '肘或膝：指向它再拖动；按住 Alt 手脚一起动',
+        'Elbow or knee: point and drag; Alt: hand or foot too',
+    ),
     'key_space': ('空格：播放 / 停止', 'Space: play / stop'),
     'key_undo': ('Ctrl+Z：撤销', 'Ctrl+Z: undo'),
     'key_light': ('Shift+L：轻量模式', 'Shift+L: Light mode'),

@@ -2,6 +2,7 @@
 
 import ast
 from pathlib import Path
+import re
 import unittest
 
 from model3d_studio import texts
@@ -121,6 +122,21 @@ class Words(unittest.TestCase):
             zh, en = texts.TEXTS[base + '_about']
             self.assertTrue('改变：' in zh and '保留：' in zh, base)
             self.assertTrue('Changes:' in en and 'Kept:' in en, base)
+
+
+class SameWords(unittest.TestCase):
+    """A shot is called the same in the Studio window and in Blender: with two names for one state people look for a difference"""
+
+    def test_how_far_a_shot_is(self):
+        js = (Path(__file__).resolve().parents[1] / 'app/window/words.js').read_text(
+            'utf-8'
+        )  # the built tool has no window
+        found = re.findall(r"status: \{ (.*?) \}, fromReview: '(.*?)'", js)
+        self.assertEqual(len(found), 2)
+        for (states, fix), at in zip(found, (0, 1)):
+            window = dict(re.findall(r"(\w+): '(.*?)'", states), fix=fix)
+            self.assertEqual(set(window), {'new', 'working', 'problems', 'ready', 'broken', 'fix'})
+            self.assertEqual({key: texts.TEXTS[key][at] for key in window}, window)
 
 
 class Lists(unittest.TestCase):

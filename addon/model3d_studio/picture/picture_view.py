@@ -1,4 +1,4 @@
-"""picture.py's keys, buttons and cards over the picture, playing a problem again and again, and the watch on the open card."""
+"""picture.py's keys, buttons and cards over the picture, playing a problem again and again, and the watch on the problem worked on."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import traceback
 import blf
 import bpy
 import gpu
-from bpy.props import BoolProperty
+from bpy.props import BoolProperty, IntProperty
 from mathutils import Matrix
 
 from .. import look, model
@@ -175,6 +175,74 @@ def listed():
     return ui.listing(model.now)[3]
 
 
+def to_frame(f):
+    """The playhead on a frame of the shot, the nearest one when f is outside. No step for Ctrl+Z, which is for the last edit. Blender
+    works the frame out as it draws, so that a held key or a quick mouse does not run on"""
+    s = bpy.context.scene
+    f = max(s.frame_start, min(s.frame_end, round(f)))
+    if f != s.frame_current:
+        s.frame_float = f
+
+
+class M3DS_OT_frame(Told, bpy.types.Operator):
+    """The frame before or after (Left, Right), the first or the last (with Shift)"""
+
+    bl_idname, bl_label, bl_options = 'm3ds.frame', 'Frame', {'INTERNAL'}
+    by: IntProperty(default=1)
+    end: BoolProperty()
+
+    @classmethod
+    def poll(cls, context):
+        return look.is_simple() and not model.now.holding
+
+    def execute(self, context):
+        s = context.scene
+        to_frame(s.frame_current + self.by if not self.end else s.frame_end if self.by > 0 else s.frame_start)
+        return {'FINISHED'}
+
+
+class M3DS_OT_ruler(Told, bpy.types.Operator):
+    """The ruler of the timeline: the playhead follows the mouse"""
+
+    bl_idname, bl_label, bl_options = 'm3ds.ruler', 'Go to a frame', {'INTERNAL', 'BLOCKING', 'GRAB_CURSOR_X'}
+
+    @classmethod
+    def poll(cls, context):
+        area = context.area
+        return look.is_simple() and area is not None and area.type == 'DOPESHEET_EDITOR' and not model.now.holding
+
+    def invoke(self, context, event):
+        context.window_manager.modal_handler_add(self)
+        return self._follow(context, event)
+
+    def modal(self, context, event):
+        if event.type == 'MOUSEMOVE':
+            return self._follow(context, event)
+        ends = event.type == 'LEFTMOUSE' and event.value == 'RELEASE' or event.type in ('ESC', 'RIGHTMOUSE')
+        return {'FINISHED'} if ends else {'RUNNING_MODAL'}
+
+    def _follow(self, context, event):
+        to_frame(context.region.view2d.region_to_view(event.mouse_region_x, event.mouse_region_y)[0])
+        return {'RUNNING_MODAL'}
+
+
+def _choosing():
+    """May another problem be taken now: in the list, or with the tools of Fix on screen"""
+    m = model.now
+    busy = m.preview or m.holding or m.placing or m.progress is not None or m.compare is not None
+    return look.is_simple() and (m.showing_cards or m.step == 3) and not busy
+
+
+def _take(i):
+    """Another problem is opened in the list; with the tools on screen it is the one worked on from now on"""
+    from .. import work
+
+    if model.now.showing_cards:
+        bpy.ops.m3ds.card(n=i, open='')
+    else:
+        work.take(i)
+
+
 class M3DS_OT_problem(Told, bpy.types.Operator):
     """Next problem (N) or the one before (Shift+N)"""
 
@@ -184,39 +252,37 @@ class M3DS_OT_problem(Told, bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        m = model.now
-        return (
-            look.is_simple()
-            and m.showing_cards
-            and len(m.cards) > 1
-            and m.progress is None
-            and not m.preview
-            and not m.holding
-            and m.compare is None
-        )
+        return _choosing() and len(model.now.cards) > (1 if model.now.showing_cards else 0)
 
     def execute(self, context):
         m, shown = model.now, listed()
-        if len(shown) < 2 or m.card not in shown:
+        at = next((k for k, i in enumerate(shown) if m.cards[i] is m.in_hand), None)
+        if not shown or m.showing_cards and (at is None or len(shown) < 2):
             return {'CANCELLED'}
-        at = shown.index(m.card)
-        bpy.ops.m3ds.card(n=shown[(at - 1 if self.back else at + 1) % len(shown)], open='')
+        if at is None:  # nothing is worked on yet: the first, or the last
+            at = 0 if self.back else -1
+        _take(shown[(at - 1 if self.back else at + 1) % len(shown)])
         return {'FINISHED'}
 
 
-def _range():
-    """The frames to play again and again: the red stretch the playhead is in (else the open card's first one), at least 12 frames; the whole shot without a card"""
-    m, scene = model.now, bpy.context.scene
-    card = m.open_card if m.showing_cards and not m.preview else None
-    runs = picture.runs_of(card.frames) if card else []
+def stretch(card, least=1):
+    """(first, last) of the frames in a row that a problem is on: those at the playhead, or nearest to it. At least so many frames, as far
+    as the shot goes; None when the problem names no frame"""
+    scene = bpy.context.scene
+    here, runs = scene.frame_current, picture.runs_of(card.frames) if card else []
     if not runs:
-        return scene.frame_start, scene.frame_end
-    here = scene.frame_current if card.frame is None or scene.frame_current in card.frames else card.frame
-    a, b = next((r for r in runs if r[0] <= here <= r[1]), runs[0])
-    if b - a < 11:
-        extra = (12 - (b - a)) // 2 + 1
+        return None
+    a, b = min(runs, key=lambda r: max(r[0] - here, here - r[1], 0))
+    if b - a + 1 < least:
+        extra = (least - (b - a)) // 2 + 1
         a, b = a - extra, b + extra
     return max(scene.frame_start, a), min(scene.frame_end, b)
+
+
+def _range():
+    """The frames to play again and again: those of the problem worked on, at least 12; the whole shot without one"""
+    m, scene = model.now, bpy.context.scene
+    return not m.preview and stretch(m.in_hand, 12) or (scene.frame_start, scene.frame_end)
 
 
 def toggle_loop(slow):
@@ -240,7 +306,7 @@ def toggle_loop(slow):
         'slow': slow,
         'start': scene.frame_current,
         'frame': a,
-        'here': (m.card if m.showing_cards else None, m.step),
+        'here': (id(m.in_hand), m.step),
     }
     scene.frame_set(a)
     if not bpy.app.timers.is_registered(_loop_tick):
@@ -262,7 +328,7 @@ def stop_loop(back=False):
 
 
 def _loop_tick():
-    """Step the playhead through the frames; anything else that moves the playhead, or a change of card or step, ends it"""
+    """Step the playhead through the frames; anything else that moves the playhead, or a change of problem or step, ends it"""
     now = picture._loop
     if now is None:
         return None
@@ -274,7 +340,7 @@ def _loop_tick():
         or m.holding
         or m.progress is not None
         or not look.is_simple()
-        or now['here'] != (m.card if m.showing_cards else None, m.step)
+        or now['here'] != (id(m.in_hand), m.step)
     ):
         stop_loop(False)
         return None
@@ -358,26 +424,18 @@ class M3DS_OT_keys(Told, bpy.types.Operator):
 
 
 class M3DS_OT_range(Told, bpy.types.Operator):
-    """A click on a red stretch of the timeline opens its card, or goes to that frame when it is the open one"""
+    """A click on a red stretch of the timeline opens its card, or goes to that frame when it is the open one. With the tools on screen the
+    problem is taken in hand instead"""
 
     bl_idname, bl_label, bl_options = 'm3ds.range', 'Open the problem', {'INTERNAL'}
 
     @classmethod
     def poll(cls, context):
-        m = model.now
-        return (
-            look.is_simple()
-            and context.area is not None
-            and context.area.type == 'DOPESHEET_EDITOR'
-            and m.showing_cards
-            and m.progress is None
-            and not m.preview
-            and not m.holding
-        )
+        return context.area is not None and context.area.type == 'DOPESHEET_EDITOR' and _choosing()
 
     def invoke(self, context, event):
         m, region = model.now, context.region
-        if event.mouse_region_y > region.height - look.px(30):  # the ruler on top is Blender's own: it sets the frame
+        if event.mouse_region_y > region.height - look.px(30):  # the ruler on top: it sets the frame
             return {'PASS_THROUGH'}
         view = region.view2d
         f = view.region_to_view(event.mouse_region_x, event.mouse_region_y)[0]
@@ -388,14 +446,14 @@ class M3DS_OT_range(Told, bpy.types.Operator):
         if not near:
             return {'PASS_THROUGH'}
         i = min(near)[1]
-        if i == m.card:
+        if m.cards[i] is m.in_hand:
             context.scene.frame_set(max(context.scene.frame_start, min(context.scene.frame_end, round(f))))
         else:
-            bpy.ops.m3ds.card(n=i, open='')
+            _take(i)
         return {'FINISHED'}
 
 
-# ---------- Watching the open card: the timeline's zoom, lines over the picture, a big scene ----------
+# ---------- Watching the problem worked on: the timeline's zoom, lines over the picture, a big scene ----------
 
 
 def _card_key(card):
@@ -403,7 +461,7 @@ def _card_key(card):
 
 
 def _make_marks(card):
-    """The lines for the open card, worked out here and not while drawing: {'key', 'paths': [[world points]], 'label'}"""
+    """The lines for a problem, worked out here and not while drawing: {'key', 'paths': [[world points]], 'label'}"""
     scene = bpy.context.scene
     _, rig = picture.person()
     paths, label = [], ''
@@ -438,8 +496,8 @@ def _marks_of(card):
 
 
 def _open_card():
-    m = model.now
-    return m.open_card if m.showing_cards and not m.preview else None
+    """The problem the picture is about now"""
+    return model.now.in_hand if not model.now.preview else None
 
 
 _errors = set()  # the errors of the drawing and the watch already printed: each once, not on every redraw
@@ -456,7 +514,7 @@ def _once(where):
 
 
 def _watch():
-    """Every half second: when another card is opened, show its frames in the timeline and work out its lines; and look at the size
+    """Every half second: when another problem is opened, show its frames in the timeline and work out its lines; and look at the size
     of the scene. It must never raise: Blender would drop the timer for the rest of the session"""
     try:
         return _watch_once()
@@ -480,6 +538,7 @@ def _watch_once():
         id(m.cards),
         card.id if card else None,
         card.frame if card else None,
+        m.showing_cards,
         m.progress is None,
         bool(m.preview),
     )
@@ -495,7 +554,7 @@ def _watch_once():
     if key != picture._seen:
         picture._seen = key
         if not m.preview and m.progress is None:
-            if card and card.frames:
+            if card and card.frames and m.showing_cards:  # with the tools on screen the whole shot stays in reach
                 look.show_frames(min(card.frames), max(card.frames))
             elif m.step >= 2:
                 look.show_all_frames()

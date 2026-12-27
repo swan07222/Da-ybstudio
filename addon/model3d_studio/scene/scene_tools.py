@@ -20,7 +20,7 @@ from .camera_tools import is_moving as is_moving, match as match, move_camera as
 from .camera_tools import optical_center as optical_center, rays as rays, span_weights as span_weights
 from .camera_tools import start_lines as start_lines, to_picture as to_picture
 from .fcurves import curves
-from .geometry import bottom as bottom, box_of
+from .geometry import bottom as bottom, box_of, parts as parts
 
 KIND, SIZE = 'm3ds_kind', 'm3ds_size'
 MIN, GRID = 0.05, 0.05  # metres
@@ -272,42 +272,104 @@ def people_names():
     }
 
 
-def movable(o, people=None):
-    """A part of the room that may be moved by hand. people: people_names(), when the caller already has it (it is asked for many
-    objects in a row, also while drawing)"""
-    return (
-        o.type == 'MESH'
-        and not curves(o)
-        and o.parent is None
-        and o.library is None
-        and o.name not in (people_names() if people is None else people)
+def _up(o):
+    """An object, and what it hangs on up to the outermost"""
+    while o is not None:
+        yield o
+        o = o.parent
+
+
+def holders():
+    """The names of the cameras, and of everything a person or a camera hangs on. None of it is a thing of the room: many files have all
+    their objects under one, and that one takes the people and the camera along"""
+    from .. import model
+
+    people = [o for p in model.now.people if (o := bpy.data.objects.get(p.object))]
+    cameras = [o for o in bpy.context.scene.objects if o.type == 'CAMERA']
+    return {x.name for o in (*cameras, *(p.parent for p in people)) for x in _up(o)}
+
+
+def thing_of(o, held=None):
+    """The whole thing an object is a part of: the outermost it hangs on, but nothing that a person or a camera hangs on too"""
+    held = holders() if held is None else held
+    while o.parent is not None and o.parent.library is None and o.parent.name not in held:
+        o = o.parent
+    return o
+
+
+def is_still(*objects):
+    """None of them moves in the shot, by itself or with something it hangs on"""
+    return not any(
+        curves(x) or x.constraints or any(m.type == 'ARMATURE' for m in x.modifiers)
+        for x in {x for o in objects for x in _up(o)}
     )
 
 
-def draggable(o, people=None):
+def _loose(o, people, held):
+    """Neither a part of a person or of another thing, nor what a person or a camera hangs on. It may hang on what holds the whole scene, when
+    that stands still"""
+    people = people_names() if people is None else people
+    held = holders() if held is None else held
+    free = o.parent is None or o.parent.name in held and is_still(o.parent)
+    return free and o.library is None and o.name not in people and o.name not in held
+
+
+def movable(o, people=None, held=None):
+    """A thing of the room that may be moved, turned, copied and put down by hand: one mesh, or an object with meshes on it. people:
+    people_names(), held: holders(), when the caller already has them (it is asked for many objects in a row, also while drawing)"""
+    made = o.type == 'MESH' or o.type == 'EMPTY' and any(x.type == 'MESH' for x in o.children_recursive)
+    return made and not curves(o) and _loose(o, people, held)
+
+
+def things(people=None):
+    """{thing: its meshes, as parts()} of all that movable() allows, found in one go"""
+    people, held, found = people_names() if people is None else people, holders(), {}
+    for o in bpy.context.scene.objects:
+        if o.type == 'MESH' and o.name not in people:
+            found.setdefault(thing_of(o, held), []).append(o)
+    return {
+        o: [x for x in meshes if not x.hide_render and x.visible_get()] or meshes
+        for o, meshes in found.items()
+        if not curves(o) and _loose(o, people, held)
+    }
+
+
+def draggable(o, people=None, held=None):
     """What the X, Y and Z arrows may move: anything of the room that is not part of a person, also the camera, a light, and things that
-    move by themselves (then their whole path moves). Every wall, door and piece of furniture of the starter file is one. people: as for movable"""
-    if (
-        o is None
-        or o.library is not None
-        or o.parent is not None
-        or o.type not in ('MESH', 'CAMERA', 'LIGHT', 'EMPTY', 'CURVE')
-    ):
+    move by themselves (then their whole path moves). Every wall, door and piece of furniture of the starter file is one. people, held: as
+    for movable"""
+    if o is None or o.type not in ('MESH', 'CAMERA', 'LIGHT', 'EMPTY', 'CURVE'):
         return False
     if not o.visible_get() or o.name.startswith('WGT'):  # a rig's hidden handle shapes are not things
         return False
-    return o.name not in (people_names() if people is None else people)
+    return o.parent is None and o.library is None if o.type == 'CAMERA' else _loose(o, people, held)
 
 
-def size_of(o):
-    lo, hi = box_of(o)
+def own_way(o, way):
+    """A way in the room as a change of an object's location: another one when it hangs on something turned or scaled"""
+    if o.parent is None:
+        return way.copy()
+    if o.parent_type == 'OBJECT':
+        space = o.parent.matrix_world @ o.matrix_parent_inverse
+    else:
+        space = o.matrix_world @ o.matrix_basis.inverted_safe()
+    return space.to_3x3().inverted_safe() @ way
+
+
+def slide(o, way):
+    """Move an object by a way in the room"""
+    o.location += own_way(o, way)
+
+
+def size_of(o, meshes=None):
+    lo, hi = box_of(o, meshes)
     return [(hi[i] - lo[i]) * o.matrix_world.col[i].to_3d().length for i in range(3)]
 
 
 def stretch(o, axis, side, metres):
-    """Give a thing another size along one of its axes; the opposite face stays"""
+    """Give a thing of one mesh another size along one of its axes; the opposite face stays"""
     metres = max(MIN, metres)
-    lo, hi = box_of(o)
+    lo, hi = box_of(o, [o])
     long = o.matrix_world.col[axis].to_3d().length
     old = hi[axis] - lo[axis]
     if o.get(KIND):
@@ -325,7 +387,7 @@ def stretch(o, axis, side, metres):
             new.name = name
         o[SIZE] = size
         if axis < 2:
-            o.location += o.matrix_world.to_3x3().col[axis] * (size[axis] - old) / 2 * side
+            slide(o, o.matrix_world.to_3x3().col[axis] * (size[axis] - old) / 2 * side)
     elif old > 1e-6:
         if o.data.users > 1:
             o.data = o.data.copy()
@@ -339,13 +401,17 @@ def stretch(o, axis, side, metres):
 
 
 def turn_upright(o, angle):
-    """Turn a thing about the world's upright line through its own place, whatever way its rotation is kept (Euler, quaternion, axis)"""
+    """Turn a thing about the world's upright line through the middle of its box, whatever way its rotation is kept (Euler, quaternion,
+    axis). Its own zero point can lie metres away from it"""
+    m = o.matrix_world.copy()
+    lo, hi = box_of(o)
+    at = Matrix.Translation(m @ ((lo + hi) / 2))
+    turned = at @ Matrix.Rotation(angle, 4, 'Z') @ at.inverted() @ m
     if o.rotation_mode == 'XYZ' and o.parent is None:
         o.rotation_euler.z += angle
+        o.location.xy += (turned.translation - m.translation).xy
     else:
-        m = o.matrix_world.copy()
-        at = Matrix.Translation(m.translation)
-        o.matrix_world = at @ Matrix.Rotation(angle, 4, 'Z') @ at.inverted() @ m
+        o.matrix_world = turned
 
 
 def under_ray(scene, depsgraph, eye, way, skip):

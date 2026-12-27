@@ -6,11 +6,11 @@ from __future__ import annotations
 import bpy
 from mathutils import Vector
 
-from .. import flow, model, work
+from .. import flow, model, picture, work
 from ..scene import pose_tools as P, scene_tools as S
 from ..work.desk import op, pair, prop, words
 from ..cards import frames_text
-from ..texts import pick
+from ..texts import pick, t
 from ..ui import _cached
 from ..work.editing import dependents, handle_name, suspect_point
 from .ui_parts import PAGE_OF, act, between
@@ -193,16 +193,16 @@ def framing(layout, wm, m):
 def issue_link(layout, card):
     span = frames_text(card.frames or ([card.frame] if card.frame is not None else []))
     label = (span + ' · ' if span else '') + pick(card.title)
-    op(layout, 'issue', label, label, 0, 'ERROR')
+    op(layout, 'issue', label, label, 0, 'ERROR' if card.level == 'fail' else 'INFO')
 
 
 def tools(layout, context, m):
-    """The problem being fixed, over the tools: always on screen. A note is none, and an open one may be no card any more"""
-    card = m.open_card
-    if card is None or card.level != 'fail':
-        card = next(iter(m.to_fix), None)
-    if flow.job and card:
-        issue_link(layout, card)
+    """Over the tools and over each of their pages: the way back to the problem worked on, and what is pinned of the person, to let it go"""
+    if flow.job and m.in_hand:
+        issue_link(layout, m.in_hand)
+    rig = work.who()[1] if context.window_manager.m3ds_tab == 'people' else None
+    for limb in m.pins.get(rig.name, {}) if rig else ():
+        act(layout, '', 'unpin', limb, text=t('unpin', limb=handle_name(limb)), icon='UNPINNED')
 
 
 TABS = {  # the drawers of each tab: (drawer, its name)
@@ -244,7 +244,9 @@ def surface(box):
     target_field(box)
     op(box, 'align', *pair('adv_align'))
     prop(box, 'cm', *pair('adv_raise_cm'))
-    words(box, *pair('adv_on_top', names=', '.join(x.name for x in dependents(o, S.people_names()))))
+    # asked on every redraw, and all things of the room are measured for it
+    on_top = _cached('on_top', (picture._changes[0], o.name), lambda: [x.name for x in dependents(o)])
+    words(box, *pair('adv_on_top', names=', '.join(map(work.thing_name, on_top))))
     row = box.row()
     op(row, 'carry', *pair('adv_only_this'), 'one')
     op(row, 'carry', *pair('adv_carry'), 'all')

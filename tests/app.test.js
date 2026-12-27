@@ -131,14 +131,19 @@ test('one Blender: a window opened again finds the one running, also from its he
     const ends = [];
     assert.equal(lib.openBlender(root, '', { start: () => (child = fake()), check: () => false, onExit: (failed) => ends.push(failed) }), 'started');
     assert.equal(again().openBlender(root, 'practice', { start: fake, check: (n) => n === 4242 }), 'asked');
+    const beat = path.join(root, 'tmp', 'studio-status.json');
+    put(beat, JSON.stringify({ pid: 4242, at: new Date().toISOString(), shot: 'a-1' }));
     child.emit('exit', 11);
-    assert.deepEqual([ends, fs.existsSync(pid)], [[true], false]);
-    put(path.join(root, 'tmp', 'studio-status.json'), JSON.stringify({ pid: 77 }));
+    assert.deepEqual([ends, fs.existsSync(pid), fs.existsSync(beat)], [[true], false, false], 'what it said last does not make the shot look open');
+    lib.openBlender(root, '', { start: () => (child = fake()), check: () => false });
+    put(beat, JSON.stringify({ pid: 77 }));
+    child.emit('exit', 0);
+    assert.equal(fs.existsSync(beat), true, 'of another Blender: it stays');
     assert.equal(again().openBlender(root, '', { start: fake, check: (n) => n === 77 }), 'asked');
     assert.equal(again().openBlender(root, '', { start: fake, check: () => false }), 'started');
-    assert.equal(started, 2);
+    assert.equal(started, 3);
     assert.equal(again().running(root), false, 'this very process number is no Blender');
-    put(path.join(root, 'tmp', 'studio-status.json'), JSON.stringify({ pid: process.pid }));
+    put(beat, JSON.stringify({ pid: process.pid }));
     assert.equal(again().running(root), false, 'node is no Blender');
 });
 
@@ -284,4 +289,79 @@ test('OneDrive is noticed; the window\'s log stays small and goes into the help 
     assert.equal(sizes.length, 2);
     assert.ok(Math.max(...sizes) < 300e3);
     assert.match(fs.readFileSync(lib.plainHelp(root, ''), 'utf8'), /line 499/);
+});
+
+test('back to the version before, and forth again, without running anything of the tool; the window does not put the left one in again', async (t) => {
+    const root = tmp();
+    const at = (...rel) => path.join(root, 'app', ...rel);
+    const read = (...rel) => fs.readFileSync(at(...rel), 'utf8');
+    const make = (tool, more = {}) => {
+        const from = source(tool);
+        put(path.join(from, 'addon', 'a.py'), tool);
+        put(path.join(from, 'version.json'), JSON.stringify({ tool, bundleRevision: 1, blender: '5.3.0', sha256: { 'addon/a.py': '', 'ffmpeg/x.exe': '' }, sizes: { 'studio.py': 9 }, ...more }));
+        return from;
+    };
+    await lib.setup(root, make('1.0.0'));
+    assert.equal(lib.before(root), null);
+    await assert.rejects(lib.goBack(root), (e) => /no earlier version/.test(e.en));
+    const bad = make('1.0.1');
+    await lib.setup(root, bad);
+    put(at('studio.py'), 'raise SystemExit(1)'); // the reason to go back
+    put(at('settings', 'blender.txt'), 'kept');
+    assert.deepEqual(lib.before(root), { tool: '1.0.0', bundleRevision: 1, newer: false });
+    put(path.join(root, 'tmp', 'studio-status.json'), JSON.stringify({ pid: 77 }));
+    await assert.rejects(lib.goBack(root, { check: (pid) => pid === 77 }), (e) => /close Blender/.test(e.en));
+    fs.rmSync(path.join(root, 'tmp', 'studio-status.json'));
+    assert.equal(await lib.goBack(root), '1.0.0');
+    assert.deepEqual([read('studio.py'), read('addon', 'a.py'), read('previous', 'addon', 'a.py'), read('settings', 'blender.txt'), left(root)], ['# 1.0.0.1', '1.0.0', '1.0.1', 'kept', []]);
+    assert.equal(await lib.setup(root, bad), false, 'not put in again behind the person\'s back');
+    assert.deepEqual(lib.before(root), null, 'the broken file is not of the size it should have');
+    put(at('previous', 'studio.py'), '# 1.0.1.1');
+    assert.deepEqual(lib.before(root), { tool: '1.0.1', bundleRevision: 1, newer: true });
+    // a full disk half way: the version in use stays whole
+    const real = fs.promises.rename;
+    t.mock.method(fs.promises, 'rename', (from, to) => (path.basename(from) === '.update-new-version.json' ? Promise.reject(Object.assign(new Error('full'), { code: 'ENOSPC' })) : real(from, to)));
+    await assert.rejects(lib.goBack(root), /full/);
+    t.mock.restoreAll();
+    assert.deepEqual([read('studio.py'), read('previous', 'addon', 'a.py'), left(root)], ['# 1.0.0.1', '1.0.1', []]);
+    assert.equal(await lib.goBack(root), '1.0.1');
+    assert.equal(await lib.setup(root, make('1.0.2')), true, 'a newer one goes in as ever');
+    fs.rmSync(at('previous', 'addon', 'a.py'));
+    assert.equal(lib.before(root), null, 'files are missing');
+    put(at('previous', 'version.json'), JSON.stringify({ tool: '1.0.1', blender: '5.2.0' }));
+    assert.equal(lib.before(root), null, 'it needs another Blender');
+});
+
+test('the address of Blender\'s installer comes from the version the tool is made for', () => {
+    const root = tmp();
+    const page = (blender) => { put(path.join(root, 'app', 'version.json'), JSON.stringify({ blender })); return lib.blenderPage(root); };
+    assert.equal(page('5.3.0'), 'https://download.blender.org/release/Blender5.3/blender-5.3.0-windows-x64.msi');
+    for (const bad of ['', '5.3', '../../x', '5.3.0/../x', 5]) assert.equal(page(bad), 'https://www.blender.org/download/', String(bad));
+});
+
+test('what Blender does now: which shot is open, how far a check is; an old heartbeat counts for nothing', () => {
+    const root = tmp();
+    const beat = (facts, at = new Date()) => { put(path.join(root, 'tmp', 'studio-status.json'), JSON.stringify({ at: at.toISOString(), ...facts })); return lib.blenderNow(root); };
+    const nothing = { open: false, shot: null, look: null, step: null, busy: null, progress: null, error: null };
+    assert.deepEqual(lib.blenderNow(root), nothing);
+    assert.deepEqual(beat({ shot: 'a-1', busy: 'check', progress: 0.429 }), { ...nothing, open: true, shot: 'a-1', busy: 'check', progress: 42 });
+    assert.deepEqual(beat({ look: 'a-1', busy: null, progress: 0.4 }), { ...nothing, open: true, look: 'a-1' });
+    assert.deepEqual(beat({ shot: 5, busy: {}, progress: 'x' }), { ...nothing, open: true });
+    // why no shot is open, in its words; beside an open one it is about something else
+    const error = { zh: '工具文件夹的路径太长。', en: 'The path of the tool folder is too long.' };
+    assert.deepEqual(beat({ step: 'choose', error }), { ...nothing, open: true, step: 'choose', error });
+    assert.deepEqual([beat({ shot: 'a-1', error }).error, beat({ error: { zh: 5 } }).error, beat({ error: 'x' }).error], [null, null, null]);
+    assert.deepEqual(beat({ shot: 'a-1' }, new Date(Date.now() - 60e3)), nothing);
+});
+
+test('a shot opened only to be looked at says so to Blender', async () => {
+    const root = tmp();
+    await lib.setup(root, source('1.0.0'));
+    const programs = tmp();
+    put(path.join(programs, '5.3', 'x'));
+    put(path.join(programs, 'blender.exe'));
+    lib.chooseBlender(root, path.join(programs, 'blender.exe'));
+    put(path.join(root, 'tmp', 'studio-status.json'), JSON.stringify({ pid: 77 }));
+    const wish = (more) => { lib.openBlender(root, 'a-1', { check: (pid) => pid === 77, ...more }); return JSON.parse(fs.readFileSync(path.join(root, 'app', 'settings', 'open.json'), 'utf8')); };
+    assert.deepEqual([wish({ look: true }), wish({})], [{ package: 'a-1', look: true }, { package: 'a-1' }]);
 });

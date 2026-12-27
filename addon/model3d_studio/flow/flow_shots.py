@@ -10,7 +10,7 @@ import traceback
 
 import bpy
 
-from .. import checks, jobs, model, selftest, upload
+from .. import checks, jobs, model, notes, selftest, upload
 from ..packcheck import Stop
 from .. import flow
 
@@ -160,6 +160,8 @@ def _new_notes():
     for i, s in enumerate(m.shots):
         if s.job and s.job.folder == j.folder:
             m.shots[i] = _shot(s.job)
+    # a request that comes again is open again, as the window writes it too (files.review), whoever is first
+    m.local['notes'] = notes.asked_again(j.state.get('notes'), j.notes)
     if not (m.preview or m.compare or m.progress):
         work.tell('sent_back_now')
     return True

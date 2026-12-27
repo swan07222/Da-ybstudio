@@ -13,6 +13,54 @@ const { WRONG, codeKey, heard } = require('./protocol');
 const { isObject, readKept, writeJson } = require('./storage');
 const { sha256, fetchFile, canFetch } = require('./transfer');
 
+const AGAIN = new Set(['network', 'strange', 'failed', 'disk']); // the owner's PC did not take it now; asked again, it may
+
+/** Workspaces this PC left while their owner's PC was off. It is told at the next chance: until then it keeps the tasks for this person */
+class Left {
+    /** file: app/settings/workspace-left.json */
+    constructor(file, { every = 60e3, keep = 60 * 24 * 3600e3 } = {}) {
+        Object.assign(this, { file, every, keep });
+        const kept = readKept(file, Array.isArray) || [];
+        this.list = kept.filter((w) => isObject(w) && [w.id, w.host, w.token].every((v) => typeof v === 'string' && v) && Number.isInteger(w.port) && Number.isFinite(w.at));
+        this.next = 0;
+        this.telling = null;
+    }
+
+    save() {
+        if (this.list.length) { writeJson(this.file, this.list); return; }
+        for (const f of [this.file, `${this.file}.bak`]) fs.rmSync(f, { force: true });
+    }
+
+    add(one) { if (one) { this.list = [...this.list.filter((w) => w.id !== one.id), one]; this.next = 0; this.save(); } }
+
+    /** This PC is in that workspace again: what was to be said is not true any more */
+    drop(id) { if (this.list.some((w) => w.id === id)) { this.list = this.list.filter((w) => w.id !== id); this.save(); } }
+
+    /** Those that can be reached now are told; asked again too soon, nothing happens */
+    tell() {
+        if (!this.telling && this.list.length && Date.now() >= this.next) {
+            this.telling = this.say().finally(() => { this.telling = null; this.next = Date.now() + this.every; });
+        }
+        return this.telling || Promise.resolve();
+    }
+
+    async say() {
+        let there = null; // the owner's PC may have another address today
+        for (const w of [...this.list]) {
+            let done = Date.now() - w.at > this.keep;
+            for (let i = 0; i < 2 && !done; i++) {
+                try { await call(w, 'POST', '/leave'); done = true; } catch (e) { done = !AGAIN.has(e.code); }
+                if (done || i) break;
+                there ||= await find();
+                const now = there.find((x) => x.id === w.id);
+                if (!now || (now.host === w.host && now.port === w.port)) break;
+                Object.assign(w, { host: now.host, port: now.port });
+            }
+            if (done) this.drop(w.id);
+        }
+    }
+}
+
 class Member {
     /** file: app/settings/workspace.json. pc: this PC's own hidden number */
     constructor(file, { pc, onChange = () => {} }) {
@@ -20,7 +68,7 @@ class Member {
         this.pc = pc;
         this.onChange = onChange;
         this.state = readKept(file, (s) => isObject(s) && [s.token, s.host, s.id].every((v) => typeof v === 'string' && v));
-        if (this.state) for (const k of ['waiting', 'notes']) if (!isObject(this.state[k])) this.state[k] = {};
+        if (this.state) for (const k of ['waiting', 'notes', 'sent']) if (!isObject(this.state[k])) this.state[k] = {};
         // what the owner's PC said last: its tasks are kept over a restart, so they are there while it is off
         const kept = this.state && heard(readJson(this.lastFile));
         this.last = kept && kept.id === this.state.id ? { ...kept, members: [] } : null;
@@ -44,13 +92,17 @@ class Member {
 
     async join({ host, port, code, name }) {
         const r = await call({ host, port, key: codeKey(code) }, 'POST', '/join', { json: { name: clean(name, 40), pc: this.pc } });
-        this.state = { host, port, id: r.id, name: r.name, token: r.token, waiting: {}, notes: {} };
+        this.state = { host, port, id: r.id, name: r.name, token: r.token, waiting: {}, notes: {}, sent: {} };
         this.save();
     }
 
+    /** → null, or, when the owner's PC could not be told now, what it takes to tell it later (Left) */
     async leave() {
-        try { await call(this.state, 'POST', '/leave'); } catch (_) { /* the owner can remove a member who is gone */ }
+        const { id, name, host, port, token } = this.state;
+        let later = null;
+        try { await call(this.state, 'POST', '/leave'); } catch (e) { if (AGAIN.has(e.code)) later = { id, name, host, port, token, at: Date.now() }; }
         this.forget();
+        return later;
     }
 
     forget() {
@@ -78,6 +130,7 @@ class Member {
         }
         this.state.name = this.last.name;
         this.keepLast();
+        for (const id of Object.keys(this.state.sent)) if (!this.last.tasks.some((t) => t.id === id && t.mine)) delete this.state.sent[id];
         for (const t of this.last.tasks) {
             if (!t.mine || t.status !== 'returned' || this.state.notes[t.id] === t.round) continue;
             const r = this.retry.get(`notes ${t.id}`);
@@ -129,7 +182,7 @@ class Member {
     }
 
     /** Finished work, kept in the list until the owner's PC has it: { file, size, sha256, checked, score } */
-    queue(id, work) { this.state.waiting[id] = work; this.retry.delete(id); this.save(); }
+    queue(id, work) { this.state.waiting[id] = { ...work, at: Date.now() }; this.retry.delete(id); this.save(); }
 
     /** It waits no more: the owner's PC has it, or will not have it */
     drop(id) { delete this.state.waiting[id]; this.retry.delete(id); this.save(); }
@@ -169,11 +222,13 @@ class Member {
                     first = first || e;
                     continue;
                 }
-                if (this.state) this.drop(id);
+                if (!this.state) return first;
+                this.state.sent[id] = { sha256: w.sha256, at: w.at || 0 }; // to tell work that comes back and is sent again as it was
+                this.drop(id);
             }
             return first;
         } finally { this.sending = false; }
     }
 }
 
-module.exports = { Member };
+module.exports = { Member, Left };
