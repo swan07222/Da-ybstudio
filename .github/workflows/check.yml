@@ -52,6 +52,9 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}/addon
           PYTHONUTF8: '1'
+          # The runner's own TEMP is a short path (RUNNER~1); Studio works with full ones, and the tests compare the two
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: >-
           python -m pip install numpy &&
           python -m unittest -v test_texts test_ui_texts test_cards test_guide test_bodies test_checks_tools test_colours test_files
