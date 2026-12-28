@@ -30,7 +30,8 @@ carries the build made here, and looks for this folder next to its own (or in `Y
 and holds the local workspace. By itself it uses the internet for one thing only, looking for its own new version, and that can be
 switched off. Blender is **not** inside: **Get Blender 5.3** opens the installer on blender.org in the browser, and Studio finds Blender in
 its usual place (or choose `blender.exe` in the window). The fixing itself still happens in Blender through the `model3d_studio` add-on,
-which Studio starts with its own settings and never installs into your Blender.
+which Studio starts with its own settings and never installs into your Blender. Closing Studio leaves Blender open with the work in it
+(`app/studio/running.js` starts it on its own); Studio finds it again when it starts.
 
 - **The list** says what to do next: **Waiting for you** at the side (returned, ready to submit, to be looked at, finished and not exported),
   what to fix first in a shot that did not pass, and which shot is open in Blender and how far its check is. The heartbeat
@@ -78,11 +79,11 @@ which Studio starts with its own settings and never installs into your Blender.
   `models/.trash`.
 - **Automatic updates** (`app/studio/release.js`, `app/main/update.js`). 15 seconds after the start and every 6 hours Studio reads the notice at
   `updates` in [package.json](package.json), fetches a newer installer in the background and runs it silently when the window is closed, or
-  at once with **Restart and update**. A notice can name the hours over which the version reaches the PCs, each at its own time
+  at once with **Restart and update**. While Blender is open the new tool files wait until it is closed. A notice can name the hours over which the version reaches the PCs, each at its own time
   (`turnOf`), so a mistake can be put right before everyone has it; **Help > Check for updates** does not wait. File > Settings switches
   automatic updates off. The notice must be
   signed with the key of the offline updates, and the file must match it, before anything is run. A download goes on where it broke; an
-  installer that changed nothing twice is not run again by itself; a version for another Blender is only told of. Nothing about the person
+  installer that changed nothing twice is not run again by itself; installers that did their work are deleted; a version for another Blender is only told of. Nothing about the person
   or their shots is sent, but the server sees the PC's network address, as with any download. Blender itself still never goes online.
 - **Help > Go back to …** changes to the version in `app/previous` and forth again (`setup.goBack`), also when the tool here cannot start.
   It writes `app/settings/stay.json`, so the window does not put the same version in again. After an update or going back Blender closes and

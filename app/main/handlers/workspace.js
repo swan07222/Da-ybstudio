@@ -5,20 +5,38 @@
 const { clipboard, shell } = require('electron');
 const path = require('path');
 const { problem } = require('../../common/errors');
+const { clean } = require('../../common/names');
 const { addAll } = require('../adding');
 const { choose, sure, show } = require('../dialogs');
 const { OPENS, openBlender } = require('../opening');
 const { state, pick, signal, ask } = require('../state');
-const { id } = require('./checked');
+const { id, needBlender } = require('./checked');
 
 const own = () => { if (!state.session.host) throw new Error('not the owner'); return state.session.host; };
 const joined = () => { if (!state.session.host && !state.session.member) throw new Error('no workspace'); return state.session; };
 
+/** The name typed in the dialog, when this person had none yet: said there when it is empty */
+async function takeName(me) {
+    if (me) await state.session.setName(me);
+    if (!state.session.pc.name) throw problem('请写上你的名字。', 'Write your name.');
+}
+
 module.exports = {
     setName: (name) => state.session.setName(name),
-    async create(name, me = '') { if (me) await state.session.setName(me); await state.session.create(name); state.roomTrouble = null; return {}; },
+    async create(name, me = '') {
+        await takeName(me);
+        if (!clean(name)) throw problem('请写上工作区的名称。', 'Write a name for the workspace.');
+        await state.session.create(name);
+        state.roomTrouble = null;
+        return {};
+    },
     find: () => state.session.find(),
-    async join(how) { if (how && how.me) await state.session.setName(how.me); await state.session.join(how || {}); state.roomTrouble = null; return {}; },
+    async join(how) {
+        await takeName(how && how.me);
+        await state.session.join(how || {});
+        state.roomTrouble = null;
+        return {};
+    },
     rename(name) { own().rename({ name }); return {}; },
     setTask(task, change) { own().setTask(id(task), change || {}); return {}; },
     /** What someone needs to join, to be sent to them: in the clipboard */
@@ -70,12 +88,14 @@ module.exports = {
     },
     async addTasks() {
         own();
+        needBlender();
         const files = await choose({ properties: ['openFile', 'multiSelections'], filters: [{ name: 'Blender, Maya, FBX, ZIP', extensions: OPENS }] });
         return files ? addAll(files) : { cancelled: true };
     },
     /** Shot folders, folders of them, and folders of scene files. Windows' dialog shows either files or folders */
     async addTaskFolders() {
         own();
+        needBlender();
         const folders = await choose({ properties: ['openDirectory', 'multiSelections'] });
         return folders ? addAll(folders) : { cancelled: true };
     },

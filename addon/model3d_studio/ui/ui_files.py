@@ -266,7 +266,8 @@ def ask_video(layout, context, m):
     """The file has no original video beside it: give one, or go on without the final check"""
     ui.heading(layout, t('ask_video'), sign('warn'))
     ui.paragraph(layout, context, os.path.basename(m.asks_video))
-    ui.paragraph(layout, context, t('ask_video_about'))
+    bad = os.path.basename(m.video_bad)
+    ui.paragraph(layout, context, (t('ask_video_bad', file=bad) + ' ' if bad else '') + t('ask_video_about'))
     if m.video_guess:  # the only video beside the file: used only when the person says so
         name = os.path.basename(m.video_guess)
         ui.do(layout, 'use_guess', 'use_guess', text=t('use_guess', file=name), main=True, icon='FILE_MOVIE')

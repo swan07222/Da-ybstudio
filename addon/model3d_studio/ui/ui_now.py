@@ -105,7 +105,9 @@ def after_check(m, n, asked, check):
     if m.result.get('outcome') == 'passed':
         if asked and not flow.submit_state():
             return fix_n('now_passed_asked', 0, asked)
-        return t('practice_next') if m.practice else t(submit_now() or 'now_passed', b=t('show_zip'))
+        if m.practice:
+            return t('practice_next')
+        return t(submit_now() or ('now_passed_app' if flow.of_app(flow.job) else 'now_passed'), b=t('show_zip'))
     return fix_n('now_fix_n', n, asked, b=t('check_again')) if n else then(t('check_again'))
 
 

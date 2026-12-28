@@ -24,7 +24,7 @@ def open_path(path, video=None, without=False, choice=''):
         return
     if not choice and str(path) == m.asks_video:  # the answer about the video: what was chosen before it still holds
         choice = m.same_file[3] if m.same_file else ''
-    m.trouble, m.asks_video, m.video_guess, m.asks_same, m.help = None, '', '', '', False
+    m.trouble, m.asks_video, m.video_guess, m.video_bad, m.asks_same, m.help = None, '', '', '', '', False
     m.same_file = str(path), video, without, choice
 
     def todo(tell, cancelled):
@@ -35,7 +35,7 @@ def open_path(path, video=None, without=False, choice=''):
     def then(result):
         out, found = result
         if out.get('need_video'):
-            m.asks_video, m.video_guess = str(path), out.get('guess') or ''
+            m.asks_video, m.video_guess, m.video_bad = str(path), out.get('guess') or '', out.get('bad') or ''
             return
         if out.get('same'):
             m.asks_same = out['same']
@@ -100,6 +100,11 @@ def export(path):
 def is_task(j):
     """The shot is a task of a workspace, so it is submitted there"""
     return bool(j) and (j.work_dir / TASK).is_file()
+
+
+def of_app(j):
+    """The desktop app put this shot here for a task of the website, so it is uploaded there"""
+    return bool(j) and (j.work_dir / 'site.json').is_file()
 
 
 def submit():

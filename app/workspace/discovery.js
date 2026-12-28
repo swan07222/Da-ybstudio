@@ -22,8 +22,8 @@ const broadcast = ({ address, netmask }) => {
     return address.split('.').map((n, i) => (Number(n) & mask[i]) | (~mask[i] & 255)).join('.');
 };
 
-/** The workspaces on this network → [{ id, name, owner, host, port }] */
-function find({ wait = 1500, port = PORT, to = null } = {}) {
+/** The workspaces on this network → [{ id, name, owner, host, port }]. every: one that several PCs or addresses answer for, from each */
+function find({ wait = 1500, port = PORT, to = null, every = false } = {}) {
     return new Promise((resolve) => {
         const found = new Map();
         const socket = dgram.createSocket('udp4');
@@ -32,8 +32,10 @@ function find({ wait = 1500, port = PORT, to = null } = {}) {
         socket.on('message', (text, from) => {
             let w = null;
             try { w = JSON.parse(text); } catch (_) { return; }
-            if (!w || w.ybstudio !== PROTOCOL || typeof w.id !== 'string' || !Number.isInteger(w.port) || w.port < 1 || w.port > 65535 || found.size > 50 || found.has(w.id)) return;
-            found.set(w.id, { id: w.id.slice(0, 40), name: clean(w.name), owner: clean(w.owner), host: from.address, port: w.port });
+            if (!w || w.ybstudio !== PROTOCOL || typeof w.id !== 'string' || !Number.isInteger(w.port) || w.port < 1 || w.port > 65535 || found.size > 50) return;
+            const key = every ? `${w.id} ${from.address}:${w.port}` : w.id;
+            if (found.has(key)) return;
+            found.set(key, { id: w.id.slice(0, 40), name: clean(w.name), owner: clean(w.owner), host: from.address, port: w.port });
         });
         socket.bind(0, () => {
             socket.setBroadcast(true);

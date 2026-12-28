@@ -41,7 +41,9 @@ const WORDS = {
         onlineOwner: '工作区已打开', onlineMember: '已连接', offline: '连接已断开，正在重试…', away: '不在', idle: '空闲', doing: (n) => `正在做：${n}`, checking: (p) => ` · 检查中${p}`, inBlender: '在 Blender 里', removeMember: '移除',
         opening: '正在打开文件…', openingIt: (n) => `正在 Blender 里打开“${n}”…`, isOpen: (n) => `“${n}”已在 Blender 里打开。`, asked: '请切换到 Blender 窗口。', turned: (n, of = 1) => (of > 1 ? `有 ${n} 个原片是横着存的（手机常这样）。Studio 用转正的副本，你的文件没有改动。` : '原片是横着存的（手机常这样）。Studio 用转正的副本，你的文件没有改动。'), ended: 'Blender 意外关闭或无法启动。请重新打开已保存的镜头。如果问题仍然存在，请用“帮助 > 检查这台电脑”。',
         exporting: '正在导出…', exported: (f) => `已导出：${f}`, exportedAll: (n) => `已导出 ${n} 个。`, exportFailed: (n, w) => `没有导出“${n}”：${w}`, nothingFinished: '还没有完成的文件可以导出。',
+        blenderStays: '关闭 Studio 时，Blender 会继续开着，里面的工作不受影响。关电脑前请先在 Blender 里保存。',
         blenderOpen: 'Blender 已打开', blenderHas: (n) => `Blender 里打开着“${n}”`, goesOn: '请保存工作并关闭 Blender，Studio 将自动完成更新。', claiming: '正在领取并下载…', submitting: '正在提交…', submittedNow: '已提交给负责人。', waitingNow: '作品已保存并加入提交队列。重新连接到负责人的电脑后，Studio 会自动提交。',
+        sameTasks: (names) => `同一个文件以前已经添加过，现在有两个任务：${names.join('、')}。如果不是有意的，请在“更多”里删除一个。`,
         adding: '正在添加…', addedTasks: (n) => `添加了 ${n} 个任务。`, addFailed: (n, w) => `没有添加“${n}”：${w}`, preparing: '正在准备对比视频…',
         added: (n) => `添加了 ${n} 个镜头。`, there: (names) => `已存在，保留当前版本：${names}`, skipped: (names) => `已跳过无法识别的镜头：${names}`, newer: (names) => `检测到新版本，请在列表中选择要使用的版本：${names}`,
         version: '来了另一个版本，你现在的工作没有动', useVersion: '备份并换用', linked: '请在 Ybtianke 桌面应用里更新这个任务。', changing: '正在换用…', changedTo: (n) => `已换用 ${n} 的另一个版本。之前的工作已备份。`,
@@ -50,7 +52,7 @@ const WORDS = {
         backingUp: '正在备份工作区…', backedUp: (f) => `工作区已备份到“${f}”。里面有加入码和成员的钥匙，请不要交给别人。`, takingBackup: '正在打开备份…', tookBackup: '工作区已在这台电脑上打开。请不要再在原来的电脑上打开它。', lacksFiles: (names) => `这些任务的文件原来就不完整：${names}`,
         goingBack: '正在更换版本…', wentBack: (v) => `现在用的是 Studio 工具 ${v} 版。镜头和设置都在。`,
         updateNow: '立即重启并更新', updateLooking: '正在检查更新…', updateNone: '你用的已经是最新版本。', updateComing: (v, p) => `正在后台下载 Studio ${v}…${p}%`,
-        updateReady: (v) => `Studio ${v} 已准备好，会在你关闭 Studio 时安装。镜头和设置会保留。`, updateStuck: (v) => `Studio ${v} 没有装上。可以再试一次；仍不行就请分发人员给你安装程序。`,
+        updateReady: (v, auto) => `Studio ${v} 已准备好，${auto ? '会在你关闭 Studio 时安装' : '点“立即重启并更新”就会安装'}。镜头和设置会保留。`, updateStuck: (v) => `Studio ${v} 没有装上。可以再试一次；仍不行就请分发人员给你安装程序。`,
         updateBlender: (v) => `有新版本 Studio ${v}，但它需要另一个版本的 Blender。请联系分发人员。`,
         pcCheck: '正在检查这台电脑…可能要一分钟。', fine: '这台电脑已通过检查。', helping: '正在生成求助文件…', helped: (f) => `求助文件已生成：${f}\n请把它发给分发人员。`
     },
@@ -94,7 +96,9 @@ const WORDS = {
         onlineOwner: 'Hosting', onlineMember: 'Connected', offline: 'Offline · Reconnecting…', away: 'Away', idle: 'Idle', doing: (n) => `Working on ${n}`, checking: (p) => ` · checking${p}`, inBlender: 'In Blender', removeMember: 'Remove',
         opening: 'Opening the file…', openingIt: (n) => `Opening “${n}” in Blender…`, isOpen: (n) => `“${n}” is open in Blender.`, asked: 'Switch to the Blender window.', turned: (n, of = 1) => (n > 1 ? `${n} original videos were stored sideways, as phones do. Studio uses upright copies; your files were not changed.` : of > 1 ? '1 of the original videos was stored sideways, as phones do. Studio uses an upright copy; your file was not changed.' : 'The original video was stored sideways, as phones do. Studio uses an upright copy; your file was not changed.'), ended: 'Blender closed unexpectedly or did not start. Reopen your saved shot. If the problem continues, use Help > Check this PC.',
         exporting: 'Exporting…', exported: (f) => `Exported: ${f}`, exportedAll: (n) => `Exported: ${n}.`, exportFailed: (n, w) => `“${n}” was not exported: ${w}`, nothingFinished: 'No finished files to export yet.',
+        blenderStays: 'Blender stays open when you close Studio. Save in Blender before you shut down the PC.',
         blenderOpen: 'Blender is open', blenderHas: (n) => `“${n}” is open in Blender`, goesOn: 'Save your work and close Blender to finish updating Studio.', claiming: 'Claiming and downloading…', submitting: 'Submitting…', submittedNow: 'Submitted to the owner.', waitingNow: 'Your work is saved and queued. Studio will submit it when the owner\'s PC can be reached.',
+        sameTasks: (names) => `The same file was added before, so there are two tasks of it now: ${names.join(', ')}. If you did not mean that, remove one under More.`,
         adding: 'Adding…', addedTasks: (n) => `Tasks added: ${n}.`, addFailed: (n, w) => `“${n}” was not added: ${w}`, preparing: 'Preparing the comparison video…',
         added: (n) => `Shots added: ${n}.`, there: (names) => `Already in your library: ${names}`, skipped: (names) => `Skipped unrecognized files: ${names}`, newer: (names) => `Review new versions of these shots: ${names}`,
         version: 'New version available. Your work is unchanged.', useVersion: 'Back up mine and use it', linked: 'Update this task in the Ybtianke desktop app.', changing: 'Changing the version…', changedTo: (n) => `Switched versions for “${n}”. Your earlier work is backed up.`,
@@ -103,7 +107,7 @@ const WORDS = {
         backingUp: 'Backing up the workspace…', backedUp: (f) => `The workspace is backed up in “${f}”. The backup holds the join code and the members’ keys, so give it to nobody.`, takingBackup: 'Opening the backup…', tookBackup: 'The workspace is open on this PC. Do not open it on the other PC again.', lacksFiles: (names) => `These tasks had files missing before: ${names}`,
         goingBack: 'Changing the version…', wentBack: (v) => `Studio’s tool is version ${v} now. Your shots and settings are as they were.`,
         updateNow: 'Restart and update', updateLooking: 'Checking for updates…', updateNone: 'You have the newest version.', updateComing: (v, p) => `Downloading Studio ${v} in the background… ${p}%`,
-        updateReady: (v) => `Studio ${v} is ready. It is installed when you close Studio; your shots and settings are kept.`, updateStuck: (v) => `Studio ${v} could not be installed. Try once more, or ask your coordinator for the installer.`,
+        updateReady: (v, auto) => `Studio ${v} is ready. ${auto ? 'It is installed when you close Studio' : 'Press “Restart and update” to install it'}; your shots and settings are kept.`, updateStuck: (v) => `Studio ${v} could not be installed. Try once more, or ask your coordinator for the installer.`,
         updateBlender: (v) => `Studio ${v} is out, but it needs another version of Blender. Ask your coordinator.`,
         pcCheck: 'Checking this PC… This may take a minute.', fine: 'PC checks passed.', helping: 'Creating the help file…', helped: (f) => `Help file saved to: ${f}\nSend it to your coordinator.`
     }

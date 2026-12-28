@@ -24,14 +24,15 @@ const engine = () => {
         blender: () => (readJson(path.join(state.root, 'app', 'version.json')) || {}).blender,
         pc: () => (readJson(path.join(state.root, 'app', 'settings', 'pc.json')) || {}).id || '',
         fetch: (...args) => net.fetch(...args), // through the proxy Windows is set to
-        onChange: () => send('update', made.view()), // not a change of the shots: they are not read again for it
+        onChange: () => send('update', updateView()), // not a change of the shots: they are not read again for it
         log: (what, text) => studio.log(state.root, what, text)
     });
     return made;
 };
 
 const isOn = () => choice('autoUpdate') !== false;
-const updateView = () => (made ? made.view() : { stage: 'none', version: '', percent: 0 });
+/** auto: it is installed when Studio is closed; else only when the person says so */
+const updateView = () => ({ ...(made ? made.view() : { stage: 'none', version: '', percent: 0 }), auto: isOn() });
 
 /** By itself: no network, or a server that is down, is nothing the person has to hear of */
 async function lookQuietly() {
@@ -40,6 +41,7 @@ async function lookQuietly() {
 }
 
 function keepUpToDate() {
+    if (feed) engine().clearOld();
     setTimeout(lookQuietly, FIRST).unref();
     setInterval(lookQuietly, EVERY).unref();
 }
@@ -47,6 +49,7 @@ function keepUpToDate() {
 function setAutoUpdate(on) {
     choose({ autoUpdate: Boolean(on) });
     if (on) lookQuietly(); else if (made) made.stop();
+    send('update', updateView());
 }
 
 /** The person asked. → view(), or null when this Studio has nowhere to look */

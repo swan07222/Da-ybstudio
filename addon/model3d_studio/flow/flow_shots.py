@@ -96,7 +96,7 @@ def _shot(j):
     return model.Shot(
         j.package,
         _status(j),
-        j.fix,
+        j.returned,
         [j.notes, j.notes],
         len(j.marks),
         [j.problem.zh, j.problem.en] if j.problem else None,

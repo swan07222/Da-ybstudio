@@ -124,7 +124,7 @@ test('one Blender: a window opened again finds the one running, also from its he
     put(path.join(programs, 'blender.exe'));
     lib.chooseBlender(root, path.join(programs, 'blender.exe'));
     let started = 0;
-    const fake = () => { const c = new (require('events'))(); started++; return Object.assign(c, { pid: 4242, exitCode: null, killed: false }); };
+    const fake = () => { const c = new (require('events'))(); started++; return Object.assign(c, { pid: 4242, exitCode: null, killed: false, unref() {} }); };
     const again = () => { delete require.cache[require.resolve('../app/studio/running')]; return require('../app/studio/running'); };
     const pid = path.join(root, 'app', 'settings', 'blender-pid.json');
     let child;
@@ -145,6 +145,26 @@ test('one Blender: a window opened again finds the one running, also from its he
     assert.equal(again().running(root), false, 'this very process number is no Blender');
     put(beat, JSON.stringify({ pid: process.pid }));
     assert.equal(again().running(root), false, 'node is no Blender');
+});
+
+test('Blender goes on when Studio ends: the unsaved work in it is not lost', async () => {
+    const root = tmp();
+    await lib.setup(root, source('1.0.0'));
+    const programs = tmp();
+    put(path.join(programs, '5.3', 'x'));
+    put(path.join(programs, 'blender.exe'));
+    lib.chooseBlender(root, path.join(programs, 'blender.exe'));
+    // a Studio of its own, with a Node that waits in place of Blender, started just as Blender is; then that Studio ends
+    const studio = `const { spawn } = require('child_process');
+        const start = (exe, args, how) => spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30e3)'], how);
+        require(${JSON.stringify(path.join(__dirname, '../app/studio/running'))}).openBlender(${JSON.stringify(root)}, '', { start, check: () => false });
+        setTimeout(() => process.exit(), 300);`;
+    require('child_process').execFileSync(process.execPath, ['-e', studio], { windowsHide: true });
+    const { pid } = JSON.parse(fs.readFileSync(path.join(root, 'app', 'settings', 'blender-pid.json'), 'utf8'));
+    await new Promise((resolve) => { setTimeout(resolve, 500); });
+    assert.doesNotThrow(() => process.kill(pid, 0), 'it is still there');
+    process.kill(pid);
+    assert.equal(require('../app/studio/running').running(root, (n) => n === pid), true, 'and a Studio opened again finds it');
 });
 
 test('damaged tool files: said in words, and a help file can still be made', withTool, async () => {
@@ -289,6 +309,7 @@ test('OneDrive is noticed; the window\'s log stays small and goes into the help 
     assert.equal(sizes.length, 2);
     assert.ok(Math.max(...sizes) < 300e3);
     assert.match(fs.readFileSync(lib.plainHelp(root, ''), 'utf8'), /line 499/);
+    assert.equal(path.basename(lib.plainHelp(root, '', new Date(2026, 0, 2, 3, 4, 5))), 'studio-help-20260102030405.txt', 'the time on this PC, not that of Greenwich');
 });
 
 test('back to the version before, and forth again, without running anything of the tool; the window does not put the left one in again', async (t) => {

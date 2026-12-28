@@ -2,6 +2,7 @@
 
 const { BrowserWindow, Menu, screen } = require('electron');
 const path = require('path');
+const studio = require('../studio');
 const { sure } = require('./dialogs');
 const { retrySetUp } = require('./setup');
 const { state, pick, changed, choice, choose } = require('./state');
@@ -42,6 +43,7 @@ function textMenu(win, { isEditable, selectionText, editFlags: can }) {
         ...(isEditable ? [item('粘贴', 'Paste', 'paste', can.canPaste), { type: 'separator' }, item('全选', 'Select all', 'selectAll', can.canSelectAll)] : [])]).popup({ window: win });
 }
 
+/** Blender is not asked about: it stays open without this window (studio/running.js) */
 function closing(e) {
     if (state.leaving) return;
     const v = state.session ? state.session.view() : { members: [] };
@@ -52,7 +54,8 @@ function closing(e) {
         ? [pick('还有事情没有做完。', 'Something is still running.'), pick('现在关闭会停止它。已经保存的工作不会丢失。', 'Closing now stops it. Work that is saved is kept.')]
         : others ? [pick('有人正在你的工作区里。', 'Others are in your workspace.'), pick('关闭 Studio 后，他们不能领取或提交，直到你再打开。他们的工作不会丢失。', 'While Studio is closed they cannot claim or submit. Their work is not lost; it is sent when you open Studio again.')]
             : [pick('还有完成的作品没有送到。', 'Finished work has not been sent yet.'), pick('下次打开 Studio 时会再发送。', 'It is sent the next time you open Studio.')];
-    sure(message, detail, pick('关闭 Studio', 'Close Studio')).then((yes) => {
+    const stays = state.root && studio.blenderNow(state.root).open ? pick('\n\nBlender 会继续开着，里面的工作不受影响。', '\n\nBlender stays open, and your work in it is not touched.') : '';
+    sure(message, detail + stays, pick('关闭 Studio', 'Close Studio')).then((yes) => {
         if (!yes) { state.restart = false; return; }
         if (state.long) state.long.stop.abort();
         state.leaving = true;

@@ -157,9 +157,10 @@ def passed_block(layout, context, m, result):
     if not job:
         return
     task = submit_part(layout, context, m, 'submit_about')
+    app = flow.of_app(job)  # uploaded there, as the line at the top says: the folder is not what comes next
     if not task:
-        ui.paragraph(layout, context, t('zip_where'))
-    ui.do(layout, 'show_zip', 'folder', main=not task, icon='FILE_FOLDER')
+        ui.paragraph(layout, context, t('now_passed_app' if app else 'zip_where'))
+    ui.do(layout, 'show_zip', 'folder', main=not (task or app), icon='FILE_FOLDER')
     box = ui.folded(layout, context.window_manager, 'm3ds_fold_export', t('export_fold'))
     if box is not None:
         ui.button(box, 'export_blend', 'm3ds.export', icon='EXPORT', kind='.blend')

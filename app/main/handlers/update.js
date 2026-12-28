@@ -19,9 +19,10 @@ module.exports = {
         if (!r) throw problem('这个 Studio 不能自动更新。', 'This Studio cannot update itself.');
         return r;
     },
-    /** Close, install, open again. What closing asks (work not sent, others in the workspace) is asked here too */
-    restartUpdate() {
+    /** Close, install, open again. What closing asks (work not sent, others in the workspace) is asked here too. Blender stays open */
+    async restartUpdate() {
         if (!['ready', 'stuck'].includes(updateView().stage)) return { cancelled: true };
+        if (studio.blenderNow(state.root).open && !await sure(pick('Blender 还开着。', 'Blender is still open.'), pick('Studio 会重启并更新，Blender 会继续开着，里面的工作不受影响。之后请保存并关闭 Blender，更新才会全部完成。', 'Studio restarts and updates. Blender stays open, and your work in it is not touched. Save and close Blender afterwards to finish the update.'), pick('重启并更新', 'Restart and update'))) return { cancelled: true };
         state.restart = true;
         state.win.close();
         return {};

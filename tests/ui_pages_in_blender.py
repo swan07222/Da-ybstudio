@@ -49,11 +49,11 @@ class Job:
 
     package, title, problem, marks, notes = 'shot_1', 'Shot 1', None, [], ''
 
-    def __init__(self, video='original.mp4', task=False):
+    def __init__(self, video='original.mp4', task=False, app=False):
         self.folder = Path(bpy.app.tempdir) / 'shot_1'
         self.work_dir = self.folder / 'work'
         self.blend = self.work_dir / 'shot_1.blend'
-        self.video, self.task = video, task
+        self.video, self.task, self.app = video, task, app
         self.state, self.facts = {}, {}
 
 
@@ -153,6 +153,10 @@ def models():
         work(m)
         m.asks_video, m.video_guess = 'C:/a/walk.blend', 'C:/a/walk-original.mp4'
 
+    def bad_video(m):  # the video of the file's own name cannot be opened
+        work(m)
+        m.asks_video, m.video_bad = 'C:/a/walk.blend', 'C:/a/walk.mp4'
+
     def asks_same(m):
         work(m)
         m.asks_same = 'shot_1'
@@ -218,6 +222,7 @@ def open_shots():
         for changed in (False, True):
             yield make.__name__ + ' without a video', Job(video=None), make, changed
     yield 'a task passed', Job(task=True), passed, False
+    yield 'a task of the desktop app passed', Job(app=True), passed, False
     yield 'a task without a video', Job(video=None, task=True), finish, False
 
 
@@ -237,9 +242,10 @@ def pages():
 def open_ones(context):
     """The pages of an open shot: they draw, and the button named at the top of the strip is one of them"""
     failed = []
-    kept = {name: getattr(flow, name) for name in ('job', 'changed', 'is_task', 'submit_state', 'task_words')}
+    kept = {name: getattr(flow, name) for name in ('job', 'changed', 'is_task', 'of_app', 'submit_state', 'task_words')}
     poses, work.poses_to_compare = work.poses_to_compare, lambda: 12
     flow.is_task = lambda j: bool(j) and j.task
+    flow.of_app = lambda j: bool(j) and j.app
     said = {
         'instructions': 'Keep the left hand on the table.\nThe head stays still.',
         'due': '2026-01-05',
@@ -262,6 +268,8 @@ def open_ones(context):
                         failed.append((case, traceback.format_exc()))
                         continue
                     missing = [b for b in named(now) if b not in panel.layout.words and b != ui.t('file')]
+                    if job.app and '桌面应用' not in now and 'desktop app' not in now:
+                        failed.append((case, f'does not say where it goes next: {now}'))
                     if missing or not now:
                         failed.append(
                             (case, f'now: {now}\nnot on the screen: {missing}\nbuttons: {panel.layout.words}')

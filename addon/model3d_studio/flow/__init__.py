@@ -4,6 +4,7 @@ Blender's data; the timer _tick takes its result over and does Blender's part in
 from __future__ import annotations
 
 import contextlib
+import ctypes
 import os
 from pathlib import Path
 import threading
@@ -378,8 +379,18 @@ def keep(**changes):
 def use_language(language=None):
     if language:
         keep(language=language)
-    elif settings().get('language') in texts.LANGUAGES:
-        texts.choose(settings()['language'])
+    else:
+        # chosen here, in the Studio window, or in the desktop app that started Studio; else the language of Windows
+        window = jobs.read_json(bundle.settings / 'window.json', {}).get('lang')
+        asked = settings().get('language'), window, os.environ.get('MODEL3D_APP_LANG'), windows_language()
+        texts.choose(next(code for code in asked if code in texts.LANGUAGES))
+
+
+def windows_language():
+    """'zh' on a Chinese Windows, else 'en', as the Studio window has it"""
+    if os.name != 'nt':
+        return 'zh'
+    return 'zh' if ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF == 4 else 'en'  # 4: LANG_CHINESE
 
 
 going = None  # flow_app.Going: the shot on its way to the screen
@@ -471,6 +482,7 @@ from .flow_files import (  # noqa: E402, F401
     add_video,
     export,
     is_task,
+    of_app,
     open_path,
     open_same,
     submit,

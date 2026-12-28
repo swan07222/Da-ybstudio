@@ -191,6 +191,16 @@ class Files(Folders):
         self.assertIn('FBX', stop.exception.en)
         self.assertEqual(self.here(), [], 'nothing half made is left')
 
+    def test_no_maya_is_said_before_the_video_is_asked_for(self):
+        file = self.file('a.ma')
+        with mock.patch.object(files, 'mayapy', lambda: None):
+            for ask in (self.open, lambda f: files.make_task(self.bundle, f, self.dir / 'task')):
+                with self.assertRaises(Stop) as stop:
+                    ask(file)
+                self.assertIn('Maya is not on this PC', stop.exception.en)
+        with mock.patch.object(files, 'mayapy', lambda: Path('mayapy.exe')):
+            self.assertTrue(self.open(file)['need_video'])
+
     def test_maya_goes_through_fbx(self):
         ran = []
 
@@ -282,7 +292,7 @@ class Files(Folders):
         file = self.file('scene.blend')
         self.file('scene.mp4', b'video')
         made = files.make_task(self.bundle, file, self.dir / 'task')
-        self.assertEqual((made['title'], made['video']), ('scene', True))
+        self.assertEqual((made['title'], made['video'], made['source']), ('scene', True, jobs.sha256(file)))
         source = self.dir / 'task' / made['package']
         self.assertEqual(launcher.take_task(self.bundle, source), 'added')
         job = self.job(made['package'])
@@ -305,6 +315,19 @@ class Files(Folders):
             job.state['notes'], {done: {'range': [3, 4]}, 'n0': {'status': notes.DONE}}, 'asked again: open'
         )
         self.assertEqual((job.notes, job.fix, job.status), ('手穿过桌子', True, 'working'), 'returned: checked again')
+
+        def shown():
+            return {k: launcher.state(self.bundle)['shots'][0].get(k) for k in ('fix', 'asReturned')}
+
+        old = job.folder / 'review/notes.txt'
+        os.utime(old, (old.stat().st_atime, old.stat().st_mtime + 60))
+        self.assertEqual(shown(), {'fix': True, 'asReturned': True})
+        accepted = job.work_dir / 'accepted.json'
+        accepted.write_text('{}')
+        os.utime(accepted, (0, old.stat().st_mtime + 60))
+        self.assertEqual((shown(), job.fix), ({'fix': False, 'asReturned': None}, True), 'accepted: nothing to edit')
+        os.utime(old, (0, old.stat().st_mtime + 120))
+        self.assertEqual(shown(), {'fix': True, 'asReturned': True}, 'sent back once more')
         (source / 'start.blend').write_bytes(b'other')
         self.assertRaises(Stop, launcher.take_task, self.bundle, source)
 
@@ -322,8 +345,8 @@ FFMPEG = TOOL / 'app/ffmpeg/ffmpeg.exe'
 
 
 @unittest.skipUnless(FFMPEG.is_file(), 'needs the FFmpeg of a built tool')
-class PhoneVideos(Folders):
-    """A phone stores an upright video sideways, with a mark that tells players to turn it"""
+class Videos(Folders):
+    """Real videos and real FFmpeg. A phone stores an upright one sideways, with a mark that tells players to turn it"""
 
     def setUp(self):
         super().setUp()
@@ -368,6 +391,53 @@ class PhoneVideos(Folders):
         self.assertEqual(sorted(self.streams(job.video).split()), ['audio', 'video'])
         self.assertEqual(video.read_bytes(), before, "the person's own file is only read")
         job.verify_video()
+
+    def test_a_file_that_is_no_video_is_not_taken_for_one(self):
+        file, text = self.file('walk.blend'), self.file('notes.mp4', b'only words')
+        sound = self.dir / 'desk/sound.m4v'
+        self.ffmpeg('-f', 'lavfi', '-i', 'sine', '-t', '1', '-c:a', 'aac', sound)
+        cut = self.file('cut.mp4', self.video('good.mp4').read_bytes()[:20000])
+        shot = self.job(files.open_file(self.bundle, file, without=True)['package'])
+        for bad in (text, self.file('empty.mov', b''), sound, cut):
+            for take in (
+                lambda video: files.open_file(self.bundle, self.file('other.blend', b'2'), video),
+                lambda video: files.make_task(self.bundle, file, self.dir / 'task', video),
+                lambda video: files.set_video(self.bundle, shot, video),
+                lambda video: files.replace_video(self.bundle, shot, video),
+            ):
+                with self.assertRaises(Stop, msg=bad.name) as stop:
+                    take(bad)
+                self.assertIn(f'“{bad.name}” cannot be opened as a video', stop.exception.en)
+        self.assertEqual((self.here(), self.job(shot.package).video), ([shot.package], None), 'nothing was made')
+
+    def test_a_broken_video_beside_the_file_is_said_and_can_be_left_out(self):
+        file, bad = self.file('walk.blend'), self.file('walk.mp4', b'x')
+        asked = {'need_video': True, 'guess': '', 'bad': str(bad)}
+        self.assertEqual(files.open_file(self.bundle, file), asked)
+        self.assertEqual(files.make_task(self.bundle, file, self.dir / 'task'), asked)
+        job = self.job(files.open_file(self.bundle, file, without=True)['package'])
+        self.assertEqual((job.problem, job.video), (None, None))
+        other = self.file('run.blend', b'2')
+        bad.unlink()
+        self.file('strange.mp4', b'x')
+        self.assertEqual(files.open_file(self.bundle, other), {'need_video': True, 'guess': ''}, 'nor offered')
+
+    def test_what_studio_could_use_before_is_still_taken(self):
+        plain = self.video('walk.mp4')
+        for name, how in (
+            ('a.mov', ['-c:v', 'prores_ks']),
+            ('b.mkv', ['-c:v', 'ffv1']),
+            ('c.avi', ['-c:v', 'mpeg4', '-an']),
+            ('d.m4v', ['-c:v', 'libx264', '-frames:v', '1']),
+            ('e.mkv', ['-c:v', 'libvpx-vp9', '-an']),
+        ):
+            with self.subTest(name):
+                out = self.dir / 'desk' / name
+                try:
+                    self.ffmpeg('-i', plain, *how, out)
+                except subprocess.CalledProcessError:
+                    self.skipTest('this FFmpeg cannot write it')
+                self.assertEqual(files._video_or_stop(self.bundle, out), out)
 
     def test_an_upright_one_is_copied_as_it_is(self):
         file, video = self.file('walk.blend'), self.video('walk.mp4')

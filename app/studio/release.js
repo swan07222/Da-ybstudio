@@ -185,6 +185,17 @@ class Updates {
         }
     }
 
+    /** What is left of versions this Studio is, or is past: their installers did their work. Also where updates are off and nothing is looked
+     * for. By the names that release.py gives; whatever else is there stays */
+    clearOld() {
+        for (const name of fs.existsSync(this.folder) ? fs.readdirSync(this.folder) : []) {
+            const [, version] = /^Ybtianke-Studio-Setup-(\d+\.\d+\.\d+)\.exe(?:\.part)?$/i.exec(name) || [];
+            if (!version || newer({ tool: version, bundleRevision: 0 }, this.have)) continue;
+            if (version === this.have.tool && !fs.existsSync(path.join(this.folder, 'tried.json'))) continue; // built again, and not run yet
+            try { fs.rmSync(path.join(this.folder, name), { force: true }); } catch (e) { this.log('update', e.message); }
+        }
+    }
+
     /**
      * Run the installer without questions; Studio must end right after. again: it opens Studio when it is done. by: the person asked for
      * it, so also one that did not work before. → was it started

@@ -109,6 +109,7 @@ def sizes(bundle):
             {
                 'key': f'{p.parent.name}/{p.name}',
                 'package': p.name,
+                'title': jobs.read_json(p / 'job.json', {}).get('title') or p.name,
                 'bytes': size_of(p),
                 'time': p.parent.stat().st_mtime,
                 'waiting': WAITING.fullmatch(p.parent.name) is not None,

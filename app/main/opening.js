@@ -31,7 +31,7 @@ async function openFile(file, start = true) {
     const how = [];
     for (let asked = 0; asked < 3; asked++) {
         const r = await ask(['open-file', file, ...how]);
-        const more = r.ok && r.need_video ? await askVideo(file, r.guess) : r.ok && r.same ? await askSame(file, r) : undefined;
+        const more = r.ok && r.need_video ? await askVideo(file, r) : r.ok && r.same ? await askSame(file, r) : undefined;
         if (more === null) return { cancelled: true };
         if (more) { how.push(...more); continue; }
         return r.ok && r.package && start ? { ...r, blender: openBlender(r.package) } : r;

@@ -58,7 +58,9 @@ function openBlender(root, shot = '', { look = false, start = spawn, onExit = ()
     if (shot) writeText(path.join(settings, 'open.json'), JSON.stringify({ package: shot, ...(look ? { look: true } : {}) }));
     if (running(root, check)) return 'asked';
     const env = { ...toolEnv(root), BLENDER_SYSTEM_SCRIPTS: path.join(root, 'app', 'scripts'), BLENDER_USER_RESOURCES: path.join(settings, 'blender') };
-    child = start(blender, BLENDER_ARGS, { cwd: root, env, stdio: 'ignore', windowsHide: false });
+    // detached: Windows would end Blender together with this window (closed, updated or crashed), and the unsaved work in it
+    child = start(blender, BLENDER_ARGS, { cwd: root, env, stdio: 'ignore', windowsHide: false, detached: true });
+    child.unref();
     const [pid, beat, number] = [pidFile(root), heartbeatFile(root), child.pid];
     try { if (number) writeText(pid, JSON.stringify({ pid: number })); } catch (_) { /* the heartbeat tells it soon */ }
     const ended = (failed) => {

@@ -221,6 +221,42 @@ class OnTheWay(Fresh):
             self.assertIsNone(flow._go())
             self.assertEqual(model.now.trouble['text'], list(texts.TEXTS[key]))
 
+    def test_a_tool_that_is_not_fit_says_why_not_to_restart_it(self):
+        bad = {
+            'text': ['显卡不行', 'The graphics card failed.'],
+            'do': ['更新驱动', 'Update its driver.'],
+            'details': 'x',
+        }
+        model.now = model.Model(unfit=[bad])
+        flow.going = flow.Going('p1_t001-1', since=time.monotonic() - 121)
+        self.assertIsNone(flow._go())
+        self.assertEqual(
+            model.now.trouble['text'], ['显卡不行 更新驱动', 'The graphics card failed. Update its driver.']
+        )
+
+    def test_the_language_of_the_window_the_app_and_windows(self):
+        chosen = {}
+        self.addCleanup(texts.choose, texts.language)
+        folder = Path(tempfile.mkdtemp())
+        with (
+            mock.patch.object(flow, 'settings', lambda: chosen),
+            mock.patch.object(flow, 'bundle', SimpleNamespace(settings=folder)),
+            mock.patch.object(flow, 'windows_language', return_value='en'),
+            mock.patch.dict(os.environ, {'MODEL3D_APP_LANG': ''}),
+        ):
+
+            def now():
+                flow.use_language()
+                return texts.language
+
+            self.assertEqual(now(), 'en')
+            os.environ['MODEL3D_APP_LANG'] = 'zh'
+            self.assertEqual(now(), 'zh')
+            (folder / 'window.json').write_text('{"lang": "en"}')
+            self.assertEqual(now(), 'en')
+            chosen['language'] = 'zh'
+            self.assertEqual(now(), 'zh')
+
     def test_it_waits_while_something_runs(self):
         flow.going = flow.Going('p1_t001-1')
         with mock.patch.object(flow, 'working', return_value=True), mock.patch.object(flow, 'look_again') as listed:

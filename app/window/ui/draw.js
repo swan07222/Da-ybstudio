@@ -94,6 +94,7 @@ function drawMain() {
     const { open, shot, look } = files.now || {};
     $('blender-open').hidden = !open;
     $('blender-open').textContent = shot || look ? t.blenderHas(titleOf(shot || look)) : t.blenderOpen;
+    $('blender-stays').hidden = !open;
     $('welcome').hidden = !home;
     $('support').hidden = home;
     $('title-line').hidden = setup;
@@ -117,9 +118,9 @@ function drawOpening() {
 
 /** A new version of Studio: on its way, or ready to be put in */
 function drawUpdate() {
-    const { stage, version, percent } = files.update || {};
+    const { stage, version, percent, auto } = files.update || {};
     $('update').hidden = !stage || stage === 'none';
-    $('update-text').textContent = { downloading: t.updateComing(version, percent), ready: t.updateReady(version), stuck: t.updateStuck(version), blender: t.updateBlender(version) }[stage] || '';
+    $('update-text').textContent = { downloading: t.updateComing(version, percent), ready: t.updateReady(version, auto !== false), stuck: t.updateStuck(version), blender: t.updateBlender(version) }[stage] || '';
     $('update-now').hidden = !['ready', 'stuck'].includes(stage);
 }
 

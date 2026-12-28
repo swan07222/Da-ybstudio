@@ -79,6 +79,21 @@ test('the same, an older or no version: nothing is fetched, and an installer tha
     assert.equal(await stage(updates), 'ready', 'the same version, built again');
 });
 
+test('installers of versions this Studio is past are cleared away without asking the server; what is still to be put in and all else stay', async (t) => {
+    const { web, folder, updates } = await place(t, { have: { tool: '1.1.0', bundleRevision: 1 } });
+    updates.clearOld(); // no folder yet
+    fs.mkdirSync(folder);
+    const names = (v) => [`Ybtianke-Studio-Setup-${v}.exe`, `Ybtianke-Studio-Setup-${v}.exe.part`];
+    const mine = ['notes.txt', 'Other-Setup-1.0.0.exe', 'Ybtianke-Studio-Setup-1.0.0.exe.txt'];
+    for (const n of [...names('1.0.9'), ...names('1.1.0'), ...names('1.2.0'), ...mine]) fs.writeFileSync(path.join(folder, n), 'x');
+    updates.clearOld();
+    assert.deepEqual(fs.readdirSync(folder).sort(), [...mine, ...names('1.1.0'), ...names('1.2.0')].sort(), 'this version again was built anew: it waits');
+    fs.writeFileSync(path.join(folder, 'tried.json'), '{}');
+    updates.clearOld();
+    assert.deepEqual(fs.readdirSync(folder).sort(), ['tried.json', ...mine, ...names('1.2.0')].sort(), 'it was run: it did its work');
+    assert.deepEqual(web.asked, []);
+});
+
 test('nothing that is not signed by us is ever fetched or run', async (t) => {
     const { web, started, updates } = await place(t);
     const good = signed(facts());

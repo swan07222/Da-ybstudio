@@ -368,7 +368,7 @@ DO = {
 
 def forget_file():
     m = model.now
-    m.asks_video = m.asks_same = m.video_guess = ''
+    m.asks_video = m.asks_same = m.video_guess = m.video_bad = ''
 
 
 def save_work():

@@ -22,9 +22,13 @@ TEXTS = {
         '原文件不会被改动：你改的是一份副本，改好后再导出。',
         'Work on a copy and export your edits. The original stays unchanged.',
     ),
+    'ask_video_bad': (
+        '旁边的“{file}”不能作为视频打开：文件是空的或已损坏。',
+        '“{file}” beside this file cannot be opened as a video: it is empty or damaged.',
+    ),
     'ask_video': ('原片视频在哪里？', 'Where is the original video?'),
     'ask_video_about': (
-        '在这个文件旁边没有找到原片。最终检查要和原片比较；没有原片也可以修改和导出，但会显示“未检查”。',
+        '没有找到这个文件的原片。最终检查要和原片比较；没有原片也可以修改和导出，但会显示“未检查”。',
         'Choose the original video for Final check. You can edit and export without it, but the shot will be marked “Not checked”.',
     ),
     'use_guess': ('就用 {file}', 'Use {file}'),
@@ -71,7 +75,7 @@ TEXTS = {
     'submit_asked': ('等待 Studio 窗口发送', 'Waiting for the Studio window'),
     'submit_asked_about': (
         '提交由 Studio 窗口发送。请让那个窗口开着；如果它已经关闭，请重新打开。',
-        'Keep the Studio window open to send your work.',
+        'The Studio window sends your work. Keep it open; if it is closed, open it again.',
     ),
     'submit_sending': ('正在发送…', 'Sending…'),
     'submit_sending_about': (

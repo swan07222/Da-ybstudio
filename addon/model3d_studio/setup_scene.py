@@ -36,6 +36,22 @@ def turned(tools, video, log):
         return 0
 
 
+def is_video(tools, video, log):
+    """There is a picture in that file: what any video Studio can use has. Quick, for no frame is counted; only its name was looked at
+    before. True when it cannot be told, for FFmpeg did not start: that is said where it matters (probe_video)"""
+    answer = Path(log).with_suffix('.json')
+    asked = ['-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'json']
+    try:
+        run(tools, [tools.ffprobe, '-v', 'error', *asked, video], log, out=answer, ceiling=5 * 60)
+    except OSError:
+        return True
+    try:
+        stream = json.loads(answer.read_text('utf-8', 'replace'))['streams'][0]
+        return int(stream['width']) > 0 and int(stream['height']) > 0
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        return False
+
+
 def probe_video(tools, video, log):
     """{width, height, rate, frames} of a video, its frames counted"""
     # the answer (JSON) is on stdout alone: a decoder warning on stderr must not make a playable video look broken

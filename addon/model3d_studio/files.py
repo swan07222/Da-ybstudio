@@ -222,16 +222,42 @@ def find_video(file):
     return (sure[0], None) if sure else (None, others[0] if len(others) == 1 else None)
 
 
-def _ask_video(guess):
-    return {'need_video': True, 'guess': str(guess) if guess else ''}
+def _find_video(bundle, file, without, cancelled=None):
+    """(the video beside a file or None, the question to put to the person or None): as find_video, but only with what can be opened as a
+    video. 'bad' in the question: the one of the file's own name, which cannot"""
+    video, guess = find_video(file)
+    bad = video if video and not _is_video(bundle, video, cancelled) else None
+    if bad:
+        video = None
+    if video or without:
+        return video, None
+    guess = guess if guess and _is_video(bundle, guess, cancelled) else None
+    return None, {'need_video': True, 'guess': str(guess or ''), **({'bad': str(bad)} if bad else {})}
 
 
-def _video_or_stop(video):
+def _is_video(bundle, video, cancelled=None):
+    with fsutil.work_folder(_scratch(bundle), 'convert-') as folder:
+        return setup_scene.is_video(_tools(bundle, cancelled), video, folder / 'is-video.log')
+
+
+def _maya_or_stop(bundle, file):
+    """A Maya file cannot be opened without Maya: said before the person is asked anything about it"""
+    if file.suffix.lower() in MAYA and mayapy() is None:
+        _maya(bundle, '', file, '')
+
+
+def _video_or_stop(bundle, video, cancelled=None):
     video = Path(video)
     if video.suffix.lower() not in jobs.VIDEO_TYPES or not video.is_file():
         raise Stop(
             '这个文件不能用作原片。请选择 .mp4、.mov、.mkv、.avi 或 .m4v 视频。',
             'That file cannot be the original video. Choose an .mp4, .mov, .mkv, .avi or .m4v video.',
+            str(video),
+        )
+    if not _is_video(bundle, video, cancelled):
+        raise Stop(
+            f'“{video.name}”不能作为视频打开：文件是空的、已损坏，或者根本不是视频。请选择另一个视频。',
+            f'“{video.name}” cannot be opened as a video: it is empty, damaged or not a video at all. Choose another one.',
             str(video),
         )
     return video
@@ -329,7 +355,7 @@ def build(bundle, file, video, folder, title, *, source=None, whole=False, cance
     turned = False
     file, folder = Path(file), Path(folder)
     if video is not None:
-        video = _video_or_stop(video)
+        video = _video_or_stop(bundle, video, cancelled)
     folder.parent.mkdir(parents=True, exist_ok=True)
     with fsutil.work_folder(folder.parent, '.open-') as holder:
         part = holder / folder.name
@@ -354,8 +380,8 @@ def build(bundle, file, video, folder, title, *, source=None, whole=False, cance
 def open_file(bundle, file, video=None, without=False, choice='', cancelled=None):
     """Take a file into jobs/, or find the work begun on it. → {'package'} to open ('turned': its video was stored sideways); {'same':
     shot, 'title', 'time'} when a shot was made from a copy of this file elsewhere, with its name and when it was last worked on (choice
-    says then: 'continue' that one, or 'new'); {'need_video': True, 'guess': a video or ''} when no original of its name is there and
-    nobody said to go on without; or what launcher.add says of a ZIP or shot folder"""
+    says then: 'continue' that one, or 'new'); {'need_video': True, 'guess': a video or '', 'bad': the one of its name that cannot be
+    opened} when no original of its name is there and nobody said to go on without; or what launcher.add says of a ZIP or shot folder"""
     from . import launcher  # it uses this module for what it hands in
 
     file = Path(file)
@@ -388,10 +414,11 @@ def open_file(bundle, file, video=None, without=False, choice='', cancelled=None
         if not kept.get('sha256') or kept != {**now, 'sha256': kept['sha256']}:
             jobs.write_json(job.work_dir / SOURCE, {**now, 'sha256': digest or jobs.sha256(file)})
         return {'package': job.package}
+    _maya_or_stop(bundle, file)
     if not video:
-        video, guess = find_video(file)
-        if video is None and not without:
-            return _ask_video(guess)
+        video, question = _find_video(bundle, file, without, cancelled)
+        if question:
+            return question
     # a shot of the website keeps its name; a changed file is another shot, and the work on the one before stays
     name = file.stem if jobs.NAME_RE.fullmatch(file.stem) and not (root / file.stem).exists() else ''
     folder = root / (name or package_name(file.stem, json.dumps(now)))
@@ -421,7 +448,7 @@ def set_video(bundle, job, video):
     """Give a shot opened without its original the video it needs for the final check. → it was stored sideways (take_video)"""
     if job.video is not None:
         raise Stop('这个镜头已经有原片了。', 'This shot has its original video already.')
-    return _put_video(bundle, job, _video_or_stop(video))
+    return _put_video(bundle, job, _video_or_stop(bundle, video))
 
 
 def _put_video(bundle, job, video):
@@ -463,7 +490,7 @@ def _put_video(bundle, job, video):
 def replace_video(bundle, job, video):
     """Another original for a shot opened from a file: the first one was the wrong one. The work is kept (a version of it is made first),
     while what was found with the old video, the preparation and the last check, is made again"""
-    video = _video_or_stop(video)
+    video = _video_or_stop(bundle, video)
     if source_of(job) is None or (job.work_dir / 'site.json').exists():
         raise Stop(
             '这个镜头的原片是随任务发来的，不能更换。如果原片不对，请联系分发人员。',
@@ -670,7 +697,8 @@ def finished_items(bundle, found, new=False):
 
 
 def make_task(bundle, file, folder, video=None, without=False, cancelled=None):
-    """A file as a task to hand to others: its shot folder under folder. → {'package', 'title', 'video', 'instructions'?: what the shot's
+    """A file as a task to hand to others: its shot folder under folder. → {'package', 'title', 'video', 'source': the file's sha256, by which
+    the same file added again is known, 'instructions'?: what the shot's
     own notes ask for, 'turned'?: the video was stored sideways}, or {'need_video', 'guess'} as open_file()"""
     file, folder = Path(file), Path(folder)
     if file.suffix.lower() not in (*BLENDER, *MAYA, *FBX):
@@ -688,13 +716,14 @@ def make_task(bundle, file, folder, video=None, without=False, cancelled=None):
             fsutil.atomic_copy(job.start, made / 'start.blend')
             job = jobs.Job(made)
         return {**_task(job), 'instructions': job.notes[:5000]}
+    _maya_or_stop(bundle, file)
     if not video:
-        video, guess = find_video(file)
-        if video is None and not without:
-            return _ask_video(guess)
+        video, question = _find_video(bundle, file, without, cancelled)
+        if question:
+            return question
     name = file.stem if jobs.NAME_RE.fullmatch(file.stem) else package_name(file.stem, str(folder))
     turned = build(bundle, file, video, folder / name, file.stem, whole=True, cancelled=cancelled)
-    return {**_task(jobs.Job(folder / name)), **({'turned': True} if turned else {})}
+    return {**_task(jobs.Job(folder / name)), 'source': jobs.sha256(file), **({'turned': True} if turned else {})}
 
 
 def _task(job):

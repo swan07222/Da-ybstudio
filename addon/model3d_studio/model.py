@@ -49,6 +49,7 @@ class Model:
         None  # {'at', 'of', 'check', 'every'}: a comparison left to change a pose; it can go on from there
     )
     exported: str = ''  # the file the last export made
+    video_bad: str = ''  # the video of its name, which cannot be opened as one
     video_guess: str = ''  # the only video in its folder, used only when the tasker says so
     same_file: tuple | None = None  # (file, video, without, choice) that open_path was asked for last
     asks_same: str = ''  # the shot (package) made before from the same content, opened from another place
@@ -213,6 +214,7 @@ class Model:
         'compare_left',
         'asks_video',
         'video_guess',
+        'video_bad',
         'asks_same',
         'same_file',
         'failed',

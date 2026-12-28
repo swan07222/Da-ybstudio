@@ -90,16 +90,19 @@ class Tasks {
         return { id, folder };
     }
 
-    /** instructions: what is to be done, when the file itself says so (a shot of the website brings its reviewer's notes) */
-    async addTask(id, { package: name, title, video, instructions = '' }) {
+    /** instructions: what is to be done, when the file itself says so (a shot of the website brings its reviewer's notes). source: the sha256 of
+     * the file it was made from. → the title of a task made from the same file, '' when there is none: it may be meant, so both stay */
+    async addTask(id, { package: name, title, video, instructions = '', source = '' }) {
         if (!SHOT.test(name)) throw WRONG.gone();
         if (this.state.tasks.some((t) => t.package === name)) {
             fs.rmSync(path.join(this.folder, 'tasks', id), { recursive: true, force: true });
             throw problem('这个文件已经是任务了。', 'That file is a task here already.', { code: 'there' });
         }
         const files = await listFiles(path.join(this.folder, 'tasks', id, name));
-        this.state.tasks.push({ id, package: name, title: clean(title, 100) || name, video: Boolean(video), files, status: 'available', by: null, for: null, due: '', urgent: false, instructions: words(instructions), notes: '', round: 0, sent: null, history: [] });
+        const same = source && this.state.tasks.find((t) => t.source === source);
+        this.state.tasks.push({ id, package: name, ...(source ? { source } : {}), title: clean(title, 100) || name, video: Boolean(video), files, status: 'available', by: null, for: null, due: '', urgent: false, instructions: words(instructions), notes: '', round: 0, sent: null, history: [] });
         this.save();
+        return same ? same.title : '';
     }
 
     /** What the owner says about a task: its title, what is to be done, who it is kept for ('' anyone), until when (YYYY-MM-DD) and whether it

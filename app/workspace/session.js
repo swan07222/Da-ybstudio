@@ -18,13 +18,14 @@ const { PORT, WRONG, about, going } = require('./protocol');
 const { readKept, writeJson } = require('./storage');
 
 const EVERY = 4000; // ms between two words with the owner's PC
+const TWIN = 5 * 60e3; // ms between two looks for the same workspace on another PC
 
 class Session {
     /** ask(args, { onPercent, signal, low }): a `studio.py window` command → its answer; low: whatever else runs on this PC goes first.
      * onChange(): draw again. onSaid({zh, en, details}): tell the person. mayCheck(): nothing the person started is in the way of checking
-     * submitted work in the background */
-    constructor(root, { ask, onChange = () => {}, onPercent = () => {}, onSaid = () => {}, onNews = () => {}, mayCheck = () => false, port = PORT }) {
-        Object.assign(this, { root, onChange, onPercent, onSaid, onNews, mayCheck, port });
+     * submitted work in the background. search: find() of discovery.js */
+    constructor(root, { ask, onChange = () => {}, onPercent = () => {}, onSaid = () => {}, onNews = () => {}, mayCheck = () => false, port = PORT, search = find }) {
+        Object.assign(this, { root, onChange, onPercent, onSaid, onNews, mayCheck, port, search });
         this.ask = async (args, signal, more = {}) => {
             const r = await ask(args, { onPercent: signal ? onPercent : null, signal, ...more }); // only what the person started shows how far it is
             if (r.cancelled) throw cancelled();
@@ -45,6 +46,7 @@ class Session {
         this.checking = null; // { id, sha256, percent, stop, done }: the one being checked in the background
         this.left = new Left(path.join(this.settings, 'workspace-left.json'));
         this.sending = null; // { id, percent }: finished work on its way
+        this.twins = new Set(); // addresses of PCs that have this very workspace open too, once said
     }
 
     savePc() { writeJson(path.join(this.settings, 'pc.json'), this.pc); }
@@ -83,6 +85,7 @@ class Session {
     async hostNow(host) {
         await host.open();
         this.host = host;
+        this.lookForTwin().catch(() => {});
         this.onChange();
     }
 
@@ -108,6 +111,19 @@ class Session {
             host.rename({ name, owner: this.pc.name });
         } else host.create(name, this.pc.name);
         await this.hostNow(host);
+    }
+
+    /** The same workspace is open on another PC too (a backup was opened there, or the folder copied): what is done on one never comes to the
+     * other. It is said, once for each PC, and nobody is locked out. The other PC may come later, so it is looked for now and then */
+    async lookForTwin() {
+        const { host } = this;
+        this.twinAt = Date.now();
+        const own = new Set(['127.0.0.1', ...addresses(true).map((a) => a.address)]);
+        const found = await this.search({ port: this.port, every: true });
+        const twin = this.host === host && found.find((w) => w.id === host.state.id && !(own.has(w.host) && w.port === host.port) && !this.twins.has(w.host));
+        if (!twin) return;
+        this.twins.add(twin.host);
+        this.onSaid(problem(`工作区“${host.state.name}”同时也在另一台电脑（${twin.host}）上打开着。两边的改动不会合在一起，成员只会连到其中一台。请只留一台打开：在另一台上点“关闭工作区”。`, `The workspace “${host.state.name}” is open on another PC too (${twin.host}). Changes on one do not reach the other, and members connect to only one of them. Keep it open on one PC: press “Close workspace” on the other.`));
     }
 
     async closeWorkspace() {
@@ -136,7 +152,7 @@ class Session {
         return { missing };
     }
 
-    find() { return find({ port: this.port }); }
+    find() { return this.search({ port: this.port }); }
 
     async join({ host, port, address, code }) {
         this.needName();
@@ -175,6 +191,13 @@ class Session {
         if (JSON.stringify(readJson(file)) !== JSON.stringify(now)) writeJson(file, now);
     }
 
+    /** work/accepted.json: the owner accepted this shot. It stays when the workspace is left, so the shot does not seem to be sent back still */
+    keepAccepted(t) {
+        const file = this.work(t, 'accepted.json');
+        if (t.status !== 'accepted') fs.rmSync(file, { force: true });
+        else if (this.here(t) && !fs.existsSync(file)) writeText(file, JSON.stringify({ task: t.id, at: new Date().toISOString() }));
+    }
+
     unmark(tasks = this.tasks()) { for (const t of tasks) for (const f of ['workspace.json', 'workspace.json.bak']) fs.rmSync(this.work(t, f), { force: true }); }
 
     /** What this PC is doing with its tasks, from Blender's heartbeat */
@@ -197,6 +220,7 @@ class Session {
             if (this.member) await this.sync();
             if (this.member && this.member.out) { this.unmark((this.member.last || {}).tasks || []); return; }
             for (const t of this.tasks()) {
+                if (t.mine) this.keepAccepted(t);
                 const mine = t.mine && going(t);
                 const marked = fs.existsSync(this.work(t, 'workspace.json'));
                 if (marked && !mine) this.unmark([t]);
@@ -207,6 +231,7 @@ class Session {
                     if (mine) await this.submit(t.id, { saved: true });
                 }
             }
+            if (this.host && Date.now() - this.twinAt > TWIN) this.lookForTwin().catch(() => {});
             if (this.host) { await this.lookAtNew(); this.checkNext(); }
             if (this.member && this.member.online && Object.keys(this.member.state.waiting).length) await this.send();
         } catch (e) {
@@ -422,15 +447,16 @@ class Session {
 
     // ---------- The owner's ----------
 
-    /** A file as a new task. → { turned } (its video was stored sideways), or { need_video: true } when no original was found and nobody said
+    /** A file as a new task. → { turned (its video was stored sideways), same (the title of a task from the
+     * same file, or '') }, or { need_video: true } when no original was found and nobody said
      * to go on without */
     async addTask(file, { video = '', without = false, signal } = {}) {
         const { id, folder } = this.host.newFolder();
         try {
             const r = await this.ask(['make-task', file, folder, ...(video ? ['--video', video] : []), ...(without ? ['--without'] : [])], signal);
-            if (r.need_video) { fs.rmSync(folder, { recursive: true, force: true }); return { need_video: true, guess: r.guess || '' }; }
-            await this.host.addTask(id, r);
-            return { turned: Boolean(r.turned) };
+            if (r.need_video) { fs.rmSync(folder, { recursive: true, force: true }); return { need_video: true, guess: r.guess || '', ...(r.bad ? { bad: r.bad } : {}) }; }
+            const same = await this.host.addTask(id, r);
+            return { turned: Boolean(r.turned), same };
         } catch (e) {
             fs.rmSync(folder, { recursive: true, force: true });
             throw e;

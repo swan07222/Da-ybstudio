@@ -96,7 +96,7 @@ def _go_once():
         desk.dispatch('back', '', bpy.context)
     if going.state == WANTED and time.monotonic() - going.since > PATIENCE:
         flow.going = None
-        return flow.say(Stop(*texts.TEXTS[_why_not()], going.package))
+        return flow.say(_why_not(going.package))
     if flow.working() or not flow.can_change() or m.unfit:
         if going.state != WANTED and not flow.working():
             flow.going = None  # the tasker began something else meanwhile
@@ -105,14 +105,20 @@ def _go_once():
     flow.redraw()
 
 
-def _why_not():
-    """The words for a request that waited too long: what stood in its way"""
+def _why_not(package):
+    """A Stop for a request that waited too long: what stood in its way"""
     m = model.now
-    if m.unfit or m.restart:
-        return 'open_waited_restart'
-    if m.inspecting:
-        return 'open_waited_copy'
-    return 'open_waited_preview' if m.preview or m.placing else 'open_waited_busy'
+    if m.unfit:  # the start-up test says itself what is wrong, and what to do
+        bad = m.unfit[0]
+        words = [' '.join(filter(None, both)) for both in zip(bad['text'], bad.get('do') or ('', ''), strict=True)]
+        return Stop(*words, bad.get('details') or package)
+    if m.restart:
+        key = 'open_waited_restart'
+    elif m.inspecting:
+        key = 'open_waited_copy'
+    else:
+        key = 'open_waited_preview' if m.preview or m.placing else 'open_waited_busy'
+    return Stop(*texts.TEXTS[key], package)
 
 
 def _wanted(going, m):

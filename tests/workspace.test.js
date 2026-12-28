@@ -201,6 +201,18 @@ test('strangers get nothing: no web page, no key, no file outside a task', async
     assert.equal(JSON.stringify(anna.last).includes(host.state.code), false, 'only the owner sees the code');
 });
 
+test('the same file added twice makes two tasks, and that is said', async (t) => {
+    const host = await room(t);
+    const add = async (name, source) => {
+        const { id, folder } = host.newFolder();
+        put(path.join(folder, name, 'start.blend'), 'blend');
+        return host.addTask(id, { package: name, title: 'walk', video: false, source });
+    };
+    assert.deepEqual([await add('walk_a-1', 'aa'), await add('walk_b-1', 'aa'), await add('walk_c-1', 'cc'), await add('walk_d-1', undefined)], ['', 'walk', '', '']);
+    assert.equal(host.state.tasks.length, 4, 'it may be meant: nothing is refused');
+    assert.equal('source' in host.view('owner').tasks[0], false);
+});
+
 test('found by searching the network, and by a typed address', async (t) => {
     const host = new ws.Host(path.join(tmp(), 'workspace'), { port: 48910 });
     host.create('Room\u202e 7', 'Boss');
@@ -215,7 +227,9 @@ test('found by searching the network, and by a typed address', async (t) => {
 
 // ---------- The workspace joined to the shots on this PC (app/workspace/session.js), with a stand-in for studio.py ----------
 
-const { Session } = require('../app/workspace/session');
+const session = require('../app/workspace/session');
+/** Asks nothing of the real network */
+class Session extends session.Session { constructor(root, how) { super(root, { search: async () => [], ...how }); } }
 
 async function studio(t, port, name) {
     const root = tmp();
@@ -603,6 +617,48 @@ test('task files gone at the owner\'s: the task is free again, the owner is told
     ben.queue(id, finished('scene_1-1.zip'));
     assert.equal(await ben.sendWaiting(), null);
     assert.equal(status(host, id), 'submitted');
+});
+
+test('the same workspace open on another PC too: it is said once, and nobody is locked out', async (t) => {
+    const boss = await studio(t, 49060, 'Boss');
+    let found = () => [];
+    boss.search = async () => found();
+    await boss.create('Room');
+    const { id } = boss.host.state;
+    const at = (host, more) => ({ id, name: 'Room', owner: 'Boss', host, port: boss.host.port, ...more });
+    found = () => [at('127.0.0.1'), at('192.0.2.8', { id: 'other' })]; // this very one, and another workspace
+    await boss.lookForTwin();
+    assert.deepEqual(boss.said, []);
+    found = () => [at('127.0.0.1'), at('192.0.2.7')];
+    await boss.lookForTwin();
+    await boss.lookForTwin();
+    assert.equal(boss.said.length, 1);
+    assert.match(boss.said[0], /open on another PC too \(192\.0\.2\.7\)/);
+    assert.equal(boss.view().role, 'owner', 'it stays open');
+    // each PC answers for itself: the first answer must not hide the other
+    const copy = new ws.Host(path.join(tmp(), 'workspace'), { port: 49064 });
+    copy.create('Room', 'Boss');
+    copy.state.id = id;
+    await copy.open();
+    t.after(() => copy.close());
+    const all = await ws.find({ port: 49064, wait: 600, to: ['127.0.0.1'], every: true });
+    assert.deepEqual(all.map((w) => [w.id, w.port]), [[id, copy.port]]);
+});
+
+test('accepted work does not seem to be sent back still, also when the workspace was left', async (t) => {
+    const { boss, anna, id } = await pair(t, 49070);
+    const done = anna.at('work', 'accepted.json');
+    await anna.submit(id);
+    await boss.giveBack(id, 'Hand');
+    await anna.tick();
+    assert.equal(fs.existsSync(done), false);
+    anna.fake.work = 'PK better';
+    await anna.submit(id);
+    boss.host.accept(id);
+    await anna.tick();
+    assert.equal(fs.existsSync(done), true);
+    await anna.leave();
+    assert.equal(fs.existsSync(done), true);
 });
 
 test('a workspace that could not open is opened by hand, and then hears Blender too', async (t) => {

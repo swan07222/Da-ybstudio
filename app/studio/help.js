@@ -51,7 +51,9 @@ function plainHelp(root, problem, now = new Date()) {
         for (const form of [name, name.replaceAll('\\', '/'), name.replaceAll('\\', '\\\\')]) text = text.replaceAll(form, word);
     }
     if (user.length > 2 && !/^(user|admin|administrator)$/i.test(user)) text = text.replaceAll(user, '<user>');
-    const file = path.join(root, 'help', `studio-help-${now.toISOString().replace(/[-:T]/g, '').slice(0, 14)}.txt`);
+    const two = (n) => String(n).padStart(2, '0');
+    const at = `${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())}${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`; // the time on this PC's clock
+    const file = path.join(root, 'help', `studio-help-${at}.txt`);
     writeText(file, text);
     return file;
 }

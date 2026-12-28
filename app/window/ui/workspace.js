@@ -68,6 +68,7 @@ async function editTask(task) {
 /** What became of files, ZIPs and folders added as tasks */
 function addedTasks(r) {
     if (r.added) notice('info', () => [t.addedTasks(r.added), r.turned ? t.turned(r.turned, r.added) : ''].filter(Boolean).join('\n'));
+    if (r.same && r.same.length) notice('news', () => t.sameTasks(r.same));
     if (r.failed && r.failed.length) notice('error', () => r.failed.map((f) => t.addFailed(f.title, f[lang])).join('\n'));
 }
 /** how: 'addTasks' files and ZIPs, 'addTaskFolders' folders. Windows' dialog shows either the ones or the others */
@@ -88,13 +89,16 @@ function fold(key, title, className, ...inside) {
     return box;
 }
 
-/** What has to be done, in the owner's words: only its beginning when it is long */
+/** Somebody's words that are short enough to stand in the row as they are */
+const isShort = (text) => !text.includes('\n') && text.length <= 140;
+/** Long ones: only their beginning until they are unfolded. say: what stands before them */
+const foldWords = (key, text, say, className = 'todo') => fold(key, say(`${text.split('\n')[0].slice(0, 100).replace(/[\s.,;:。，；：]+$/, '')}…`), className, make('div', 'words', text));
+
+/** What has to be done, in the owner's words */
 function instructionsOf(task) {
     const text = task.instructions || '';
     if (!text) return [];
-    const [begin] = text.split('\n');
-    if (begin === text && text.length <= 140) return [make('div', 'todo', '', make('b', '', t.toDo(text)))];
-    return [fold(`${task.id}:todo`, t.toDo(`${begin.slice(0, 100).replace(/[\s.,;:。，；：]+$/, '')}…`), 'todo', make('div', 'words', text))];
+    return [isShort(text) ? make('div', 'todo', '', make('b', '', t.toDo(text))) : foldWords(`${task.id}:todo`, text, t.toDo)];
 }
 
 /** What happened to a task, folded */
@@ -148,6 +152,8 @@ function taskRow(task) {
     const lines = [];
     const buttons = [];
     const menu = [];
+    const asked = []; // what the owner wants changed, when that is long
+    const ask = (what, text, say, className) => { if (isShort(text)) lines.push(say(text)); else asked.push(foldWords(`${task.id}:${what}`, text, say, className)); };
     const key = (what) => ({ key: `${task.id}:${what}` });
     const get = (label) => button(label, async () => started(await act(() => t.claiming, 'claim', task.id), task.package), shot || task.status === 'available' ? '' : 'main', { ...key('claim'), long: true, off: !room.online });
     let tone = '';
@@ -181,10 +187,10 @@ function taskRow(task) {
         const [said, how] = sentAs(task, owner);
         lines.push(...said);
         tone = how;
-        if (owner && task.status === 'submitted' && askedOf(task)) lines.push(t.askedFor(askedOf(task)));
+        if (owner && task.status === 'submitted' && askedOf(task)) ask('asked', askedOf(task), t.askedFor);
         if (task.exported) lines.push(t.exportedAt(when(task.exported)));
     }
-    if (task.notes) { lines.push(t.notes(task.notes)); tone = 'warn'; }
+    if (task.notes) { ask('notes', task.notes, t.notes, 'todo warn'); tone = 'warn'; }
     if (owner) {
         if (sent && task.sent) {
             const { checked } = task.sent;
@@ -198,7 +204,7 @@ function taskRow(task) {
         if (['available', 'accepted'].includes(task.status)) menu.push([t.remove, () => quick('removeTask', task.id)]);
     }
     const open = shot && task.mine && (taskGoing || sent) ? () => openShot(task.package, sent) : null;
-    return row(task.title, lines, tone, [...buttons, ...more(task.id, menu)], marksOf(task), [...instructionsOf(task), ...historyOf(task)], { key: task.id, open });
+    return row(task.title, lines, tone, [...buttons, ...more(task.id, menu)], marksOf(task), [...asked, ...instructionsOf(task), ...historyOf(task)], { key: task.id, open });
 }
 
 function tasksPart() {

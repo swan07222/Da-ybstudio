@@ -221,6 +221,16 @@ class Job:
     def fix(self):
         return bool(self.facts.get('fix')) or (self.folder / 'review').is_dir()
 
+    @property
+    def returned(self):
+        """Sent back, and not accepted since (work/accepted.json, written by the Studio window for a task of a workspace). Only for what is
+        shown: the work itself stays the repair of a shot that was sent back (fix)"""
+        try:
+            done = (self.work_dir / 'accepted.json').stat().st_mtime
+            return self.fix and any(p.stat().st_mtime > done for p in (self.folder / 'review').glob('*.txt'))
+        except OSError:
+            return self.fix
+
     def _one(self, folder, types, first):
         if not inside(self.folder, folder) or not folder.is_dir():
             return None

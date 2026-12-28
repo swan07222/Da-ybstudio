@@ -183,6 +183,11 @@ async function run() {
         workspace.tasks[0].history = [{ what: 'returned', by: 'Alex', at: 1766700000000, notes: 'Hand on the handle' }, { what: 'submitted', by: 'Sam', at: 1766700900000 }];
         assert.match(await sentWith({ whole: true, video: 'same', zh: '', en: '' }), en ? /\nBeing checked on this PC… 40%\nYou asked for: Hand on the handle$/ : /\n正在这台电脑上检查… 40%\n你上次要求：Hand on the handle$/);
         workspace.checking = null;
+        // long words are folded, short ones stand in the row
+        workspace.tasks[0].history[0].notes = `Hand on the handle\n${'x '.repeat(2000)}`;
+        await js('refresh()');
+        assert.doesNotMatch(await said(), /x x/);
+        assert.deepEqual(await texts('.todo'), [en ? 'You asked for: Hand on the handle…' : '你上次要求：Hand on the handle…']);
         workspace.tasks[0].history = [];
         assert.match(await sentWith({ whole: false, video: '', zh: '不是 ZIP', en: 'No ZIP' }), en ? /\nNo ZIP\n/ : /\n不是 ZIP\n/);
         assert.equal(await js("document.querySelector('[data-key=\"task:accept\"]').classList.contains('main')"), false);
@@ -213,6 +218,15 @@ async function run() {
         workspace.tasks[0].title = 'Alley 2';
         await js('refresh()');
         assert.equal(await js("document.querySelector('.todo').open"), true, 'still unfolded when the list is drawn again');
+        await click('.todo summary');
+        await until('!opened.size');
+        workspace.tasks = [{ ...task, instructions: '', notes: 'y'.repeat(5000) }];
+        await js('refresh()');
+        await checkLayout();
+        assert.deepEqual([(await said()).includes('yyy'), (await texts('.todo summary')).map((x) => x.length < 130)], [false, [true]]);
+        await click('.todo summary');
+        await until("document.querySelector('.todo .words').offsetHeight > 0");
+        await checkLayout();
         await click('.todo summary');
         await until('!opened.size');
         // submitted, it can be looked at and exported; accepted, the files here can go
@@ -282,6 +296,8 @@ async function run() {
     const shown = (now) => { state.now = now; page.send('blender', now); };
     shown({ open: true, shot: null, look: null, step: 'choose', busy: null, progress: null });
     await until("!$('blender-open').hidden");
+    assert.deepEqual(await texts('#blender-stays'), ['Blender stays open when you close Studio. Save in Blender before you shut down the PC.']);
+    await checkLayout();
     assert.equal(await js("$('opening').hidden"), false, 'Blender is there, the shot is not');
     shown({ open: true, shot: 'one', look: null, step: 'work', busy: null, progress: null });
     await until("$('opening').hidden");
@@ -368,10 +384,11 @@ async function run() {
     // the owner: ZIPs and folders as tasks, the invitation, the backup; a member who leaves while the owner is away
     workspace.role = 'owner';
     await js('refreshRoom()');
-    answers.addTaskFolders = [{ ok: true, added: 3, turned: 2, failed: [{ title: 'x.zip', zh: '坏了', en: 'It is damaged.' }] }];
+    answers.addTaskFolders = [{ ok: true, added: 3, turned: 2, same: ['walk'], failed: [{ title: 'x.zip', zh: '坏了', en: 'It is damaged.' }] }];
     page.send('menu', 'addTaskFolders');
     await until("$('notices').children.length");
-    assert.deepEqual([await texts('#toasts .text'), await texts('#notices .text')], [['Tasks added: 3.\n2 original videos were stored sideways, as phones do. Studio uses upright copies; your files were not changed.'], ['“x.zip” was not added: It is damaged.']]);
+    assert.match((await texts('.notice.news .text'))[0], /^The same file was added before, so there are two tasks of it now: walk\./);
+    assert.deepEqual([await texts('#toasts .text'), await texts('#notices .notice.error .text')], [['Tasks added: 3.\n2 original videos were stored sideways, as phones do. Studio uses upright copies; your files were not changed.'], ['“x.zip” was not added: It is damaged.']]);
     assert.deepEqual(await js("[t.turned(1, 4), t.turned(1), WORDS.zh.turned(1, 4), WORDS.zh.turned(1)].map((x) => x.split(/ was | stored |是/)[0])"), ['1 of the original videos', 'The original video', '有 1 个原片', '原片'], 'one of several is said to be one of them');
     await click('#copy-invite');
     await until("$('toasts').innerText.includes('invitation is copied')");
@@ -395,6 +412,9 @@ async function run() {
     state.blender = '';
     await js('refresh()');
     await checkLayout();
+    page.send('menu', 'space');
+    await until("$('notices').innerText.includes('Studio works inside Blender 5.3')");
+    assert.equal(await js("$('space-box').open"), false, 'no dialog with nothing but an error in it');
     await click('#get-blender');
     await until("$('notices').innerText.includes('about 380 MB')");
     assert.ok(calls.includes('getBlender'));
@@ -451,10 +471,16 @@ async function run() {
     // a new version of Studio: on its way (without reading the shots again for every percent), then ready, in both languages
     for (const [lang, coming, ready] of [['zh', '正在后台下载 Studio 9.9.9…42%', '立即重启并更新'], ['en', 'Downloading Studio 9.9.9 in the background… 42%', 'Restart and update']]) {
         state.lang = lang;
-        state.update = { stage: 'ready', version: '9.9.9', percent: 100 };
+        state.update = { stage: 'ready', version: '9.9.9', percent: 100, auto: true };
         await js('refresh()');
         await until("document.getElementById('update-now').offsetWidth > 0");
         assert.equal(await js("document.getElementById('update-now').innerText"), ready);
+        // with automatic updates off, closing Studio installs nothing: it must not be promised
+        assert.match(await js("$('update-text').textContent"), lang === 'zh' ? /关闭 Studio 时安装/ : /installed when you close Studio/);
+        page.send('update', { stage: 'ready', version: '9.9.9', percent: 100, auto: false });
+        await until(`$('update-text').textContent.includes(${JSON.stringify(ready)})`);
+        assert.doesNotMatch(await js("$('update-text').textContent"), /关闭 Studio 时|when you close/);
+        page.send('update', { stage: 'ready', version: '9.9.9', percent: 100, auto: true });
         await checkLayout();
         const reads = calls.filter((c) => c === 'state').length;
         page.send('update', { stage: 'downloading', version: '9.9.9', percent: 42 });

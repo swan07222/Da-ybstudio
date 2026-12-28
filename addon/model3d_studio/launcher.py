@@ -79,10 +79,11 @@ def state(bundle):
     shots = []
     for job in found:
         status, done = upload.shown(bundle, job)
+        returned = job.returned
         shots.append(
             {
                 'package': job.package,
-                'fix': job.fix,
+                'fix': returned,
                 'status': status,
                 'zip': done.name if done else None,
                 'title': job.title,
@@ -92,7 +93,7 @@ def state(bundle):
                 'en': _said(job.problem, 'en'),
                 **(_to_fix(job) if status == jobs.PROBLEMS else {}),
                 **({'exported': files.was_exported(job)} if done else {}),
-                **({'asReturned': True} if job.fix and _as_returned(job) else {}),
+                **({'asReturned': True} if returned and _as_returned(job) else {}),
             }
         )
     versions = [

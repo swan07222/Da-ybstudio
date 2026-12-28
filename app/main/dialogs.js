@@ -9,6 +9,9 @@ const { state, zh, pick } = require('./state');
 
 const VIDEOS = ['mp4', 'mov', 'mkv', 'avi', 'm4v'];
 
+/** A time (ms) as the person reads it */
+const at = (time) => new Date(time).toLocaleString(zh() ? 'zh-CN' : 'en-GB', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
 /** Open a file or folder in Windows; what went wrong is said, not lost */
 async function show(target) {
     const problem = await shell.openPath(target);
@@ -31,14 +34,15 @@ async function pickVideo(from) {
     return files ? files[0] : null;
 }
 
-/** No video of the file's own name beside it: use the one there, choose one, go on without, or not at all (null) */
-async function askVideo(file, guess = '') {
+/** No video of the file's own name beside it, or one that cannot be opened (bad): use the one there, choose one, go on without, or not at
+ * all (null) */
+async function askVideo(file, { guess = '', bad = '' } = {}) {
     const buttons = [...(guess ? [['guess', pick(`用“${path.basename(guess)}”`, `Use “${path.basename(guess)}”`)]] : []),
         ['choose', guess ? pick('选择别的视频…', 'Choose another…') : pick('选择视频…', 'Choose video…')], ['without', pick('没有原片，继续', 'Continue without video')], ['', pick('取消', 'Cancel')]];
     const r = await dialog.showMessageBox(state.win, {
         type: 'question', noLink: true, defaultId: 0, cancelId: buttons.length - 1,
         message: guess ? pick(`“${path.basename(guess)}”是“${path.basename(file)}”的原片吗？`, `Is “${path.basename(guess)}” the original video of “${path.basename(file)}”?`) : pick(`“${path.basename(file)}”的原片视频在哪里？`, `Where is the original video of “${path.basename(file)}”?`),
-        detail: pick('镜头会按原片的大小、速度和长度调整，最终检查也和它比较。没有原片也可以修改和导出，但会显示“未检查”。', 'Studio matches the shot to the video’s resolution, frame rate and duration for the final check. Without it you can still fix and export, but the work shows as “Not checked”.'),
+        detail: (bad ? pick(`旁边的“${path.basename(bad)}”不能作为视频打开：文件是空的或已损坏。\n\n`, `“${path.basename(bad)}” beside it cannot be opened as a video: it is empty or damaged.\n\n`) : '') + pick('镜头会按原片的大小、速度和长度调整，最终检查也和它比较。没有原片也可以修改和导出，但会显示“未检查”。', 'Studio matches the shot to the video’s resolution, frame rate and duration for the final check. Without it you can still fix and export, but the work shows as “Not checked”.'),
         buttons: buttons.map(([, label]) => label)
     });
     const how = buttons[r.response][0];
@@ -52,11 +56,11 @@ async function askVideo(file, guess = '') {
 async function askSame(file, { title = '', time = 0 } = {}) {
     const name = path.basename(file);
     const shot = title || name;
-    const at = time ? new Date(time * 1000).toLocaleString(zh() ? 'zh-CN' : 'en-GB', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+    const last = time ? at(time * 1000) : '';
     const r = await dialog.showMessageBox(state.win, {
         type: 'question', noLink: true, defaultId: 0, cancelId: 2,
         message: pick(`“${name}”和你打开过的镜头“${shot}”是同一个文件。`, `“${name}” is the same file as your shot “${shot}”.`),
-        detail: pick(`${at ? `“${shot}”上次编辑：${at}。` : ''}可以接着做，也可以重新开始；以前的工作会保留。`, `${at ? `“${shot}” was last worked on ${at}. ` : ''}Resume that work or start a new copy. Your previous work stays on this PC.`),
+        detail: pick(`${last ? `“${shot}”上次编辑：${last}。` : ''}可以接着做，也可以重新开始；以前的工作会保留。`, `${last ? `“${shot}” was last worked on ${last}. ` : ''}Resume that work or start a new copy. Your previous work stays on this PC.`),
         buttons: [pick('接着做', 'Resume work'), pick('重新开始', 'Start new copy'), pick('取消', 'Cancel')]
     });
     return [['--continue'], ['--new'], null][r.response];
@@ -74,4 +78,4 @@ async function askDropped(files) {
     return ['tasks', 'open', null][r.response];
 }
 
-module.exports = { show, choose, sure, askVideo, askSame, askDropped, pickVideo };
+module.exports = { at, show, choose, sure, askVideo, askSame, askDropped, pickVideo };

@@ -8,10 +8,10 @@ const path = require('path');
 const { problem } = require('../../common/errors');
 const { writeText } = require('../../common/files');
 const studio = require('../../studio');
-const { choose, sure } = require('../dialogs');
+const { choose, sure, at: timeOf } = require('../dialogs');
 const { NAME, place } = require('../folder');
 const { state, pick, percent, signal, ask } = require('../state');
-const { must, key } = require('./checked');
+const { must, key, titleOf } = require('./checked');
 
 const alone = () => pick('注意：Ybtianke 桌面应用只看“文档”里的 Studio 文件夹。如果你也用桌面应用，请不要移动。', 'Note: the Ybtianke desktop app only looks in the Studio folder in Documents. If you use that app too, do not move it.');
 
@@ -25,12 +25,16 @@ module.exports = {
     sizes: () => ask(['sizes']),
     async archiveShot(shot) {
         const name = must(shot);
-        return await sure(pick(`把 ${name} 移出列表？`, `Remove ${name} from the list?`), pick('它和你的工作会保留，可以在“帮助 > 磁盘空间”恢复或彻底删除。', 'Studio keeps a backup with your edits. Restore or permanently delete it under Help > Disk space.'), pick('移出', 'Remove')) ? ask(['archive-shot', name]) : { cancelled: true };
+        const title = titleOf(name);
+        return await sure(pick(`把“${title}”移出列表？`, `Remove “${title}” from the list?`), pick('它和你的工作会保留，可以在“帮助 > 磁盘空间”恢复或彻底删除。', 'Studio keeps a backup with your edits. Restore or permanently delete it under Help > Disk space.'), pick('移出', 'Remove')) ? ask(['archive-shot', name]) : { cancelled: true };
     },
     restoreShot: (which) => ask(['restore-shot', key(which)]),
     async deleteKept(which) {
         const name = key(which);
-        return await sure(pick('彻底删除这个备份？', 'Permanently delete this backup?'), pick(`${name}\n不能恢复，里面的工作也会一起删除。`, `${name}\nThis deletes the backup and all its edits. This cannot be undone.`), pick('彻底删除', 'Delete permanently')) ? ask(['delete-kept', name]) : { cancelled: true };
+        const place = ['.previous', '.incoming'].map((at) => [at, ...name.split('/')]).find((at) => fs.existsSync(path.join(state.root, 'jobs', ...at)));
+        const title = place ? titleOf(...place) : name.split('/').at(-1);
+        const time = place ? timeOf(fs.statSync(path.join(state.root, 'jobs', place[0], place[1])).mtimeMs) : '';
+        return await sure(pick(`彻底删除“${title}”的这个备份？`, `Permanently delete this backup of “${title}”?`), pick(`${time}\n不能恢复，里面的工作也会一起删除。`, `${time}\nThis deletes the backup and all its edits. This cannot be undone.`).trim(), pick('彻底删除', 'Delete permanently')) ? ask(['delete-kept', name]) : { cancelled: true };
     },
     clean: () => ask(['clean']),
     /** ZIPs in jobs/ whose shots are all in the list. The person may have no other copy of them, so they are asked */

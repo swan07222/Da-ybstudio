@@ -25,6 +25,7 @@ h1, h2, p, ul, menu, dl, dd { margin: 0; }
 ul, menu { list-style: none; padding: 0; }
 h1 { font-size: 25px; letter-spacing: -.5px; margin-right: auto; }
 h2 { font-size: 17px; font-weight: 600; }
+#blender-stays { margin-bottom: 12px; }
 .dim, dt, .what, .history, .hint { color: var(--dim); }
 svg {
     height: 18px; width: 18px; flex: none; fill: none; stroke: currentColor;
@@ -182,6 +183,7 @@ kbd { font: 600 12px "Segoe UI", sans-serif; border: 1px solid #8b6b30; border-r
 .history, .todo { margin-top: 5px; }
 .history { font-size: 13px; }
 .todo { user-select: text; }
+.todo.warn b, .todo.warn summary { color: var(--main); }
 .todo b, .todo summary { font-weight: 500; white-space: pre-line; }
 .history summary { width: fit-content; color: var(--blue); }
 .history ol { margin: 10px 0 0; padding-left: 20px; }

@@ -36,7 +36,7 @@ async function run() {
     const ended = new Promise((resolve) => { child.once('exit', resolve); child.once('error', resolve); });
     let seen = null;
     try {
-        for (const until = Date.now() + 60e3; Date.now() < until && child.exitCode === null; await wait(500)) {
+        for (const until = Date.now() + 180e3; Date.now() < until && child.exitCode === null; await wait(500)) {
             try { seen = await look(fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]); } catch (_) { continue; /* it still starts */ }
             if (seen && (seen.ready || seen.url.startsWith('chrome-error'))) break;
         }

@@ -12,12 +12,13 @@ const { addAll } = require('../adding');
 const { show, choose, sure, askDropped, pickVideo } = require('../dialogs');
 const { OPENS, wanted, fileIn, openBlender, openFile, openWanted } = require('../opening');
 const { state, pick, ask } = require('../state');
-const { must } = require('./checked');
+const { must, titleOf, needBlender } = require('./checked');
 
 const KINDS = { '.blend': 'Blender', '.fbx': 'FBX (Maya)', '.ma': 'Maya ASCII', '.mb': 'Maya' };
 
 module.exports = {
     async openFile() {
+        needBlender();
         const files = await choose({ properties: ['openFile'], filters: [{ name: 'Blender, Maya, FBX, ZIP', extensions: OPENS }] });
         return files ? openFile(files[0]) : { cancelled: true };
     },
@@ -42,6 +43,7 @@ module.exports = {
         return added && opened.ok ? { ...added, ...opened } : opened;
     },
     async addFolder() {
+        needBlender();
         const folders = await choose({ properties: ['openDirectory', 'multiSelections'] });
         return folders ? ask(['add', ...folders]) : { cancelled: true };
     },
@@ -82,16 +84,19 @@ module.exports = {
     async useVersion(key) {
         const name = /^[0-9a-f]{16}\/([a-z0-9_]+-\d+)$/.exec(String(key || ''));
         if (!name) throw new Error('no such version');
-        const yes = await sure(pick(`换用 ${name[1]} 的另一个版本？`, `Use the other version of ${name[1]}?`), pick('你现在的工作会先备份，可以在 Blender 的“文件 > 最近的文件”里恢复。', 'Your work so far is backed up first. You can restore it in Blender under File > Recent files.'), pick('备份并换用', 'Back up and use it'));
+        const title = titleOf(name[1]);
+        const yes = await sure(pick(`换用“${title}”的另一个版本？`, `Use the other version of “${title}”?`), pick('你现在的工作会先备份，可以在 Blender 的“文件 > 最近的文件”里恢复。', 'Your work so far is backed up first. You can restore it in Blender under File > Recent files.'), pick('备份并换用', 'Back up and use it'));
         return yes ? ask(['use-version', name[0]]) : { cancelled: true };
     },
 
     /** Another original video for a shot */
     async replaceVideo(shot) {
         const name = must(shot);
+        needBlender();
+        const title = titleOf(name);
         const video = await pickVideo('');
         if (!video) return { cancelled: true };
-        const yes = await sure(pick(`把 ${name} 的原片换成“${path.basename(video)}”？`, `Use “${path.basename(video)}” as the original of ${name}?`), pick('以前的检查结果作废，需要重新检查。', 'Replacing the video clears the previous check. Run Final check again.'), pick('更换', 'Replace video'));
+        const yes = await sure(pick(`把“${title}”的原片换成“${path.basename(video)}”？`, `Use “${path.basename(video)}” as the original of “${title}”?`), pick('以前的检查结果作废，需要重新检查。', 'Replacing the video clears the previous check. Run Final check again.'), pick('更换', 'Replace video'));
         return yes ? ask(['replace-video', name, video]) : { cancelled: true };
     }
 };

@@ -8,6 +8,7 @@ const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const { app, clipboard, dialog, shell, BrowserWindow, Menu } = require('electron');
+require('../app/workspace/discovery').find = async () => []; // nothing is asked of the network
 const { WRONG } = require('../app/workspace/protocol');
 const lib = require('../app/studio');
 const { Host } = require('../app/workspace/host');
@@ -28,7 +29,8 @@ const said = { copied: '', web: '' };
 let yes = false;
 let picked = '';
 let restarts = 0;
-dialog.showMessageBox = async (_, o) => { asked.push(o.message); return { response: yes ? 0 : 1 }; };
+let detail = ''; // of the last of them
+dialog.showMessageBox = async (_, o) => { asked.push(o.message); detail = o.detail; return { response: yes ? 0 : 1 }; };
 dialog.showSaveDialog = async (_, o) => { named.push(path.basename(o.defaultPath)); return { canceled: false, filePath: picked }; };
 dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [picked] });
 dialog.showErrorBox = (_, message) => { throw new Error(message); };
@@ -48,6 +50,8 @@ lib.Updates = class {
     async check() { updating.checks++; if (updating.fail) throw updating.fail; return this.view(); }
 
     stop() { updating.stops++; }
+
+    clearOld() { updating.cleared = true; }
 
     async install(how) { updating.installs.push(how); return true; }
 };
@@ -90,9 +94,13 @@ async function run() {
     await until('the workspace says why it is not open', async () => (await act('state')).trouble);
     const { trouble } = await act('state');
     assert.ok(trouble.zh && trouble.en);
+    // a name of spaces only is said in the dialog, where the name is typed
+    assert.equal((await act('create', 'Room', '  ')).en, 'Write your name.');
+    assert.equal((await act('join', { address: '127.0.0.1', code: 'x', me: ' ' })).en, 'Write your name.');
     assert.equal((await act('create', 'Room', 'Boss')).ok, false);
     assert.deepEqual((await act('state')).trouble, trouble, 'still so: still said');
     await Promise.all(blockers.map((s) => new Promise((resolve) => { s.close(resolve); })));
+    assert.equal((await act('create', '   ', 'Boss')).en, 'Write a name for the workspace.');
     assert.deepEqual(await act('create', 'Room', 'Boss'), {});
     assert.equal((await act('state')).trouble, null, 'open now: the old message is gone');
 
@@ -121,6 +129,35 @@ async function run() {
         const { code, address } = await act('workspace');
         assert.ok(said.copied.includes(`“Room”`) && said.copied.includes(code) && said.copied.includes(address[0]), said.copied);
     }
+
+    // questions name a shot as the list does, never by its folder; a backup also by its time
+    const nameless = 'walk_0c78fc97-1';
+    const kept1 = `${'e45ab4'.padEnd(32, '0')}/${nameless}`;
+    for (const at of [nameless, `.previous/${kept1}`, `.incoming/0123456789abcdef/${nameless}`]) put(path.join(root, 'jobs', at, 'job.json'), JSON.stringify({ title: 'walk' }));
+    await act('archiveShot', nameless);
+    await act('deleteKept', kept1);
+    assert.match(detail, new RegExp(`^\\d.*${new Date().getFullYear()}.*\\nThis deletes the backup`));
+    await act('useVersion', `0123456789abcdef/${nameless}`);
+    picked = path.join(dir, 'new.mp4');
+    await act('replaceVideo', nameless);
+    assert.deepEqual(question(), ['Remove “walk” from the list?', 'Permanently delete this backup of “walk”?', 'Use the other version of “walk”?', 'Use “new.mp4” as the original of “walk”?']);
+    fs.rmSync(path.join(root, 'jobs'), { recursive: true, force: true });
+
+    // without Blender nothing can be opened or added: said before a file is chosen
+    const { showOpenDialog } = dialog;
+    const { findBlender } = lib;
+    let chosen = 0;
+    dialog.showOpenDialog = async () => { chosen++; return { canceled: true, filePaths: [] }; };
+    lib.findBlender = () => '';
+    for (const how of [['openFile'], ['addFolder'], ['addTasks'], ['addTaskFolders'], ['replaceVideo', nameless]]) assert.match((await act(...how)).en, /Blender was not found/, how[0]);
+    assert.equal(chosen, 0);
+    lib.findBlender = findBlender;
+    dialog.showOpenDialog = showOpenDialog;
+
+    // a broken video of the file's own name is told of in the question about the video
+    await require('../app/main/dialogs').askVideo('C:\\x\\walk.blend', { bad: 'C:\\x\\walk.mp4' });
+    assert.match(detail, /^“walk\.mp4” beside it cannot be opened as a video/);
+    question();
 
     // what is not saved in Blender yet is not exported behind the person's back
     const beat = (more) => put(path.join(root, 'tmp', 'studio-status.json'), JSON.stringify({ at: new Date().toISOString(), shot: 'scene_1-1', ...more }));
@@ -261,8 +298,18 @@ async function run() {
     assert.equal(fs.existsSync(path.join(dir, 'profile', 'folder.json')), false);
     assert.equal((await act('workspace')).role, 'owner', 'the workspace stays open');
 
+    // an update that waits for a Blender from before this window goes in when that one is closed, without a click on the window
+    fs.rmSync(path.join(root, 'tmp', 'studio-status.json'), { force: true });
+    state.trouble = { zh: '等', en: 'Waits', code: 'blender-open' };
+    lib.running = () => true;
+    await new Promise((resolve) => { setTimeout(resolve, 6000); });
+    assert.ok(state.trouble);
+    lib.running = () => false;
+    await until('the update goes on by itself', () => !state.trouble);
+
     // a new version: asked for by hand; the switch in Settings is kept; "Restart and update" closes, installs and comes back
     assert.equal((await act('checkUpdate')).stage, 'none');
+    assert.equal(updating.cleared, true, 'installers that did their work go, whatever Settings say');
     assert.equal(updating.options.have.bundleRevision, require('../package.json').bundleRevision);
     updating.fail = new Error('net::ERR_INTERNET_DISCONNECTED');
     const offline = await act('checkUpdate');
@@ -281,6 +328,12 @@ async function run() {
     exit.click();
     assert.deepEqual([exit.label, exit.role || '', closes], ['Exit', '', 1]);
     delete state.win.close;
+    // Blender stays open without this window, and that is said first
+    beat({ unsaved: true });
+    yes = false;
+    question();
+    assert.deepEqual([await act('restartUpdate'), question(), updating.installs], [{ cancelled: true }, ['Blender is still open.'], []]);
+    yes = true;
     act('restartUpdate').catch(() => {}); // the page goes with the window
     await until('the installer was started', () => updating.installs.length);
     assert.deepEqual(updating.installs, [{ again: true, by: true }]);

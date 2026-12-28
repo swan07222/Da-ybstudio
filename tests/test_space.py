@@ -48,6 +48,7 @@ class Space(Shots):
         out = space.sizes(self.bundle)
         self.assertEqual((out['shots'], [(k['key'], k['package']) for k in out['kept']]), ({}, [(key, P)]))
         self.assertGreater(out['kept'][0]['bytes'], 10)
+        self.assertEqual(out['kept'][0]['title'], P, 'what it is called; this one has no other name')
         self.assertEqual(space.restore_shot(self.bundle, key), {'package': P, 'backup': ''})
         self.assertEqual(self.job(P).blend.read_bytes(), b'my work')
         self.assertEqual((file.read_bytes(), self.job(P).status), (b'zip', 'ready'))

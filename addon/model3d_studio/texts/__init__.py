@@ -138,6 +138,10 @@ TEXTS = {
     'now_quick_fix': ('还有 {what}：点卡片上的蓝色按钮。', '{what} left: press the blue button on a card.'),
     'now_quick_fix_1': ('还有 {what}：点卡片上的蓝色按钮。', '{what} left: press the blue button on the card.'),
     'now_changed': ('作品改过了：点“{b}”。', 'Your shot has changed. Select “{b}”.'),
+    'now_passed_app': (
+        '通过了！回到 Ybtianke 桌面应用上传。',
+        'Passed! Go back to the Ybtianke desktop app and upload it.',
+    ),
     'now_passed': ('通过了！点“{b}”。', 'Passed! Press “{b}”.'),
     'models': ('现成模型', 'Ready-made models'),
     'ready_models': ('现成模型（家具、树、车…）', 'Ready-made models (furniture, trees, cars…)'),
