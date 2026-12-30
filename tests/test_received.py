@@ -77,27 +77,37 @@ class Received(unittest.TestCase):
         self.zip(parts(video=b'another'))
         self.assertEqual(self.look(), (True, 'other'))
 
-    def recheck(self, status='passed', fails=()):
+    def recheck(self, status='passed', fails=(), warns=(), meanwhile=lambda bundle: None):
         seen = []
 
         def check(tools, package, out, script=None, frames=0):
             seen.append((package.name, script, frames))
+            meanwhile(bundle)
+            self.assertTrue(package.is_file(), 'the files of the check were taken away')
             raw = {
-                'findings': [{'id': f, 'level': 'fail', 'msg': f} for f in fails],
+                'findings': [
+                    {'id': f, 'level': level, 'msg': f}
+                    for level, ids in (('fail', fails), ('warn', warns))
+                    for f in ids
+                ],
                 'layers': {'manifest': {'rebuild': {'compared': script is not None, 'consistent': True}}},
             }
             return Answer({'machine_status': status, 'score': 4.5}, raw, out)
 
-        bundle = SimpleNamespace(scratch=self.root / 'tmp', skills=self.root)
+        folders = {k: self.root / k for k in ('jobs', 'finished')}
+        bundle = SimpleNamespace(scratch=self.root / 'tmp', temp=self.root / 'tmp', skills=self.root, **folders)
         own = {hashlib.sha256(OWN).hexdigest()}
         with (
             mock.patch.object(received, 'check', check),
             mock.patch.object(received, '_own_scripts', lambda _: own),
             mock.patch.object(checks, 'tools_of', lambda *_: None),
             mock.patch.object(received.update, 'in_use', lambda _: mock.MagicMock()),
+            mock.patch.object(checks.space, 'clean', lambda _: None),
         ):
-            out = received.recheck(bundle, self.file, P, SHA)
-        self.assertEqual(list(bundle.scratch.iterdir()) if bundle.scratch.exists() else [], [])
+            try:
+                out = received.recheck(bundle, self.file, P, SHA)
+            finally:
+                self.assertEqual(list(bundle.scratch.iterdir()) if bundle.scratch.exists() else [], [])
         return out, seen
 
     def test_checked_again_here(self):
@@ -108,6 +118,11 @@ class Received(unittest.TestCase):
         out, _ = self.recheck('failed', ['contact'])
         self.assertFalse(out['passed'])
         self.assertIn('contact', out['en'])
+
+    def test_blender_that_starts_meanwhile_leaves_the_check_alone(self):
+        self.zip(parts())
+        out, _ = self.recheck(meanwhile=checks.recover)
+        self.assertTrue(out['passed'])
 
     def test_a_script_of_somebody_else_never_runs(self):
         self.zip(parts(script=b'import os; os.remove("everything")'))

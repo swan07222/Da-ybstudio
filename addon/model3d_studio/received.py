@@ -77,7 +77,10 @@ def recheck(bundle, file, package, video_sha=''):
     bundle.scratch.mkdir(parents=True, exist_ok=True)
     with update.in_use(bundle):
         temp = new_folder(bundle.scratch)
+        held = None
         try:
+            # held open: Blender, which clears what unfinished checks left when it starts (checks.recover), sees that this one still runs
+            held = (temp / 'running').open('w')
             # under a plain name of its own, away from the file the list names: whatever becomes of that one meanwhile
             copy = temp / f'{package}.zip'
             shutil.copyfile(file, copy)
@@ -88,6 +91,8 @@ def recheck(bundle, file, package, video_sha=''):
             tools = checks.tools_of(bundle, temp)
             answer = check(tools, copy, temp / 'check', known, frames if isinstance(frames, int) else 0)
         finally:
+            if held:
+                held.close()
             remove_folder(temp)
     outcome, _ = checks.judge(answer)
     out.update(passed=outcome == checks.PASSED, score=answer.item.get('score'))
