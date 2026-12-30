@@ -11,7 +11,7 @@ from unittest import mock
 import zipfile
 
 from model3d_studio import checks, received
-from model3d_studio.packcheck import Answer
+from model3d_studio.packcheck import Answer, Stop
 
 P = 'p1_t001-1'
 VIDEO = b'the original'
@@ -123,6 +123,15 @@ class Received(unittest.TestCase):
         self.zip(parts())
         out, _ = self.recheck(meanwhile=checks.recover)
         self.assertTrue(out['passed'])
+
+    def test_a_check_that_could_not_finish_says_nothing_of_the_work(self):
+        self.zip(parts())
+        with self.assertRaises(Stop) as stopped:
+            self.recheck(warns=['rebuild_skipped'])
+        self.assertIn('rebuild_skipped', stopped.exception.details)
+        self.assertTrue(stopped.exception.zh and stopped.exception.en)
+        out, _ = self.recheck('failed', ['contact'], ['rebuild_skipped'])
+        self.assertFalse(out['passed'], 'a fault that was found counts all the same')
 
     def test_a_script_of_somebody_else_never_runs(self):
         self.zip(parts(script=b'import os; os.remove("everything")'))

@@ -94,7 +94,14 @@ def recheck(bundle, file, package, video_sha=''):
             if held:
                 held.close()
             remove_folder(temp)
-    outcome, _ = checks.judge(answer)
+    outcome, left = checks.judge(answer)
+    if known is not None and outcome == checks.UNFINISHED:
+        # nothing is known of the work then: it stays "not checked on this PC", and the owner is not told to send it back
+        raise Stop(
+            '这次检查没有做完，所以还不知道这个作品能不能通过。请再检查一次。',
+            'The check could not be finished, so it is not known whether this work passes. Check it again.',
+            '\n'.join(left),
+        )
     out.update(passed=outcome == checks.PASSED, score=answer.item.get('score'))
     if known is None:
         out.update(
