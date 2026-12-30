@@ -19,56 +19,62 @@ from ..ui import choices
 from .ui_ops import ask
 
 FACING = ('wall', 'stairs', 'sofa', 'counter', 'chair', 'bed')  # put down turned towards the camera
-PLAIN = (
-    'save_pose',
-    'copy_pose',
-    'paste_pose',
-    'feet_here',
-    'feet_range',
-    'sit_here',
-    'hold_pose',
-    'smooth_range',
-    'smooth_jitter',
-    'drop_pose',
-    'remove_person',
-    'make_room',
-    'drop_thing',
-    'copy_thing',
-    'next_thing',
-    'save_camera',
-    'add_camera',
-    'use_lines',
-    'start_lines',
-    'preview_swap',
-    'preview_keep',
-    'preview_drop',
-    'preview_wider',
-    'quick_check',
-    'full_result',
-    'compare_next',
-    'compare_back',
-    'compare_go_on',
-    'compare_stop',
-    'clip_measure',
-    'clip_thing',
-    'thing_down',
-)
-WITH = {
-    'page': str,
-    'pin': str,
-    'unpin': str,
-    'mirror_pose': str,
-    'compare_fix': str,
-    'ready_pose': str,
-    'use_camera': str,
-    'fix': str,
-    'looking': str,
-    'shift': int,
-    'turn_thing': float,
-    'go_back': str,
+# button -> what it calls
+PLAIN = {
+    'save_pose': work.save_pose,
+    'copy_pose': work.copy_pose,
+    'paste_pose': work.paste_pose,
+    'feet_here': work.feet_here,
+    'feet_range': work.feet_range,
+    'sit_here': work.sit_here,
+    'hold_pose': work.hold_pose,
+    'smooth_range': work.smooth_range,
+    'smooth_jitter': work.smooth_jitter,
+    'drop_pose': work.drop_pose,
+    'remove_person': work.remove_person,
+    'make_room': work.make_room,
+    'drop_thing': work.drop_thing,
+    'copy_thing': work.copy_thing,
+    'next_thing': work.next_thing,
+    'save_camera': work.save_camera,
+    'add_camera': work.add_camera,
+    'use_lines': work.use_lines,
+    'start_lines': work.start_lines,
+    'preview_swap': work.preview_swap,
+    'preview_keep': work.preview_keep,
+    'preview_drop': work.preview_drop,
+    'preview_wider': work.preview_wider,
+    'quick_check': work.quick_check,
+    'full_result': work.full_result,
+    'compare_next': work.compare_next,
+    'compare_back': work.compare_back,
+    'compare_go_on': work.compare_go_on,
+    'compare_stop': work.compare_stop,
+    'clip_measure': work.clip_measure,
+    'clip_thing': work.clip_thing,
+    'thing_down': work.thing_down,
 }
-WITH['preview_frame'] = str
-WITH.update(clip_person=str, nudge_person=str, goto=int, turn_person=str, camera_back=str)
+# button -> what it calls with its argument, and what the argument is
+WITH = {
+    'page': (work.page, str),
+    'pin': (work.pin, str),
+    'unpin': (work.unpin, str),
+    'mirror_pose': (work.mirror_pose, str),
+    'compare_fix': (work.compare_fix, str),
+    'ready_pose': (work.ready_pose, str),
+    'use_camera': (work.use_camera, str),
+    'fix': (work.fix, str),
+    'looking': (work.looking, str),
+    'shift': (work.shift, int),
+    'turn_thing': (work.turn_thing, float),
+    'go_back': (work.go_back, str),
+    'preview_frame': (work.preview_frame, str),
+    'clip_person': (work.clip_person, str),
+    'nudge_person': (work.nudge_person, str),
+    'goto': (work.goto, int),
+    'turn_person': (work.turn_person, str),
+    'camera_back': (work.camera_back, str),
+}
 MODEL_GROUPS = (
     'furniture',
     'home',
@@ -118,7 +124,7 @@ class M3DS_OT_work(Told, bpy.types.Operator):
         m = model.now
         if (
             not (self.what in WITH or self.what in PLAIN) or m.peek or m.inspecting
-        ):  # only the names of these lists are work's buttons
+        ):  # only the names of these tables are work's buttons
             return {'CANCELLED'}
         if context.window_manager.studio_lock and self.what in (
             'use_camera',
@@ -139,11 +145,11 @@ class M3DS_OT_work(Told, bpy.types.Operator):
             from ..work.desk import activity
 
             activity()
-            call = getattr(work, self.what)
             if self.what in WITH:
-                call(WITH[self.what](self.arg))
+                call, kind = WITH[self.what]
+                call(kind(self.arg))
             else:
-                call()
+                PLAIN[self.what]()
         except Stop as stop:
             flow.say(stop)
         except Exception as exc:  # noqa: BLE001 - a plain sentence in the panel, never Python's own message box
