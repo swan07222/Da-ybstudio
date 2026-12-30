@@ -10,7 +10,7 @@ from pathlib import Path
 import re
 from types import SimpleNamespace
 
-from . import cards, conversion, files, fsutil, helpfile, jobs, selftest, storage, upload
+from . import cards, conversion, exporting, fsutil, helpfile, jobs, selftest, storage, upload
 from .jobs import is_link
 from .packcheck import Stop
 
@@ -92,7 +92,7 @@ def state(bundle):
                 'zh': _said(job.problem, 'zh'),
                 'en': _said(job.problem, 'en'),
                 **(_to_fix(job) if status == jobs.PROBLEMS else {}),
-                **({'exported': files.was_exported(job)} if done else {}),
+                **({'exported': exporting.was_exported(job)} if done else {}),
                 **({'asReturned': True} if returned and _as_returned(job) else {}),
             }
         )
@@ -357,7 +357,7 @@ def submission(bundle, package, folder):
             'size': file.stat().st_size,
             'saved': saved,
         }
-    file = files.snapshot(bundle, job, Path(folder) / f'{package}.blend')
+    file = exporting.snapshot(bundle, job, Path(folder) / f'{package}.blend')
     return {
         'file': str(file),
         'checked': False,

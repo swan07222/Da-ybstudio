@@ -7,7 +7,7 @@ from datetime import date
 from pathlib import Path
 import time
 
-from .. import checks, files, jobs, model
+from .. import checks, exporting, files, jobs, model
 from ..packcheck import Stop
 from .. import flow
 
@@ -94,7 +94,7 @@ def export(path):
     def then(target):
         m.exported = str(target)
 
-    flow._begin('export', lambda tell, cancelled: files.export(flow.bundle, j, path, cancelled), then)
+    flow._begin('export', lambda tell, cancelled: exporting.export(flow.bundle, j, path, cancelled), then)
 
 
 def is_task(j):

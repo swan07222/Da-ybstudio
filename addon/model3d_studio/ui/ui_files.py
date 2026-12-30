@@ -11,7 +11,7 @@ import bpy
 from bpy.props import StringProperty
 from bpy_extras.io_utils import ExportHelper, ImportHelper
 
-from .. import conversion, files, flow, look, model, notes, texts
+from .. import conversion, exporting, files, flow, look, model, notes, texts
 from ..icons import sign
 from ..texts import Told, pick, t
 from .. import ui
@@ -89,7 +89,7 @@ class M3DS_OT_export(Told, bpy.types.Operator, ExportHelper):
         self.filename_ext, self.filter_glob = self.kind, '*' + self.kind
         source = files.source_of(flow.job)
         folder = source.parent if source and source.parent.is_dir() else Path.home() / 'Documents'
-        self.filepath = str(folder / f'{files.safe_name(flow.job.title)}-fixed{self.kind}')
+        self.filepath = str(folder / f'{exporting.safe_name(flow.job.title)}-fixed{self.kind}')
         context.window_manager.fileselect_add(self)
         return {'RUNNING_MODAL'}
 

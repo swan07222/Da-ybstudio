@@ -17,7 +17,7 @@ import threading
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / 'addon'))
 
-from model3d_studio import checks, conversion, coordinator, files, helpfile, jobs, launcher, packcheck  # noqa: E402
+from model3d_studio import checks, conversion, coordinator, exporting, files, helpfile, jobs, launcher, packcheck  # noqa: E402
 from model3d_studio import received, selftest, space, storage, texts, update, upload  # noqa: E402
 from model3d_studio.bundle import Bundle  # noqa: E402
 from model3d_studio.packcheck import Stop  # noqa: E402
@@ -162,7 +162,7 @@ def _items(bundle, which):
     not exported before"""
     if which and which != ONLY_NEW:
         return json.loads(Path(which).read_text('utf-8'))
-    return files.finished_items(bundle, jobs.load_all(bundle.jobs)[0], new=which == ONLY_NEW)
+    return exporting.finished_items(bundle, jobs.load_all(bundle.jobs)[0], new=which == ONLY_NEW)
 
 
 def _review(bundle, package, file):
@@ -193,8 +193,11 @@ WINDOW = {  # command: (how many arguments at least, what it does)
     'clean': (0, lambda b, a, o: space.clean(b)),
     'clean-zips': (0, lambda b, a, o: space.clean(b, zips=True)),
     'maya': (0, lambda b, a, o: {'maya': conversion.mayapy() is not None}),
-    'export': (2, lambda b, a, o: {'file': str(files.export(b, launcher.find(b, a[0]), a[1]))}),
-    'export-all': (2, lambda b, a, o: files.export_all(b, a[0], a[1], _items(b, a[2] if a[2:] else ''), _progress())),
+    'export': (2, lambda b, a, o: {'file': str(exporting.export(b, launcher.find(b, a[0]), a[1]))}),
+    'export-all': (
+        2,
+        lambda b, a, o: exporting.export_all(b, a[0], a[1], _items(b, a[2] if a[2:] else ''), _progress()),
+    ),
     'make-task': (2, lambda b, a, o: _make_task(b, a[0], a[1], o)),
     'unpack-tasks': (2, lambda b, a, o: launcher.unpack_tasks(a[0], a[1:])),
     'take-task': (1, lambda b, a, o: {'how': launcher.take_task(b, a[0])}),
@@ -275,7 +278,7 @@ def _open(bundle, ns):
 
 
 def _export(bundle, ns):
-    print(f'  {files.export(bundle, launcher.find(bundle, ns.package), ns.to)}')
+    print(f'  {exporting.export(bundle, launcher.find(bundle, ns.package), ns.to)}')
     return 0
 
 

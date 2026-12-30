@@ -10,7 +10,7 @@ from unittest import mock
 import zipfile
 
 from folders import fresh
-from model3d_studio import cards, files, fsutil, jobs, launcher, storage
+from model3d_studio import cards, exporting, files, fsutil, jobs, launcher, storage
 from model3d_studio.bundle import Bundle
 from model3d_studio.packcheck import Stop
 
@@ -150,7 +150,7 @@ class Launcher(unittest.TestCase):
         os.utime(self.bundle.jobs / Q, (4e9, 4e9))
         shots = launcher.state(self.bundle)['shots']
         self.assertEqual([(s['title'], s['status'], s['video']) for s in shots], [(Q, 'new', True), (P, 'ready', True)])
-        items = files.finished_items(self.bundle, jobs.load_all(self.bundle.jobs)[0])
+        items = exporting.finished_items(self.bundle, jobs.load_all(self.bundle.jobs)[0])
         self.assertEqual([i['title'] for i in items], [P])
 
     def test_the_list_says_what_to_fix_first(self):

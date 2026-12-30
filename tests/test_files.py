@@ -11,7 +11,7 @@ import zipfile
 
 from built_tool import TOOL
 from folders import fresh
-from model3d_studio import checks, conversion, files, jobs, launcher, notes, setup_scene
+from model3d_studio import checks, conversion, exporting, files, jobs, launcher, notes, setup_scene
 from model3d_studio.bundle import Bundle
 from model3d_studio.packcheck import NO_WINDOW, Stop
 
@@ -166,11 +166,11 @@ class Files(Folders):
             (PermissionError(), 'using'),
         ):
             with mock.patch.object(files.fsutil, 'atomic_copy', side_effect=exc):
-                self.assertIn(word, files.export_all(self.bundle, out, 'zip', items)['failed'][0]['en'])
+                self.assertIn(word, exporting.export_all(self.bundle, out, 'zip', items)['failed'][0]['en'])
         changed = [{**items[0], 'sha256': '0' * 64}]
-        self.assertIn('Check the shot', files.export_all(self.bundle, out, 'zip', changed)['failed'][0]['en'])
+        self.assertIn('Check the shot', exporting.export_all(self.bundle, out, 'zip', changed)['failed'][0]['en'])
         with mock.patch('model3d_studio.upload.read_back', return_value='0'):
-            self.assertIn('not whole', files.export_all(self.bundle, out, 'zip', items)['failed'][0]['en'])
+            self.assertIn('not whole', exporting.export_all(self.bundle, out, 'zip', items)['failed'][0]['en'])
         self.assertEqual(list(out.iterdir()), [])
 
     def test_a_shot_of_the_website_keeps_its_name(self):
@@ -214,7 +214,7 @@ class Files(Folders):
             mock.patch.object(conversion, '_run', run),
         ):
             job = self.job(self.open(self.file('a.ma'), without=True)['package'])
-            out = files.export(self.bundle, job, self.dir / 'desk/back.mb')
+            out = exporting.export(self.bundle, job, self.dir / 'desk/back.mb')
         self.assertEqual([r[1] for r in ran], ['to-fbx', 'from-fbx'])
         self.assertEqual(out.read_bytes(), b'made')
 
@@ -222,9 +222,9 @@ class Files(Folders):
         job = self.job(self.open(self.file('a.blend'), without=True)['package'])
         job.open_copy().write_bytes(b'my work')
         for name in ('out.blend', 'out.fbx'):
-            self.assertEqual(files.export(self.bundle, job, self.dir / 'desk' / name).read_bytes(), b'my work')
-        self.assertRaises(Stop, files.export, self.bundle, job, self.dir / 'desk/out.obj')
-        self.assertRaises(Stop, files.export, self.bundle, job, job.blend)
+            self.assertEqual(exporting.export(self.bundle, job, self.dir / 'desk' / name).read_bytes(), b'my work')
+        self.assertRaises(Stop, exporting.export, self.bundle, job, self.dir / 'desk/out.obj')
+        self.assertRaises(Stop, exporting.export, self.bundle, job, job.blend)
         self.assertEqual([p.name for p in (self.dir / 'desk').iterdir() if 'part' in p.name], [])
 
     def test_a_place_that_cannot_be_written_to_is_no_damaged_file(self):
@@ -233,7 +233,7 @@ class Files(Folders):
         with mock.patch.object(conversion, '_blender', side_effect=AssertionError('Blender was started')):
             for kind in ('.blend', '.fbx'):
                 with self.assertRaises(Stop) as stop:
-                    files.export(self.bundle, job, in_the_way / f'out{kind}')
+                    exporting.export(self.bundle, job, in_the_way / f'out{kind}')
                 self.assertNotIn('damaged', stop.exception.en)
                 self.assertIn('Writing went wrong', stop.exception.en)
 
@@ -245,16 +245,16 @@ class Files(Folders):
         items = [{'title': t, 'file': str(f)} for t, f in (('Walk: 1', good), ('Walk: 1', good), ('bad', bad))]
         out, told = self.dir / 'out', []
         out.mkdir()
-        done = files.export_all(self.bundle, out, '.fbx', items, lambda *n: told.append(n))
+        done = exporting.export_all(self.bundle, out, '.fbx', items, lambda *n: told.append(n))
         self.assertEqual(
             (done['done'], [f['title'] for f in done['failed']]), (['Walk_ 1.fbx', 'Walk_ 1 (2).fbx'], ['bad'])
         )
         self.assertEqual((out / 'Walk_ 1.fbx').read_bytes(), b'my work')
         self.assertEqual(told[-1], (3, 3))
-        self.assertEqual(files.export_all(self.bundle, out, 'zip', items[:1])['done'], ['Walk_ 1.zip'])
+        self.assertEqual(exporting.export_all(self.bundle, out, 'zip', items[:1])['done'], ['Walk_ 1.zip'])
         named = [{'title': 'good', 'file': str(good)}]
-        self.assertEqual(files.export_all(self.bundle, out, 'zip', named)['done'], ['good.zip'])
-        self.assertRaises(Stop, files.export_all, self.bundle, self.bundle.jobs, 'zip', items)
+        self.assertEqual(exporting.export_all(self.bundle, out, 'zip', named)['done'], ['good.zip'])
+        self.assertRaises(Stop, exporting.export_all, self.bundle, self.bundle.jobs, 'zip', items)
 
     def test_what_was_exported_is_remembered(self):
         out = self.dir / 'out'
@@ -270,32 +270,32 @@ class Files(Folders):
             shots.append(job)
 
         def names(new=False):
-            return [i['title'] for i in files.finished_items(self.bundle, shots, new)]
+            return [i['title'] for i in exporting.finished_items(self.bundle, shots, new)]
 
         def rows():
             return {r['title']: r.get('exported') for r in launcher.state(self.bundle)['shots']}
 
         self.assertEqual((names(), rows()), (['a', 'b'], {'a': False, 'b': False}))
-        gone = {**files.finished_items(self.bundle, shots)[1], 'file': str(self.dir / 'gone.zip')}
-        made = files.export_all(self.bundle, out, 'zip', [files.finished_items(self.bundle, shots)[0], gone])
+        gone = {**exporting.finished_items(self.bundle, shots)[1], 'file': str(self.dir / 'gone.zip')}
+        made = exporting.export_all(self.bundle, out, 'zip', [exporting.finished_items(self.bundle, shots)[0], gone])
         self.assertEqual((made['done'], [f['title'] for f in made['failed']]), ([f'{shots[0].package}.zip'], ['b']))
         self.assertEqual(
             (names(new=True), rows()), (['b'], {'a': True, 'b': False}), 'the one that failed is still new'
         )
         self.assertEqual(names(), ['a', 'b'])
         with mock.patch.object(conversion, 'from_blend', side_effect=lambda bundle, blend, target, cancelled: target):
-            files.export(self.bundle, shots[1], out / 'b.fbx')  # one shot alone, in any form
+            exporting.export(self.bundle, shots[1], out / 'b.fbx')  # one shot alone, in any form
         self.assertEqual(rows(), {'a': True, 'b': True})
         alone = out / 'alone.zip'
-        self.assertEqual(files.export(self.bundle, shots[1], alone).read_bytes(), b'b')
-        self.assertRaises(Stop, files.export, self.bundle, shots[1], self.bundle.finished / 'x.zip')
+        self.assertEqual(exporting.export(self.bundle, shots[1], alone).read_bytes(), b'b')
+        self.assertRaises(Stop, exporting.export, self.bundle, shots[1], self.bundle.finished / 'x.zip')
         zipped = self.bundle.finished / f'{shots[0].package}.zip'  # fixed and checked again: new work
         zipped.write_bytes(b'better')
         last = {'outcome': 'passed', 'zip': zipped.name, 'zip_sha256': jobs.sha256(zipped), 'zip_bytes': 6}
         shots[0].save_state(last={**last, 'stamp': shots[0].stamp()})
         self.assertEqual(names(new=True), ['a'])
         tasks = [{'title': 't', 'file': str(zipped), 'task': 't4'}, {'title': 'x', 'file': 'gone.zip', 'task': 't5'}]
-        self.assertEqual(files.export_all(self.bundle, out, 'zip', tasks)['tasks'], ['t4'])
+        self.assertEqual(exporting.export_all(self.bundle, out, 'zip', tasks)['tasks'], ['t4'])
 
     def test_a_task_from_its_owner_to_a_member_and_back(self):
         file = self.file('scene.blend')
@@ -496,10 +496,10 @@ class Convert(Folders):
         self.assertTrue(source.is_file())
         first = self.job(files.open_file(self.bundle, source, without=True)['package'])
         self.assertEqual(jobs.sha256(first.start), jobs.sha256(source), 'a file of this Blender is taken as it is')
-        fbx = files.export(self.bundle, first, self.dir / 'out.fbx')
+        fbx = exporting.export(self.bundle, first, self.dir / 'out.fbx')
         again = self.job(files.open_file(self.bundle, fbx, without=True)['package'])
         self.assertEqual(self.run_blender(self.LOOK, again.start, 'x'), 'LOOK 40 3.0 True')
-        blend = files.export(self.bundle, again, self.dir / 'out.blend')
+        blend = exporting.export(self.bundle, again, self.dir / 'out.blend')
         self.assertEqual(self.run_blender(self.LOOK, blend, 'x'), 'LOOK 40 3.0 True')
 
     def test_a_task_brings_its_pictures_and_no_links(self):
