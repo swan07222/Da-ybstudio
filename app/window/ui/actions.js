@@ -2,7 +2,7 @@
 
 // Asking the main process for something, and what is said about it above the page
 
-let acting = null; // the long thing that runs now: { say, percent, stopped }. Only long things wait for each other
+let acting = null; // the long thing that runs now: { say, percent, stopped, alone }. Only long things wait for each other
 
 const notices = () => [...$('notices').children, ...$('toasts').children];
 
@@ -67,7 +67,7 @@ const worked = (r) => (r === null || (r && (r.ok === false || r.cancelled)) ? nu
 /** A long thing: said above (say(): the words), with how far it is and a way to stop it. → its answer, or null when it did not work */
 async function act(say, name, ...args) {
     if (acting) { notice('info', () => t.busyNow); return null; }
-    const mine = { say, percent: null, stopped: false };
+    const mine = { say, percent: null, stopped: false, alone: ['moveFolder', 'goBack'].includes(name) }; // alone: nothing else meanwhile (main/actions.js)
     acting = mine;
     lock();
     setTimeout(busyLine, 250); // what is done at once needs no line
@@ -96,7 +96,7 @@ function busyLine() {
     $('stop').disabled = acting.stopped;
 }
 
-const lock = () => { for (const b of document.querySelectorAll('nav button, main button, aside button, #menu button')) b.disabled = b.dataset.off === '1' || Boolean(files.setup) || (Boolean(acting) && b.classList.contains('long')); };
+const lock = () => { for (const b of document.querySelectorAll('nav button, main button, aside button, #menu button')) b.disabled = b.dataset.off === '1' || Boolean(files.setup) || (Boolean(acting) && (acting.alone || b.classList.contains('long'))); };
 
 /** For a dialog: what went wrong with one thing, '' when it worked */
 async function problemOf(name, ...args) {

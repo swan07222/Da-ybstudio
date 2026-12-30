@@ -52,10 +52,11 @@ module.exports = {
         studio.shortEnough(to);
         const used = fs.existsSync(path.join(to, 'app', 'version.json')); // a Studio folder already: only gone over to
         if (!await (used ? sureToUse(to) : sureToCopy(to))) return { cancelled: true };
-        if (studio.running(state.root)) throw problem('请先保存并关闭 Blender。', 'Save and close Blender first.');
+        const closed = () => { if (studio.running(state.root)) throw problem('请先保存并关闭 Blender。', 'Save and close Blender first.'); };
+        closed();
         await session.stop();
         try {
-            if (!used) await studio.copyFolder(state.root, to, { onPercent: percent, signal: signal() });
+            if (!used) await studio.copyFolder(state.root, to, { onPercent: percent, signal: signal(), last: closed }); // opened from elsewhere meanwhile: what is saved there would stay behind
             writeText(place(), JSON.stringify({ root: to }));
         } catch (e) {
             await session.start().catch((err) => studio.log(state.root, 'workspace', err.message));

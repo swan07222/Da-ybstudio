@@ -15,6 +15,11 @@ const LONG = new Set(['openFile', 'openWanted', 'openDropped', 'addFolder', 'exp
 /** Answered also while Studio is being set up; the others wait for that */
 const AT_ONCE = new Set(['state', 'workspace', 'setLang', 'cancel']);
 
+/** Studio's folder is copied to another place, or its tool files are exchanged: what is done meanwhile would stay behind in the old folder, or
+ * start a tool that is only half there. So nothing else is done then, but for what only shows, and Cancel */
+const ALONE = new Set(['moveFolder', 'goBack']);
+const HARMLESS = new Set(['state', 'workspace', 'settings', 'filesWait', 'cancel']);
+
 let isReady;
 const ready = new Promise((resolve) => { isReady = resolve; });
 
@@ -22,7 +27,9 @@ async function handle(event, name, ...args) {
     if (event.senderFrame !== state.win.webContents.mainFrame || !Object.hasOwn(ACTIONS, name)) throw new Error('not allowed');
     if (!AT_ONCE.has(name)) await ready;
     const mine = LONG.has(name) ? { name, stop: new AbortController() } : null;
-    if (mine && (state.long || state.settling)) return { ok: false, zh: '请等现在的操作完成，或先取消它。', en: 'Wait for what is running now, or cancel it first.', details: state.long ? state.long.name : 'setup' };
+    const { long } = state;
+    if (long && ALONE.has(long.name) && !HARMLESS.has(name)) return { ok: false, zh: 'Studio 的文件夹正在移动，或正在更换版本。请等完成后再试。', en: 'The Studio folder is being moved, or its version changed. Wait until that is done, then try again.', details: long.name };
+    if (mine && (long || state.settling)) return { ok: false, zh: '请等现在的操作完成，或先取消它。', en: 'Wait for what is running now, or cancel it first.', details: long ? long.name : 'setup' };
     if (mine) state.long = mine;
     try { return await ACTIONS[name](...args); } catch (e) {
         const answer = said(e);

@@ -314,6 +314,36 @@ async function run() {
     assert.equal(fs.existsSync(path.join(dir, 'profile', 'folder.json')), false);
     assert.equal((await act('workspace')).role, 'owner', 'the workspace stays open');
 
+    // while the folder is copied nothing is done in the old one, which is left behind; the page can still be drawn, and the copy stopped
+    picked = path.join(dir, 'moved');
+    fs.mkdirSync(picked);
+    const { copyFolder, openBlender } = lib;
+    const refusals = [];
+    let started = 0;
+    lib.openBlender = () => { started++; return 'started'; };
+    lib.copyFolder = async () => {
+        for (const how of [['open', 'practice'], ['accept', mine.id], ['giveBack', mine.id, 'x'], ['setTask', mine.id, { title: 'Late' }], ['leave'], ['setSetting', 'zoom', 1.25], ['restartUpdate']]) refusals.push([how[0], await act(...how)]);
+        assert.equal((await act('workspace')).tasks[0].title, 'Scene');
+        assert.equal((await act('state')).root, root);
+        assert.deepEqual(await act('filesWait'), { any: false, busy: true });
+        assert.deepEqual(await act('cancel'), {});
+        throw require('../app/common/errors').cancelled();
+    };
+    assert.equal((await act('moveFolder')).cancelled, true);
+    for (const [name, answer] of refusals) assert.ok(answer.ok === false && answer.zh && /being moved/.test(answer.en), `${name}: ${JSON.stringify(answer)}`);
+    assert.deepEqual([refusals.length, started, question().length], [7, 0, 1]);
+    lib.openBlender = openBlender;
+    assert.deepEqual(await act('setTask', mine.id, { title: 'Scene' }), {}, 'over: everything works again');
+    // Blender was opened from elsewhere meanwhile: its work would stay behind, so the copy goes and the old folder is used on
+    lib.copyFolder = copyFolder;
+    let looks = 0;
+    lib.running = () => looks++ > 0;
+    const late = await act('moveFolder');
+    lib.running = () => false;
+    assert.deepEqual([late.ok, /Blender/.test(late.en), restarts, fs.readdirSync(picked), fs.existsSync(path.join(dir, 'profile', 'folder.json'))], [false, true, 0, [], false]);
+    assert.equal((await act('workspace')).role, 'owner');
+    question();
+
     // an update that waits for a Blender from before this window goes in when that one is closed, without a click on the window
     fs.rmSync(path.join(root, 'tmp', 'studio-status.json'), { force: true });
     state.trouble = { zh: '等', en: 'Waits', code: 'blender-open' };

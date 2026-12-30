@@ -22,9 +22,10 @@ const NOT_MOVED = new Set(['tmp', path.join('app', 'settings', 'blender-pid.json
 
 /**
  * Copy the whole Studio folder to another place and check it: every file there, of the same size. The old one is not touched, and what was
- * copied is taken away again when it could not be finished. to: a folder that is empty or not there yet
+ * copied is taken away again when it could not be finished. to: a folder that is empty or not there yet. last(): asked when everything is
+ * copied; it throws when the copy is not to be used
  */
-async function copyFolder(from, to, { onPercent = () => {}, signal = undefined, free = freeSpace } = {}) {
+async function copyFolder(from, to, { onPercent = () => {}, signal = undefined, free = freeSpace, last = () => {} } = {}) {
     if (within(to, from) || within(from, to)) throw problem('请选择现在的 Studio 文件夹以外的位置。', 'Choose a place outside the present Studio folder.');
     if (fs.existsSync(to) && fs.readdirSync(to).length) throw problem('那里已经有一个不是空的文件夹。', 'There is a folder there already that is not empty.');
     const files = [];
@@ -52,6 +53,7 @@ async function copyFolder(from, to, { onPercent = () => {}, signal = undefined, 
             done += f.size;
             onPercent(total ? Math.floor(done * 100 / total) : 100);
         }
+        last();
     } catch (e) {
         for (const n of fs.readdirSync(to)) await fs.promises.rm(path.join(to, n), { recursive: true, force: true }).catch(() => {});
         if (!there) fs.rmSync(to, { recursive: true, force: true });

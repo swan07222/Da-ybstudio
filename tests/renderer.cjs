@@ -294,6 +294,19 @@ async function run() {
     await js('exportAll()');
     assert.deepEqual([await js("$('kind-box').open"), await texts('#toasts .text')], [false, ['No finished files to export yet.']]);
 
+    // while the Studio folder is moved every button waits, also one that is drawn anew; the one that stops it does not
+    const off = "[...document.querySelectorAll('nav button, main button')].map((b) => b.disabled)";
+    let moved;
+    answers.moveFolder = [new Promise((resolve) => { moved = resolve; })];
+    await js('void moveFolder()');
+    await js('refresh()');
+    const waiting = await js(off);
+    assert.ok(waiting.length && waiting.every(Boolean), 'nothing else is done meanwhile');
+    assert.equal(await js("$('stop').disabled"), false);
+    moved({ cancelled: true });
+    await until('!acting && !reading');
+    assert.ok((await js(off)).includes(false));
+
     // a shot on its way to Blender: a bar until Blender has it, then for a moment that it has; a check shows how far it is
     answers.open = ['started'];
     await click('[data-key="one:open"]');
