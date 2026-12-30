@@ -11,7 +11,7 @@ import bpy
 from bpy.props import StringProperty
 from bpy_extras.io_utils import ExportHelper, ImportHelper
 
-from .. import files, flow, look, model, notes, texts
+from .. import conversion, files, flow, look, model, notes, texts
 from ..icons import sign
 from ..texts import Told, pick, t
 from .. import ui
@@ -35,7 +35,7 @@ class M3DS_OT_open(Told, bpy.types.Operator, ImportHelper):
 
     bl_idname, bl_label, bl_options = 'm3ds.open', 'Open', {'INTERNAL'}
     tip = 'open_tip'
-    filter_glob: StringProperty(default=';'.join('*' + x for x in files.OPENS), options={'HIDDEN'})
+    filter_glob: StringProperty(default=';'.join('*' + x for x in conversion.OPENS), options={'HIDDEN'})
 
     @classmethod
     def poll(cls, context):
@@ -130,7 +130,7 @@ _maya = []
 
 def has_maya():
     if not _maya:
-        _maya.append(files.mayapy() is not None)
+        _maya.append(conversion.mayapy() is not None)
     return _maya[0]
 
 

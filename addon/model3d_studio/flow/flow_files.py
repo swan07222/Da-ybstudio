@@ -1,5 +1,5 @@
 """flow.py's part for files: opening a Blender, Maya or FBX file, exporting the open shot, giving it its original video, and asking the
-Studio window to submit a workspace's task. The slow part runs beside the window (files.py), never on Blender's own data."""
+Studio window to submit a workspace's task. The slow part runs beside the window (conversion.py), never on Blender's own data."""
 
 from __future__ import annotations
 

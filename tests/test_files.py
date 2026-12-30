@@ -11,7 +11,7 @@ import zipfile
 
 from built_tool import TOOL
 from folders import fresh
-from model3d_studio import checks, files, jobs, launcher, notes, setup_scene
+from model3d_studio import checks, conversion, files, jobs, launcher, notes, setup_scene
 from model3d_studio.bundle import Bundle
 from model3d_studio.packcheck import NO_WINDOW, Stop
 
@@ -50,7 +50,7 @@ class Folders(unittest.TestCase):
 class Files(Folders):
     def setUp(self):
         super().setUp()
-        patch = mock.patch.object(files, '_blender', as_is)
+        patch = mock.patch.object(conversion, '_blender', as_is)
         patch.start()
         self.addCleanup(patch.stop)
 
@@ -151,7 +151,7 @@ class Files(Folders):
     def test_maya_gets_the_surroundings_of_the_person(self):
         given = json.dumps({'ProgramData': 'C:/PD', 'ADSKFLEX': '1', 'SECRET': 'x'})
         with mock.patch.dict(os.environ, {'YB_MAYA_ENV': given, 'PROGRAMDATA': 'other'}):
-            env = files._maya_env()
+            env = conversion._maya_env()
         self.assertEqual({env[k] for k in env if k.upper() == 'PROGRAMDATA'}, {'C:/PD'})
         self.assertEqual((env['ADSKFLEX'], 'SECRET' in env, 'YB_MAYA_ENV' in env), ('1', False, False))
 
@@ -186,19 +186,19 @@ class Files(Folders):
     def test_what_cannot_be_opened_is_said(self):
         for file in (self.file('a.txt'), self.dir / 'gone.blend'):
             self.assertRaises(Stop, self.open, file)
-        with mock.patch.object(files, 'mayapy', lambda: None), self.assertRaises(Stop) as stop:
+        with mock.patch.object(conversion, 'mayapy', lambda: None), self.assertRaises(Stop) as stop:
             self.open(self.file('a.mb'), without=True)
         self.assertIn('FBX', stop.exception.en)
         self.assertEqual(self.here(), [], 'nothing half made is left')
 
     def test_no_maya_is_said_before_the_video_is_asked_for(self):
         file = self.file('a.ma')
-        with mock.patch.object(files, 'mayapy', lambda: None):
+        with mock.patch.object(conversion, 'mayapy', lambda: None):
             for ask in (self.open, lambda f: files.make_task(self.bundle, f, self.dir / 'task')):
                 with self.assertRaises(Stop) as stop:
                     ask(file)
                 self.assertIn('Maya is not on this PC', stop.exception.en)
-        with mock.patch.object(files, 'mayapy', lambda: Path('mayapy.exe')):
+        with mock.patch.object(conversion, 'mayapy', lambda: Path('mayapy.exe')):
             self.assertTrue(self.open(file)['need_video'])
 
     def test_maya_goes_through_fbx(self):
@@ -209,7 +209,10 @@ class Files(Folders):
             Path(args[-1]).write_bytes(b'made')
             return {'saved': True}
 
-        with mock.patch.object(files, 'mayapy', lambda: Path('mayapy.exe')), mock.patch.object(files, '_run', run):
+        with (
+            mock.patch.object(conversion, 'mayapy', lambda: Path('mayapy.exe')),
+            mock.patch.object(conversion, '_run', run),
+        ):
             job = self.job(self.open(self.file('a.ma'), without=True)['package'])
             out = files.export(self.bundle, job, self.dir / 'desk/back.mb')
         self.assertEqual([r[1] for r in ran], ['to-fbx', 'from-fbx'])
@@ -227,7 +230,7 @@ class Files(Folders):
     def test_a_place_that_cannot_be_written_to_is_no_damaged_file(self):
         job = self.job(self.open(self.file('a.blend'), without=True)['package'])
         in_the_way = self.file('no-folder', b'')
-        with mock.patch.object(files, '_blender', side_effect=AssertionError('Blender was started')):
+        with mock.patch.object(conversion, '_blender', side_effect=AssertionError('Blender was started')):
             for kind in ('.blend', '.fbx'):
                 with self.assertRaises(Stop) as stop:
                     files.export(self.bundle, job, in_the_way / f'out{kind}')
@@ -280,7 +283,7 @@ class Files(Folders):
             (names(new=True), rows()), (['b'], {'a': True, 'b': False}), 'the one that failed is still new'
         )
         self.assertEqual(names(), ['a', 'b'])
-        with mock.patch.object(files, 'from_blend', side_effect=lambda bundle, blend, target, cancelled: target):
+        with mock.patch.object(conversion, 'from_blend', side_effect=lambda bundle, blend, target, cancelled: target):
             files.export(self.bundle, shots[1], out / 'b.fbx')  # one shot alone, in any form
         self.assertEqual(rows(), {'a': True, 'b': True})
         alone = out / 'alone.zip'
@@ -357,7 +360,7 @@ class Videos(Folders):
     def setUp(self):
         super().setUp()
         self.bundle.ffmpeg, self.bundle.ffprobe = FFMPEG, FFMPEG.with_name('ffprobe.exe')
-        patch = mock.patch.object(files, '_blender', as_is)
+        patch = mock.patch.object(conversion, '_blender', as_is)
         patch.start()
         self.addCleanup(patch.stop)
 

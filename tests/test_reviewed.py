@@ -11,7 +11,7 @@ import unittest
 from unittest import mock
 import zipfile
 
-from model3d_studio import checks, files, fsutil, jobs, launcher, selftest, shot, space, storage, update
+from model3d_studio import checks, conversion, files, fsutil, jobs, launcher, selftest, shot, space, storage, update
 from model3d_studio.packcheck import Stop
 import test_files
 import test_space
@@ -107,7 +107,7 @@ class Moved(Shots):
 class Video(Shots):
     def setUp(self):
         super().setUp()
-        patch = mock.patch.object(files, '_blender', test_files.as_is)
+        patch = mock.patch.object(conversion, '_blender', test_files.as_is)
         patch.start()
         self.addCleanup(patch.stop)
 

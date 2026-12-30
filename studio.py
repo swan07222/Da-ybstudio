@@ -17,7 +17,7 @@ import threading
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / 'addon'))
 
-from model3d_studio import checks, coordinator, files, helpfile, jobs, launcher, packcheck  # noqa: E402
+from model3d_studio import checks, conversion, coordinator, files, helpfile, jobs, launcher, packcheck  # noqa: E402
 from model3d_studio import received, selftest, space, storage, texts, update, upload  # noqa: E402
 from model3d_studio.bundle import Bundle  # noqa: E402
 from model3d_studio.packcheck import Stop  # noqa: E402
@@ -192,7 +192,7 @@ WINDOW = {  # command: (how many arguments at least, what it does)
     'delete-kept': (1, lambda b, a, o: space.delete_kept(b, a[0])),
     'clean': (0, lambda b, a, o: space.clean(b)),
     'clean-zips': (0, lambda b, a, o: space.clean(b, zips=True)),
-    'maya': (0, lambda b, a, o: {'maya': files.mayapy() is not None}),
+    'maya': (0, lambda b, a, o: {'maya': conversion.mayapy() is not None}),
     'export': (2, lambda b, a, o: {'file': str(files.export(b, launcher.find(b, a[0]), a[1]))}),
     'export-all': (2, lambda b, a, o: files.export_all(b, a[0], a[1], _items(b, a[2] if a[2:] else ''), _progress())),
     'make-task': (2, lambda b, a, o: _make_task(b, a[0], a[1], o)),

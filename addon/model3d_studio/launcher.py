@@ -10,7 +10,7 @@ from pathlib import Path
 import re
 from types import SimpleNamespace
 
-from . import cards, files, fsutil, helpfile, jobs, selftest, storage, upload
+from . import cards, conversion, files, fsutil, helpfile, jobs, selftest, storage, upload
 from .jobs import is_link
 from .packcheck import Stop
 
@@ -276,7 +276,7 @@ def unpack_tasks(folder, paths):
         failed.append({'title': name, 'zh': stop.zh, 'en': stop.en, 'details': stop.details})
 
     def scenes(path):
-        kinds = (*files.BLENDER, *files.MAYA, *files.FBX)
+        kinds = (*conversion.BLENDER, *conversion.MAYA, *conversion.FBX)
         return [p for p in sorted(path.iterdir()) if p.suffix.lower() in kinds and p.is_file()] if path.is_dir() else []
 
     came = add(place, paths)

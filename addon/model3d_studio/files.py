@@ -1,8 +1,6 @@
 """Opening a Blender, Maya or FBX file and giving the work back as one. The file itself is never written to: it becomes a shot folder in
 jobs/ (start.blend, target/original.*, job.json), as one from the website is, so everything else works on it in the same way.
-Pure Python (no bpy): the Studio window (studio.py window ...) and Blender's File menu both use it.
-
-Blender reads and writes FBX, not Maya's own .ma and .mb. Those go through FBX with the Maya of this PC (mayapy), when it has one."""
+Pure Python (no bpy): the Studio window (studio.py window ...) and Blender's File menu both use it."""
 
 from __future__ import annotations
 
@@ -17,179 +15,10 @@ import time
 from types import SimpleNamespace
 import zipfile
 
-from . import fsutil, jobs, notes, setup_scene, storage, upload, versions
+from . import conversion, fsutil, jobs, notes, setup_scene, storage, upload, versions
 from .packcheck import Stop, Tools, run
 
-BLENDER, MAYA, FBX = ('.blend',), ('.ma', '.mb'), ('.fbx',)
-OPENS = (*BLENDER, *MAYA, *FBX, '.zip')
-SAVES = (*BLENDER, *FBX, *MAYA)
 SOURCE = 'source.json'  # in work/: the file a shot was made from, so that opening it again goes on with the same work
-SAID = 'STUDIO '  # the scripts in in_blender/ answer with one line that begins so
-HERE = Path(__file__).resolve().parent / 'in_blender'
-TIMEOUT = 30 * 60
-
-
-# ---------- Programs ----------
-
-
-def mayapy():
-    """The newest Maya's own Python on this PC, or None"""
-    found = []
-    for base in {os.environ.get('ProgramW6432'), os.environ.get('ProgramFiles'), r'C:\Program Files'} - {None}:
-        found += Path(base).glob('Autodesk/Maya20*/bin/mayapy.exe')
-    return max(found, key=lambda p: p.parent.parent.name) if found else None
-
-
-def _run(bundle, args, env, what, cancelled=None):
-    """The answer a script printed. Raises Stop with the end of what it said when there is none. cancelled() true ends the program and
-    all it started (packcheck.Cancelled)"""
-    with fsutil.work_folder(_scratch(bundle), 'convert-') as folder:
-        try:
-            tools = Tools(skills=bundle.skills, env=env, cancelled=cancelled)
-            _, said = run(tools, args, folder / 'said.log', quiet=None, ceiling=TIMEOUT)
-        except OSError as exc:
-            raise Stop(
-                f'{Path(args[0]).stem} 无法启动。请让安全软件允许它运行，再试一次。',
-                f'{Path(args[0]).stem} could not be started. Let your security software run it, then try again.',
-                fsutil.described(exc),
-            ) from exc
-    line = next((x for x in reversed(said.splitlines()) if x.startswith(SAID)), None)
-    answer = json.loads(line[len(SAID) :]) if line else {'error': 'failed'}
-    if answer.get('error') == 'maya' or (not line and Path(args[0]).stem.lower() == 'mayapy'):
-        raise Stop(
-            'Maya 没有启动成功，文件没有转换。请先打开一次 Maya，确认许可证有效，再试一次；也可以在 Maya 里导出 FBX 后打开 FBX。',
-            'Maya did not start, so nothing was converted. Open Maya once and see that its licence is valid, then try again; or export FBX in Maya and open that.',
-            said[-3000:],
-        )
-    if answer.get('error') == 'linked':
-        names = '\n'.join(answer.get('files') or [])
-        raise Stop(
-            f'{what} 链接了别的 .blend 文件，别的电脑上没有它们。请在 Blender 里用“对象 > 关系 > 创建本地 > 全部”，保存后再试。',
-            f'{what} links to other .blend files, which other PCs do not have. In Blender use Object > Relations > Make Local > All, save, then try again.',
-            names,
-        )
-    if answer.get('error') == 'newer':
-        raise Stop(
-            f'{what} 是用更新的 Blender {answer.get("version", "")} 保存的，这里打不开。请用本机的 Blender 版本另存一份。',
-            f'{what} was saved by a newer Blender ({answer.get("version", "")}) and cannot be opened here. Save it for this version.',
-        )
-    if answer.get('error'):
-        raise Stop(
-            f'{what} 无法转换。文件可能已损坏。',
-            f'{what} could not be converted. The file may be damaged.',
-            said[-3000:],
-        )
-    return answer
-
-
-def _blender(bundle, mode, source, target, cancelled=None):
-    args = [
-        bundle.blender,
-        '-b',
-        '--factory-startup',
-        '--offline-mode',
-        '--disable-autoexec',
-        '--python-exit-code',
-        '3',
-    ]
-    args += ['--python', HERE / 'convert.py', '--', mode, source, target]
-    return _run(bundle, args, bundle.env(), Path(source).name, cancelled)
-
-
-MAYA_ENV = 'YB_MAYA_ENV'  # the surroundings of the person, as JSON: the window starts studio.py without them
-OF_MAYA = re.compile(r'(?i)PROGRAMDATA|ALLUSERSPROFILE|COMMONPROGRAMFILES.*|MAYA_.*|ADSK.*|PATH|TEMP')
-
-
-def _maya_env():
-    """Maya finds its licence and preferences through the surroundings of the person, unlike Studio's own programs"""
-    env = dict(os.environ)
-    try:
-        given = json.loads(env.pop(MAYA_ENV, '') or '{}')
-    except ValueError:
-        given = {}
-    if isinstance(given, dict):
-        for name, value in given.items():
-            if OF_MAYA.fullmatch(name) and isinstance(value, str):
-                for same in [k for k in env if k.upper() == name.upper()]:
-                    del env[same]
-                env[name] = value
-    return env
-
-
-def _maya(bundle, mode, source, target, cancelled=None):
-    program = mayapy()
-    if program is None:
-        raise Stop(
-            '这台电脑没有安装 Maya，不能直接读写 .ma 和 .mb。请使用 FBX：在 Maya 里“文件 > 导出全部”，类型选 FBX。',
-            'Maya is not on this PC, so .ma and .mb cannot be read or written. Use FBX: in Maya, File > Export All, type FBX.',
-        )
-    args = [program, HERE / 'maya_convert.py', mode, source, target]
-    return _run(bundle, args, _maya_env(), Path(source).name, cancelled)
-
-
-def to_blend(bundle, source, target, *, whole=False, cancelled=None):
-    """Any file Studio opens, as a .blend of this Blender at target. whole: for another PC, so with its pictures packed in it, and
-    refused when it links to other .blend files"""
-    source, target = Path(source), Path(target)
-    kind = source.suffix.lower()
-    target.parent.mkdir(parents=True, exist_ok=True)
-    if kind in MAYA:
-        with fsutil.work_folder(_scratch(bundle), 'maya-') as folder:
-            fbx = folder / 'scene.fbx'
-            _maya(bundle, 'to-fbx', source, fbx, cancelled)
-            _blender(bundle, 'open', fbx, target, cancelled)
-    elif _blender(bundle, 'whole' if whole and kind in BLENDER else 'open', source, target, cancelled).get('as_is'):
-        fsutil.atomic_copy(source, target)
-    if not target.is_file():
-        raise Stop(f'{source.name} 无法打开。', f'{source.name} could not be opened.')
-
-
-def from_blend(bundle, blend, target, cancelled=None):
-    """A .blend as the kind target's name asks for: .blend, .fbx, .ma or .mb. Whole or not at all"""
-    blend, target = Path(blend), Path(target)
-    kind = target.suffix.lower()
-    if kind not in SAVES:
-        raise Stop('请选择 .blend、.fbx、.ma 或 .mb。', 'Choose .blend, .fbx, .ma or .mb.', target.name)
-    if kind in MAYA and mayapy() is None:
-        _maya(bundle, '', blend, target)  # says what to do instead, before minutes of work
-    for old in target.parent.glob(f'.*.part{kind}'):  # left by an export that was stopped
-        with contextlib.suppress(OSError):
-            if re.fullmatch(rf'\.{re.escape(target.stem)}\.\d+\.part', old.stem) and _age(old) > 3600:
-                old.unlink()
-    # made where it goes: a .blend keeps its paths to pictures relative to the folder it is saved in
-    part = target.with_name(f'.{target.stem}.{os.getpid()}.part{kind}')
-    # a place that cannot be written to is an OSError here: Blender's own failure would be taken for a damaged file
-    target.parent.mkdir(parents=True, exist_ok=True)
-    part.touch()
-    part.unlink()
-    try:
-        if kind in MAYA:
-            with fsutil.work_folder(_scratch(bundle), 'maya-') as folder:
-                fbx = folder / 'scene.fbx'
-                _blender(bundle, 'save', blend, fbx, cancelled)
-                _maya(bundle, 'from-fbx', fbx, part, cancelled)
-        else:
-            _blender(bundle, 'save', blend, part, cancelled)
-        if not part.is_file():
-            raise Stop('没有导出成功。', 'The export was not made.', target.name)
-        fsutil.replace(part, target)
-    finally:
-        part.unlink(missing_ok=True)
-    return target
-
-
-def _scratch(bundle):
-    bundle.scratch.mkdir(parents=True, exist_ok=True)
-    return bundle.scratch
-
-
-def _age(file):
-    return time.time() - file.stat().st_mtime
-
-
-# ---------- Opening ----------
-
-
 # at the end of a file's name: which version of the same scene it is ("walk v2", "walk (2)", and what Studio's own export adds)
 WHICH_VERSION = re.compile(r'(?:[\s_.-]*(?:v\d+|\(\d+\)|copy|副本|final|fixed|edited))+$')
 
@@ -217,7 +46,9 @@ def find_video(file):
     sure = [p for p in beside if p.stem.casefold() == stem] or [
         p for p in given if p.stem.casefold() in (stem, 'original')
     ]
-    taken = {_scene_name(p) for p in there(folder, (*BLENDER, *MAYA, *FBX))} - {_scene_name(file)}
+    taken = {_scene_name(p) for p in there(folder, (*conversion.BLENDER, *conversion.MAYA, *conversion.FBX))} - {
+        _scene_name(file)
+    }
     others = [p for p in given or beside if _scene_name(p) not in taken]
     return (sure[0], None) if sure else (None, others[0] if len(others) == 1 else None)
 
@@ -236,14 +67,14 @@ def _find_video(bundle, file, without, cancelled=None):
 
 
 def _is_video(bundle, video, cancelled=None):
-    with fsutil.work_folder(_scratch(bundle), 'convert-') as folder:
+    with fsutil.work_folder(conversion._scratch(bundle), 'convert-') as folder:
         return setup_scene.is_video(_tools(bundle, cancelled), video, folder / 'is-video.log')
 
 
 def _maya_or_stop(bundle, file):
     """A Maya file cannot be opened without Maya: said before the person is asked anything about it"""
-    if file.suffix.lower() in MAYA and mayapy() is None:
-        _maya(bundle, '', file, '')
+    if file.suffix.lower() in conversion.MAYA and conversion.mayapy() is None:
+        conversion._maya(bundle, '', file, '')
 
 
 def _video_or_stop(bundle, video, cancelled=None):
@@ -278,7 +109,7 @@ def take_video(bundle, video, target, cancelled=None):
     Neither Blender's scene nor the packer goes by that mark, so such a one gets upright frames here: the same ones, at the same times.
     → it was turned. The person's own file is only read"""
     video, target = Path(video), Path(target)
-    with fsutil.work_folder(_scratch(bundle), 'convert-') as folder:
+    with fsutil.work_folder(conversion._scratch(bundle), 'convert-') as folder:
         tools = _tools(bundle, cancelled)
         clock = setup_scene.turned(tools, video, folder / 'turned.log')
         if not clock:
@@ -288,7 +119,7 @@ def take_video(bundle, video, target, cancelled=None):
         args = [tools.ffmpeg, '-y', '-v', 'error', '-i', video, '-map', '0:v:0', '-map', '0:a:0?']
         args += ['-c:v', 'libx264', '-preset', 'fast', '-crf', '12', '-pix_fmt', 'yuv420p', '-c:a', 'copy']
         args += ['-fps_mode', 'passthrough', '-enc_time_base', 'demux', '-video_track_timescale', clock, made]
-        code, said = run(tools, args, folder / 'upright.log', grows=(folder,), ceiling=TIMEOUT)
+        code, said = run(tools, args, folder / 'upright.log', grows=(folder,), ceiling=conversion.TIMEOUT)
         same = False
         if not code and made.is_file():
             was, now = (setup_scene.probe_video(tools, v, folder / f'{v.stem}-facts.log') for v in (video, made))
@@ -359,7 +190,7 @@ def build(bundle, file, video, folder, title, *, source=None, whole=False, cance
     folder.parent.mkdir(parents=True, exist_ok=True)
     with fsutil.work_folder(folder.parent, '.open-') as holder:
         part = holder / folder.name
-        to_blend(bundle, file, part / 'start.blend', whole=whole, cancelled=cancelled)
+        conversion.to_blend(bundle, file, part / 'start.blend', whole=whole, cancelled=cancelled)
         facts = {'schema': jobs.SCHEMA, 'package': folder.name, 'title': title[:200]}
         facts['sha256'] = {'start': jobs.sha256(part / 'start.blend')}
         if video is None:
@@ -386,7 +217,7 @@ def open_file(bundle, file, video=None, without=False, choice='', cancelled=None
 
     file = Path(file)
     kind = file.suffix.lower()
-    if kind not in OPENS:
+    if kind not in conversion.OPENS:
         raise Stop(
             '只能打开 .blend、.ma、.mb、.fbx 或 .zip。', 'Only .blend, .ma, .mb, .fbx or .zip can be opened.', file.name
         )
@@ -563,7 +394,7 @@ def _export(bundle, job, target, cancelled):
     if target.resolve().is_relative_to(Path(bundle.jobs).resolve()):
         raise Stop('请导出到 Studio 自己的文件夹以外。', "Export to a place outside Studio's own folder.", str(target))
     try:
-        return from_blend(bundle, blend, target, cancelled)
+        return conversion.from_blend(bundle, blend, target, cancelled)
     except OSError as exc:
         raise _not_written(exc) from exc
 
@@ -674,7 +505,7 @@ def export_all(bundle, folder, kind, items, tell=lambda done, total: None):
         raise Stop('找不到这个文件夹。', 'That folder is not there.', str(folder))
     if folder.resolve().is_relative_to(Path(bundle.root).resolve()):
         raise Stop("请选择 Studio 自己的文件夹以外的位置。", "Choose a folder outside Studio's own.", str(folder))
-    if kind != 'zip' and kind not in SAVES:
+    if kind != 'zip' and kind not in conversion.SAVES:
         raise Stop('不支持这种格式。', 'That kind of file cannot be made.', str(kind))
     out, taken = {'done': [], 'tasks': [], 'failed': []}, set()
     tell(0, len(items))
@@ -688,9 +519,9 @@ def export_all(bundle, folder, kind, items, tell=lambda done, total: None):
             if kind == 'zip':
                 _copy_out(file, target, item.get('sha256') or '')
             else:
-                with fsutil.work_folder(_scratch(bundle), 'export-') as holder:
+                with fsutil.work_folder(conversion._scratch(bundle), 'export-') as holder:
                     blend = blend_in(file, holder / 'work.blend') if file.suffix.lower() == '.zip' else file
-                    from_blend(bundle, blend, target)
+                    conversion.from_blend(bundle, blend, target)
             out['done'].append(target.name)
             if item.get('task'):
                 out['tasks'].append(item['task'])
@@ -726,7 +557,7 @@ def make_task(bundle, file, folder, video=None, without=False, cancelled=None):
     the same file added again is known, 'instructions'?: what the shot's
     own notes ask for, 'turned'?: the video was stored sideways}, or {'need_video', 'guess'} as open_file()"""
     file, folder = Path(file), Path(folder)
-    if file.suffix.lower() not in (*BLENDER, *MAYA, *FBX):
+    if file.suffix.lower() not in (*conversion.BLENDER, *conversion.MAYA, *conversion.FBX):
         raise Stop(
             '任务只能用 .blend、.ma、.mb 或 .fbx。', 'A task is made from a .blend, .ma, .mb or .fbx.', file.name
         )

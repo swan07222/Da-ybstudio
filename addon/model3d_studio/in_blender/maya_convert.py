@@ -1,4 +1,4 @@
-"""Maya's own Python (mayapy) that turns a Maya scene into FBX and back, for files.py: mayapy maya_convert.py to-fbx|from-fbx SOURCE TARGET
+"""Maya's own Python (mayapy) that turns a Maya scene into FBX and back, for conversion.py: mayapy maya_convert.py to-fbx|from-fbx SOURCE TARGET
 Answers with one line: STUDIO {...}. Script nodes of the scene never run."""
 
 import json

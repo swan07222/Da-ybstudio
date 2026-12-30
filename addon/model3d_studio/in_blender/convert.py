@@ -1,4 +1,4 @@
-"""A fresh Blender that reads or writes one file for files.py: blender -b --python convert.py -- open|whole|save SOURCE TARGET
+"""A fresh Blender that reads or writes one file for conversion.py: blender -b --python convert.py -- open|whole|save SOURCE TARGET
 open: SOURCE (.blend or .fbx) as a .blend of this Blender at TARGET. whole: the same of a .blend that goes to other PCs: its pictures
 and sounds are packed in it, and one that links to other .blend files is refused. save: SOURCE (.blend) as TARGET (.blend or .fbx).
 Answers with one line: STUDIO {...}. Scripts in the file never run (--disable-autoexec)."""
