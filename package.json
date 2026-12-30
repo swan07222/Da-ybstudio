@@ -1,6 +1,6 @@
 {
   "name": "model3d-offline-studio",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "bundleRevision": 8,
   "updates": "https://ybtianke.com/app/download/ybstudio/studio-release.json",
   "private": true,
