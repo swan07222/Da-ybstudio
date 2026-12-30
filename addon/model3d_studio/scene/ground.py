@@ -134,3 +134,17 @@ def sit(scene, root, rig, skip):
     m.translation += inverse(rig.matrix_world.to_3x3()) @ Vector((0, 0, on - seat.z))
     pb.matrix = m
     return True
+
+
+def point(rig, bone):
+    return rig.matrix_world @ rig.pose.bones[bone].head
+
+
+def foot_meshes(meshes, side):
+    name = '左' if side == 'L' else '右'
+    return [o for o in meshes if o.name.endswith((name + '小腿', name + '脚'))]
+
+
+def foot_low(rig, side, meshes, deps):
+    low = lowest_point(meshes, deps) if meshes else None
+    return low if low is not None else point(rig, 'foot_ik.' + side)

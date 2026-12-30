@@ -22,6 +22,7 @@ from .moving import _offsets, _together, move_handle, shift
 from .people import rig_of as rig_of, root_of  # rig_of, root_of: also asked for here by other modules
 from .preview import at_once, relay, runs as _runs  # noqa: F401  (asked for here by the props' tool)
 from .rig_names import CHAINS
+from .standing import dependents
 
 MARGIN = 0.03  # metres left free after a fix
 LEFT_OVER = 0.02  # metres still inside after a person was moved out: more than this and the fix says it cannot
@@ -402,8 +403,6 @@ def thing_down(thing):
             raise Stuck('thing_moves')
         scene = bpy.context.scene
         depsgraph = bpy.context.evaluated_depsgraph_get()
-        from ..work.editing import dependents  # it imports this module's neighbours
-
         people = S.people_names()
         # what lies on the thing is not under it
         skip = people | {x.name for o in (thing, *dependents(thing, people)) for x in S.parts(o)}

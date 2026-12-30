@@ -11,6 +11,7 @@ from .. import look, model, work
 from ..packcheck import Stop
 from ..scene import fixes, frames as F, pose_tools as P, scene_tools as S
 from ..scene.geometry import inverse
+from ..scene.ground import foot_low, foot_meshes, point
 from ..texts import pick
 
 
@@ -34,10 +35,6 @@ def handle_name(key):
 def check_span(a, b):
     if a > b or F.conflict(a, b):
         raise Stop('请避开切镜和受保护的姿势。', 'Choose frames within one cut, away from protected poses.')
-
-
-def point(rig, bone):
-    return rig.matrix_world @ rig.pose.bones[bone].head
 
 
 def place(rig, bone, target):
@@ -99,16 +96,6 @@ def nudge(rig, bone, step, swivel=False):
     if keep_pins(rig, before):
         raise Stop('固定点超出手脚可达范围。', 'Pinned limb cannot reach. Reduce the move.')
     return work._changed(rig, before, 'Precision move')
-
-
-def foot_meshes(meshes, side):
-    name = '左' if side == 'L' else '右'
-    return [o for o in meshes if o.name.endswith((name + '小腿', name + '脚'))]
-
-
-def foot_low(rig, side, meshes, deps):
-    low = P._low(meshes, deps) if meshes else None
-    return low if low is not None else point(rig, 'foot_ik.' + side)
 
 
 def all_but(thing):
