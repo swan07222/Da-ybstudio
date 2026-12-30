@@ -54,8 +54,8 @@ const ASKED = {
     'POST /leave'(host, who) { host.removeMember(who); return {}; },
     'GET /file': (host, who, id, { query, res }) => host.sendFile(id, who, query, res),
     async 'PUT /submit'(host, who, id, { req, query }) {
-        await host.submit(id, who, req, { size: Number(req.headers['content-length']), sha256: query.get('sha256') || '', checked: query.get('checked') === '1', score: query.has('score') ? Number(query.get('score')) : null, name: query.get('name') || '' });
-        return {};
+        const returned = await host.submit(id, who, req, { size: Number(req.headers['content-length']), sha256: query.get('sha256') || '', checked: query.get('checked') === '1', score: query.has('score') ? Number(query.get('score')) : null, name: query.get('name') || '', round: query.has('round') ? Number(query.get('round')) : undefined });
+        return returned ? { returned } : {};
     }
 };
 

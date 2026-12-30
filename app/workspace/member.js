@@ -73,6 +73,7 @@ class Member {
         const kept = this.state && heard(readJson(this.lastFile));
         this.last = kept && kept.id === this.state.id ? { ...kept, members: [] } : null;
         this.retry = new Map(); // task -> { n, at, code }: work the owner's PC did not take now is offered again, later each time
+        this.returned = new Set(); // tasks whose work the owner's PC had already, and returned since
         this.online = false;
         this.error = null;
     }
@@ -181,7 +182,7 @@ class Member {
         return to;
     }
 
-    /** Finished work, kept in the list until the owner's PC has it: { file, size, sha256, checked, score } */
+    /** Finished work, kept in the list until the owner's PC has it: { file, size, sha256, checked, score, round } */
     queue(id, work) { this.state.waiting[id] = { ...work, at: Date.now() }; this.retry.delete(id); this.save(); }
 
     /** It waits no more: the owner's PC has it, or will not have it */
@@ -194,6 +195,7 @@ class Member {
     async sendWaiting(onPercent = () => {}, signal = undefined) {
         if (this.sending) return null;
         this.sending = true;
+        this.returned.clear();
         this.refused = new Map(); // task -> why its work will not be sent again
         let first = null;
         try {
@@ -204,8 +206,9 @@ class Member {
                     if (sizeOf(w.file) !== w.size || await sha256(w.file) !== w.sha256) {
                         throw problem('完成的文件后来又改了，没有提交。请重新检查并提交。', 'The finished work changed since, so it was not submitted. Check it again and submit.', { code: 'changed' });
                     }
-                    const q = new URLSearchParams({ task: id, sha256: w.sha256, checked: w.checked ? '1' : '0', name: path.basename(w.file), ...(Number.isFinite(w.score) ? { score: w.score } : {}) });
-                    await call(this.state, 'PUT', `/submit?${q}`, { file: w.file, size: w.size, timeout: 120e3, signal, onBytes: (n) => { sent += n; onPercent(Math.floor(sent * 100 / w.size), id); } });
+                    const q = new URLSearchParams({ task: id, sha256: w.sha256, checked: w.checked ? '1' : '0', name: path.basename(w.file), ...(Number.isFinite(w.score) ? { score: w.score } : {}), ...(Number.isSafeInteger(w.round) ? { round: w.round } : {}) });
+                    const answer = await call(this.state, 'PUT', `/submit?${q}`, { file: w.file, size: w.size, timeout: 120e3, signal, onBytes: (n) => { sent += n; onPercent(Math.floor(sent * 100 / w.size), id); } });
+                    if (answer && answer.returned) this.returned.add(id);
                 } catch (e) {
                     if (!this.state) return null;
                     e.task = id;

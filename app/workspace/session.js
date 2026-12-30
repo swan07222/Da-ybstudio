@@ -413,7 +413,7 @@ class Session {
                 this.result(t, 'sent');
                 return {};
             }
-            this.member.queue(id, { file: w.file, size: w.size, sha256: w.sha256, checked: w.checked, score: w.score });
+            this.member.queue(id, { file: w.file, size: w.size, sha256: w.sha256, checked: w.checked, score: w.score, round: t.round });
         } catch (e) {
             if (e.code === 'unchanged' && !saved) fs.rmSync(this.work(t, 'submit-result.json'), { force: true }); // the window asks what to do
             else this.result(t, 'failed', e);
@@ -434,7 +434,7 @@ class Session {
         for (const t of this.tasks()) {
             if (!sent.has(t.id)) continue;
             if (waiting[t.id]) this.result(t, 'waiting', waiting[t.id].error);
-            else if (e && e.cancelled && e.task === t.id) fs.rmSync(this.work(t, 'submit-result.json'), { force: true });
+            else if ((e && e.cancelled && e.task === t.id) || member.returned.has(t.id)) fs.rmSync(this.work(t, 'submit-result.json'), { force: true });
             else if (failed.has(t.id)) this.result(t, 'failed', failed.get(t.id));
             else this.result(t, 'sent');
             if (!waiting[t.id]) fs.rmSync(path.join(this.root, 'tmp', 'submit', `${t.package}.blend`), { force: true });

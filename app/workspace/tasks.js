@@ -252,17 +252,20 @@ class Tasks {
         this.save();
     }
 
-    maySubmit(id, who, sha) {
+    /** round: how often the task had been returned when this work was made ready (a Studio before 0.9.1 does not say) */
+    maySubmit(id, who, sha, round) {
         const t = this.task(id);
-        if (t.by === who && t.status === 'submitted' && t.sent && t.sent.sha256 === sha) return null; // it came already; the answer was lost
+        // it came already, and the answer was lost. What the owner said of it since still stands
+        const came = t.by === who && t.sent && t.sent.sha256 === sha;
+        if (came && (t.status === 'submitted' || t.status === 'accepted' || (Number.isSafeInteger(round) && round < t.round))) return null;
         if (t.by !== who || !going(t)) throw WRONG.notYours();
         return t;
     }
 
-    /** Finished work in, from a stream. meta: { size, sha256, checked, score, name } */
+    /** Finished work in, from a stream. meta: { size, sha256, checked, score, name, round }. → it came before, and was returned since */
     async submit(id, who, stream, meta) {
-        const t = this.maySubmit(id, who, meta.sha256);
-        if (!t) { stream.resume(); return; }
+        const t = this.maySubmit(id, who, meta.sha256, meta.round);
+        if (!t) { stream.resume(); return this.task(id).status === 'returned'; }
         const score = Number.isFinite(meta.score) ? meta.score : null;
         const kind = meta.checked ? '.zip' : '.blend';
         const wanted = [t.package + kind, `${t.package}-repair${kind}`];
@@ -277,7 +280,7 @@ class Tasks {
         let place = '';
         try {
             await receive(stream, inbox, meta.size, meta.sha256, () => { const s = this.seen.get(who); if (s) s.at = this.now(); });
-            if (this.maySubmit(id, who, meta.sha256) !== t) return; // released, or sent twice, while it came
+            if (this.maySubmit(id, who, meta.sha256, meta.round) !== t) return false; // released, or sent twice, while it came
             // never over the one before, which the list names until this one is in it: that name taken, it gets a folder of its own
             top = fs.existsSync(path.join(folder, file)) ? path.basename(inbox).slice('.in-'.length) : file;
             place = top === file ? file : `${top}/${file}`;
@@ -296,6 +299,7 @@ class Tasks {
             try { fs.rmSync(path.join(folder, old), { recursive: true, force: true }); } catch (_) { /* above */ }
         }
         if (who !== 'owner') this.onNews({ zh: `${this.who(who)} 提交了“${t.title}”。`, en: `${this.who(who)} submitted “${t.title}”.`, about: about(t) });
+        return false;
     }
 
     // ---------- What is shown ----------

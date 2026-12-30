@@ -126,6 +126,28 @@ test('the owner away: finished work waits, also over a restart, and is sent when
     assert.equal(await later.sendWaiting(), null, 'sent twice after a lost answer: no error, nothing doubled');
 });
 
+test('work that came, was returned, and is sent once more after a lost answer: it stays returned', async (t) => {
+    const host = await room(t);
+    const id = await addTask(host);
+    const anna = await member(host, 'Anna');
+    await anna.claim(id);
+    const work = { ...finished('scene_1-1.zip'), round: 0 };
+    anna.queue(id, work);
+    assert.equal(await anna.sendWaiting(), null);
+    host.giveBack(id, 'Hand clips');
+    anna.queue(id, work); // the answer was lost: it is still in the list
+    assert.equal(await anna.sendWaiting(), null);
+    assert.deepEqual([status(host, id), host.task(id).notes, host.task(id).history.map((h) => h.what)], ['returned', 'Hand clips', ['claimed', 'submitted', 'returned']]);
+    assert.deepEqual([anna.state.waiting, [...anna.returned]], [{}, [id]], 'it waits no more, and is not said to be submitted');
+    anna.queue(id, { ...work, round: 1 }); // the person wants it so
+    assert.equal(await anna.sendWaiting(), null);
+    assert.deepEqual([status(host, id), [...anna.returned]], ['submitted', []]);
+    host.accept(id);
+    anna.queue(id, { ...work, round: 1 });
+    assert.equal(await anna.sendWaiting(), null, 'accepted meanwhile: no error');
+    assert.equal(status(host, id), 'accepted');
+});
+
 test('wrong codes: refused, then made to wait; a removed member is out', async (t) => {
     let now = 1e12;
     const host = await room(t, { now: () => now });
@@ -750,6 +772,23 @@ async function pair(t, port) {
     await anna.tick();
     return { boss, anna, id, where };
 }
+
+test('a return is not undone by the same work that still waited, and Blender does not say it was submitted', async (t) => {
+    const { boss, anna, id } = await pair(t, 49330);
+    const { member: m } = anna;
+    const { queue } = m;
+    let work;
+    m.queue = (...args) => { [, work] = args; return queue.apply(m, args); };
+    await anna.submit(id);
+    await boss.giveBack(id, 'Hand clips');
+    queue.call(m, id, work); // as after a lost answer
+    await anna.tick();
+    assert.deepEqual([boss.view().tasks[0].status, boss.view().tasks[0].notes, m.state.waiting], ['returned', 'Hand clips', {}]);
+    assert.equal(fs.existsSync(anna.at('work', 'submit-result.json')), false);
+    assert.equal(anna.asked.filter(([what]) => what === 'review').length, 1, 'the notes reach the shot, once');
+    assert.deepEqual(await anna.submit(id, { again: true }), {});
+    assert.equal(boss.view().tasks[0].status, 'submitted');
+});
 
 test('work that was returned is not sent again as it was, unless the person says so', async (t) => {
     const { boss, anna, id } = await pair(t, 49010);
