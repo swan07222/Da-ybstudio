@@ -7,7 +7,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { problem, cancelled } = require('../common/errors');
-const { rename } = require('../common/files');
+const { freeSpace, rename, within } = require('../common/files');
 const { fileName } = require('../common/names');
 const { FILE, SHA } = require('./protocol');
 const { isObject, readKept, writeJson } = require('./storage');
@@ -19,9 +19,7 @@ const SPARE = 200 * 2 ** 20; // bytes left free on the disk
 const TASK = /^t\d{1,9}$/;
 const SENT = /^(?:[0-9a-f]{8}\/)?[a-z0-9_-]+\.(?:zip|blend)$/; // tasks.js submit
 
-const within = (inner, outer) => { const rel = path.relative(outer.toLowerCase(), inner.toLowerCase()); return !rel || (!rel.startsWith('..') && !path.isAbsolute(rel)); };
 const stamp = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
-const free = (dir) => { const s = fs.statfsSync(dir); return s.bavail * s.bsize; };
 
 /** A folder that is not there yet */
 function newPlace(folder) {
@@ -44,7 +42,7 @@ const staysIn = (state) => state.tasks.every((t) => {
 });
 
 /** The files of a list from one folder to another, each whole and the one the list means. → the titles of tasks with files that are not there */
-async function copyFiles(state, from, to, { onPercent = () => {}, signal = undefined, space = free } = {}) {
+async function copyFiles(state, from, to, { onPercent = () => {}, signal = undefined, space = freeSpace } = {}) {
     const files = filesOf(state);
     const total = files.reduce((n, f) => n + f.size, 0) || 1;
     if (space(to) < total + SPARE) throw problem('那个磁盘的空间不够。', 'That disk does not have enough free space.');

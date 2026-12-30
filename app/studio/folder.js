@@ -5,8 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { problem, cancelled } = require('../common/errors');
-
-const within = (inner, outer) => { const rel = path.relative(outer.toLowerCase(), inner.toLowerCase()); return !rel || (!rel.startsWith('..') && !path.isAbsolute(rel)); };
+const { freeSpace, within } = require('../common/files');
 
 /** The folder is one that OneDrive copies to the internet: it holds and uploads videos and work while Studio uses them */
 const inOneDrive = (root, env = process.env) => ['OneDrive', 'OneDriveConsumer', 'OneDriveCommercial'].some((k) => env[k] && within(path.resolve(root), path.resolve(env[k])));
@@ -25,7 +24,7 @@ const NOT_MOVED = new Set(['tmp', path.join('app', 'settings', 'blender-pid.json
  * Copy the whole Studio folder to another place and check it: every file there, of the same size. The old one is not touched, and what was
  * copied is taken away again when it could not be finished. to: a folder that is empty or not there yet
  */
-async function copyFolder(from, to, { onPercent = () => {}, signal = undefined, free = (dir) => { const s = fs.statfsSync(dir); return s.bavail * s.bsize; } } = {}) {
+async function copyFolder(from, to, { onPercent = () => {}, signal = undefined, free = freeSpace } = {}) {
     if (within(to, from) || within(from, to)) throw problem('请选择现在的 Studio 文件夹以外的位置。', 'Choose a place outside the present Studio folder.');
     if (fs.existsSync(to) && fs.readdirSync(to).length) throw problem('那里已经有一个不是空的文件夹。', 'There is a folder there already that is not empty.');
     const files = [];

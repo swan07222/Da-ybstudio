@@ -14,7 +14,7 @@ from mathutils import Vector
 
 from .. import checks, colours, model, setup_scene, storage, texts
 from ..scene import people
-from ..packcheck import Cancelled, Stop, Tools, new_folder, remove_folder
+from ..packcheck import Cancelled, Stop, new_folder, remove_folder
 from .. import flow
 
 
@@ -28,18 +28,7 @@ def _tools(cancelled):
     temp = new_folder(flow.bundle.scratch)
     lock = (temp / 'running').open('w')
     try:
-        yield (
-            Tools(
-                skills=flow.bundle.skills,
-                python=str(flow.bundle.python),
-                blender=str(flow.bundle.blender),
-                ffmpeg=str(flow.bundle.ffmpeg),
-                ffprobe=str(flow.bundle.ffprobe),
-                env=flow.bundle.env(temp),
-                cancelled=cancelled,
-            ),
-            temp,
-        )
+        yield checks.tools_of(flow.bundle, temp, cancelled=cancelled), temp
     finally:
         lock.close()
         remove_folder(temp)

@@ -10,6 +10,11 @@ const isFile = (file) => Boolean(stat(file)?.isFile());
 /** Bytes, or -1 when there is no such file */
 const sizeOf = (file) => stat(file)?.size ?? -1;
 
+/** The folder inner is outer itself or somewhere in it. Both whole paths */
+const within = (inner, outer) => { const rel = path.relative(outer.toLowerCase(), inner.toLowerCase()); return !rel || (!rel.startsWith('..') && !path.isAbsolute(rel)); };
+/** Bytes free on the disk a folder is on */
+const freeSpace = (dir) => { const s = fs.statfsSync(dir); return s.bavail * s.bsize; };
+
 /** null when it is not there or no JSON */
 function readJson(file) {
     try { return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); } catch (_) { return null; }
@@ -45,4 +50,4 @@ function renameNow(from, to) {
     return undefined;
 }
 
-module.exports = { stat, isFile, sizeOf, readJson, writeText, rename, renameNow };
+module.exports = { stat, isFile, sizeOf, within, freeSpace, readJson, writeText, rename, renameNow };

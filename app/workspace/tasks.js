@@ -7,7 +7,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { problem } = require('../common/errors');
-const { renameNow } = require('../common/files');
+const { freeSpace, renameNow } = require('../common/files');
 const { SHOT, clean } = require('../common/names');
 const { DAY, SHA, WRONG, about, going } = require('./protocol');
 const { isObject, readKept, writeJson } = require('./storage');
@@ -271,8 +271,7 @@ class Tasks {
         if (t.video && !meta.checked) throw WRONG.unchecked();
         const folder = path.join(this.folder, 'sent', t.id);
         fs.mkdirSync(folder, { recursive: true });
-        const { bavail, bsize } = fs.statfsSync(folder);
-        if (bavail * bsize < meta.size + 200 * 2 ** 20) throw WRONG.full();
+        if (freeSpace(folder) < meta.size + 200 * 2 ** 20) throw WRONG.full();
         const inbox = path.join(folder, `.in-${crypto.randomBytes(4).toString('hex')}`);
         let top = ''; // what this submission adds to the folder, and its file there
         let place = '';

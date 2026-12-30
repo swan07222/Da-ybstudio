@@ -314,6 +314,15 @@ test('a place with too long a path is refused, by the same limit as the start-up
     assert.throws(() => lib.shortEnough(at(lib.LONGEST_ROOT + 1)), (e) => /too long/.test(e.en) && /太长/.test(e.zh));
 });
 
+test('a folder is inside another one by its whole name, in capitals or not, and on the same disk', () => {
+    const inside = (inner) => lib.inOneDrive(inner, { OneDrive: 'C:\\Users\\a\\One Drive' });
+    assert.equal(inside('C:\\Users\\a\\One Drive'), true); // the folder itself
+    assert.equal(inside('c:\\users\\A\\one drive\\Studio\\jobs'), true);
+    assert.equal(inside('C:\\Users\\a\\One Drive 2\\Studio'), false);
+    assert.equal(inside('C:\\Users\\a'), false);
+    assert.equal(inside('D:\\Users\\a\\One Drive\\Studio'), false);
+});
+
 test('OneDrive is noticed; the window\'s log stays small and goes into the help file', () => {
     assert.equal(lib.inOneDrive('C:\\U\\OneDrive\\Documents\\Y', { OneDrive: 'c:\\u\\onedrive' }), true);
     assert.equal(lib.inOneDrive('C:\\U\\OneDrive2\\Y', { OneDrive: 'C:\\U\\OneDrive' }), false);
