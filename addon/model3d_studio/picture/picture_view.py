@@ -15,6 +15,7 @@ from .. import look, model
 from ..scene import pose_tools
 from ..texts import Told, t
 from .. import picture
+from . import paint
 
 
 def legend_on():
@@ -61,9 +62,9 @@ def _frame_text(scene):
 def _top_right(region, scene):
     """The frame plate and the Keys button below it: text, (x, y, w, h) of the plate, (x, y, w, h) of the button; y is the lower edge"""
     text = _frame_text(scene)
-    w, h = picture._width(text, 20) + look.px(20), look.px(20) + look.px(16)
+    w, h = paint.width(text, 20) + look.px(20), look.px(20) + look.px(16)
     plate = (region.width - look.px(14) - w, region.height - look.px(14) - h, w, h)
-    kw, kh = picture._width(t('keys_button'), 13) + look.px(24), look.px(13) + look.px(14)
+    kw, kh = paint.width(t('keys_button'), 13) + look.px(24), look.px(13) + look.px(14)
     return text, plate, (region.width - look.px(14) - kw, plate[1] - look.px(8) - kh, kw, kh)
 
 
@@ -78,14 +79,14 @@ class M3DS_GT_button(bpy.types.Gizmo):
         w, h = self.box
         hot = self.is_highlight
         gpu.state.blend_set('ALPHA')
-        rect = picture._corners(x, y, w, h)
-        picture._fill(
+        rect = paint.corners(x, y, w, h)
+        paint.fill(
             rect,
             ((1, 1, 1, 1) if hot else (0.9, 0.9, 0.9, 1))
             if self.main
             else ((0.24, 0.24, 0.24, 0.97) if hot else (0.105, 0.105, 0.105, 0.9)),
         )
-        picture._line(rect, (1, 1, 1, 1) if self.main else (0.48, 0.48, 0.48, 1), look.px(1.5), closed=True)
+        paint.line(rect, (1, 1, 1, 1) if self.main else (0.48, 0.48, 0.48, 1), look.px(1.5), closed=True)
         blf.size(0, look.px(self.pt))
         tw, _ = blf.dimensions(0, self.words)
         blf.position(0, x + (w - tw) / 2, y + h / 2 - look.px(self.pt) * 0.35, 0)
@@ -135,7 +136,7 @@ class M3DS_GGT_view(bpy.types.GizmoGroup):
         self.back.hide = not away
         if away:
             words = t('back_to_camera')
-            bw, bh = picture._width(words, 15) + look.px(28), look.px(15) + look.px(16)
+            bw, bh = paint.width(words, 15) + look.px(28), look.px(15) + look.px(16)
             self.back.words, self.back.box = words, (bw, bh)
             self.back.matrix_basis = Matrix.Translation((look.px(14), region.height - look.px(14) - bh, 0))
 

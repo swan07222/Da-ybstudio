@@ -13,7 +13,8 @@ from .. import look, model
 from ..scene import pose_tools
 from ..texts import pick, t
 from .. import picture
-from ..picture import PLATE, WHITE
+from . import paint
+from .paint import PLATE, WHITE
 
 INK = (0.08, 0.08, 0.08, 1)  # words on a light strip
 HALF = (0.075, 0.075, 0.075, 0.85)  # as PLATE, a little lighter
@@ -47,7 +48,7 @@ def _quiet_corner(region, view, text):
         return picture._corner
     box = _person_box(region, view, picture.person()[1])
     if box:
-        w, h, edge = picture._width(text, 14) + look.px(20), look.px(14) + look.px(16), look.px(14)
+        w, h, edge = paint.width(text, 14) + look.px(20), look.px(14) + look.px(16), look.px(14)
         left, right = (edge, edge, edge + w, edge + h), (region.width - edge - w, edge, region.width - edge, edge + h)
 
         def hit(r):
@@ -91,7 +92,7 @@ def _draw_legend(region, side, rings, limit, avoid=None):
     if most < look.px(80):
         return
     rows, title = [(k, wrap(t(k), most, size)) for k in (RINGS if rings else ()) + KEYS], t('keys_title')
-    wide = max(picture._width(x, size) for x in [title, *(x for _, texts in rows for x in texts)]) + indent + pad * 2
+    wide = max(paint.width(x, size) for x in [title, *(x for _, texts in rows for x in texts)]) + indent + pad * 2
     x = look.px(14) if side == 'left' else region.width - look.px(14) - wide
     y = look.px(14)
     if avoid and x < avoid[1] + look.px(8) and avoid[0] - look.px(8) < x + wide:
@@ -102,9 +103,9 @@ def _draw_legend(region, side, rings, limit, avoid=None):
 
     while len(rows) > 3 and y + high() > limit:
         rows.pop()
-    rect = picture._corners(x, y, wide, high())
-    picture._fill(rect, (0.075, 0.075, 0.075, 0.93))
-    picture._line(rect, (0.36, 0.36, 0.36, 1), look.px(1), closed=True)
+    rect = paint.corners(x, y, wide, high())
+    paint.fill(rect, (0.075, 0.075, 0.075, 0.93))
+    paint.line(rect, (0.36, 0.36, 0.36, 1), look.px(1), closed=True)
     _words(x + pad, y + high() - pad - look.px(13), title, 13, WHITE)
     base = y + high() - pad - head + look.px(5)
     for key, texts in rows:
@@ -126,23 +127,23 @@ def _words(x, y, text, size, colour):
 def _ring(key, x, y, r):
     """The circle of a handle as the keys card shows it: to drag, chosen (a dot in it) or wrong (a cross in it)"""
     colour = (*{'ring_drag': look.RING, 'ring_chosen': look.ACCENT, 'ring_bad': look.BAD}[key], 1)
-    picture._line(picture._circle(x, y, r, 20), colour, look.px(2), closed=True)
+    paint.line(paint.circle(x, y, r, 20), colour, look.px(2), closed=True)
     if key == 'ring_chosen':
-        picture._fill(picture._circle(x, y, r * 0.35, 10), colour)
+        paint.fill(paint.circle(x, y, r * 0.35, 10), colour)
     elif key == 'ring_bad':
-        picture._segments(picture._cross(x, y, r * 0.45), colour, look.px(1.5))
+        paint.segments(paint.cross(x, y, r * 0.45), colour, look.px(1.5))
 
 
 def _centred(region, y, text, size, back):
     """Text on a plate in the middle of the view"""
-    w = picture._width(text, size) + look.px(20)
-    picture._text((region.width - w) / 2, y, text, size, WHITE, back)
+    w = paint.width(text, size) + look.px(20)
+    paint.text((region.width - w) / 2, y, text, size, WHITE, back)
 
 
 def _draw_corners(context, region, m, wm, hint_side, hint=None):
     """The frame and time in big letters, what is running, the keys card"""
     text, (x, y, _, _), (_, button, _, _) = picture._top_right(region, context.scene)
-    picture._text(x, y, text, 20, WHITE, PLATE)
+    paint.text(x, y, text, 20, WHITE, PLATE)
     if picture.looping():
         loop, top = picture._loop, region.height - look.px(14) - look.px(31)
         words = t('looping_slow' if loop['slow'] else 'looping', a=loop['a'], b=loop['b'])
@@ -150,7 +151,7 @@ def _draw_corners(context, region, m, wm, hint_side, hint=None):
         _centred(region, top - look.px(30), t('loop_stops'), 12, PLATE)
     chip = t('light_on') if look.is_light() else t('heavy_scene', n=f'{picture._heavy:,}') if picture._heavy else ''
     if chip:
-        picture._text(look.px(14), region.height - look.px(44) - look.px(40), chip, 12, (1, 0.93, 0.7, 1), PLATE)
+        paint.text(look.px(14), region.height - look.px(44) - look.px(40), chip, 12, (1, 0.93, 0.7, 1), PLATE)
     if picture.legend_on():
         side = 'right' if hint_side == 'left' else 'left'
         # up to the button that puts it away again
@@ -163,14 +164,14 @@ def _draw_safe(frame):
     cx, cy, w, h = (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0
     for scale, key in ((1, 'safe_edge'), (0.9, 'safe_area'), (0.8, 'safe_title')):
         a, b, c, d = cx - w * scale / 2, cx + w * scale / 2, cy - h * scale / 2, cy + h * scale / 2
-        picture._line(
+        paint.line(
             [(a, c), (b, c), (b, d), (a, d)],
             (1, 1, 1, 0.9 if scale == 1 else 0.6),
             look.px(2.5 if scale == 1 else 1.5),
             closed=True,
         )
         if scale == 0.9 or h * 0.05 >= look.px(24):
-            picture._label(a + look.px(6), d - look.px(24), t(key), 11, WHITE)
+            paint.label(a + look.px(6), d - look.px(24), t(key), 11, WHITE)
 
 
 def _draw_marks(region, view, m):
@@ -191,11 +192,11 @@ def _draw_marks(region, view, m):
         spots = [p for p in spots if p is not None]
         if len(spots) < 2:
             continue
-        picture._line(spots, red, look.px(3))
-        picture._tris(picture._sign('disc', spots[0].x, spots[0].y, look.px(5)), red)
-        picture._tris(picture._sign('disc', spots[-1].x, spots[-1].y, look.px(5)), red)
+        paint.line(spots, red, look.px(3))
+        paint.tris(paint.sign('disc', spots[0].x, spots[0].y, look.px(5)), red)
+        paint.tris(paint.sign('disc', spots[-1].x, spots[-1].y, look.px(5)), red)
         if mark['label'] and path is mark['paths'][-1]:
-            picture._label(
+            paint.label(
                 spots[-1].x + look.px(10),
                 spots[-1].y + look.px(8),
                 mark['label'],
@@ -215,12 +216,12 @@ def _draw_gap(context, region, view):
         return
     x, red = max(a.x, b.x) + look.px(34), (*look.BAD, 1)
     for y in (a.y, b.y):
-        picture._line([(x - look.px(14), y), (x + look.px(14), y)], red, look.px(3))
-    picture._line([(x, a.y), (x, b.y)], red, look.px(3))
+        paint.line([(x - look.px(14), y), (x + look.px(14), y)], red, look.px(3))
+    paint.line([(x, a.y), (x, b.y)], red, look.px(3))
     words = t('gap_above' if gap[0] > 0 else 'gap_below', n=f'{abs(gap[0]) * 100:.1f}')
-    wide = picture._width(words, 18) + look.px(20)
+    wide = paint.width(words, 18) + look.px(20)
     left = x + look.px(20) if x + look.px(20) + wide <= region.width else x - look.px(20) - wide
-    picture._text(max(0, left), (a.y + b.y) / 2 - look.px(17), words, 18, WHITE, HALF)
+    paint.text(max(0, left), (a.y + b.y) / 2 - look.px(17), words, 18, WHITE, HALF)
 
 
 def _draw_flash(region, view, m):
@@ -232,8 +233,8 @@ def _draw_flash(region, view, m):
     if at and age < 1.6:
         for k in (0, 0.5):
             grow = (age * 1.6 + k) % 1
-            ring = picture._circle(at.x, at.y, look.px(18 + 70 * grow))
-            picture._line(ring, (1, 0.85, 0.2, 1 - grow), look.px(4), closed=True)
+            ring = paint.circle(at.x, at.y, look.px(18 + 70 * grow))
+            paint.line(ring, (1, 0.85, 0.2, 1 - grow), look.px(4), closed=True)
 
 
 def _draw_side_name(context, region, key):
@@ -243,9 +244,9 @@ def _draw_side_name(context, region, key):
         words = f"{t(key)} · {t('frame', n=context.scene.frame_current)}"
     else:  # the frame is in the other corner of this half; where both have no room, the name goes under it
         words, (corner, *_), _ = t(key), *picture._top_right(region, context.scene)[1:]
-        if look.px(14) * 3 + picture._width(words, 15) > corner:
+        if look.px(14) * 3 + paint.width(words, 15) > corner:
             top -= look.px(40)
-    picture._text(look.px(14), top, words, 15, WHITE, HALF)
+    paint.text(look.px(14), top, words, 15, WHITE, HALF)
 
 
 def _hint(m, wm):
@@ -274,11 +275,11 @@ def _draw_hint(region, view, key):
     words = t(key)
     side = _quiet_corner(region, view, words)
     size, room = 14, region.width - look.px(28)
-    while size > 9 and picture._width(words, size) + look.px(20) > room:  # a half of Side by side is narrow
+    while size > 9 and paint.width(words, size) + look.px(20) > room:  # a half of Side by side is narrow
         size -= 1
-    wide = picture._width(words, size) + look.px(20)
+    wide = paint.width(words, size) + look.px(20)
     x = look.px(14) if side == 'left' else region.width - look.px(14) - wide
-    picture._text(x, look.px(14), words, size, (0.94, 0.95, 0.955, 1), PLATE)
+    paint.text(x, look.px(14), words, size, (0.94, 0.95, 0.955, 1), PLATE)
     return side, (x, x + wide, look.px(14) + look.px(14) + look.px(16))
 
 
@@ -330,12 +331,12 @@ def _draw_now():
     height = len(lines) * size * 1.45 + look.px(14)
     left, right = look.px(10), region.width - look.px(10)
     gpu.state.blend_set('ALPHA')
-    picture._fill(
-        picture._corners(left, top - height, right - left, height),
+    paint.fill(
+        paint.corners(left, top - height, right - left, height),
         look.tone((0.19, 0.19, 0.19, 1), (0.86, 0.86, 0.86, 1)),
     )
-    picture._fill(
-        picture._corners(left, top - height, look.px(3), height), look.tone((0.86, 0.86, 0.86, 1), (0.2, 0.2, 0.2, 1))
+    paint.fill(
+        paint.corners(left, top - height, look.px(3), height), look.tone((0.86, 0.86, 0.86, 1), (0.2, 0.2, 0.2, 1))
     )
     blf.size(0, size)
     blf.color(0, *look.tone(WHITE, INK))
@@ -373,7 +374,7 @@ def _seconds(scene, region, at):
         if -look.px(40) <= x <= region.width:
             ticks += [(x, 0), (x, look.px(8))]
             words.append((x, t('sec_label', n=s)))
-    picture._segments(ticks, look.tone((0.77, 0.77, 0.77, 0.8), (0.35, 0.35, 0.35, 0.9)), look.px(1.5))
+    paint.segments(ticks, look.tone((0.77, 0.77, 0.77, 0.8), (0.35, 0.35, 0.35, 0.9)), look.px(1.5))
     blf.size(0, look.px(11))
     blf.color(0, *look.tone((0.82, 0.82, 0.82, 0.9), INK))
     for x, text in words:
@@ -388,7 +389,7 @@ def _draw_poses(at, y, wide, mine, others):
         x = at(f)
         if -small <= x <= wide + small:
             dim += [(x - small, y), (x, y - small), (x + small, y), (x - small, y), (x + small, y), (x, y + small)]
-    picture._tris(dim, look.tone((0.67, 0.67, 0.67, 0.5), (0.4, 0.4, 0.4, 0.6)))
+    paint.tris(dim, look.tone((0.67, 0.67, 0.67, 0.5), (0.4, 0.4, 0.4, 0.6)))
     r, full, edges = look.px(8), [], []
     for f in mine:
         x = at(f)
@@ -396,8 +397,8 @@ def _draw_poses(at, y, wide, mine, others):
             left, low, right, top = (x - r, y), (x, y - r), (x + r, y), (x, y + r)
             full += [left, low, right, left, right, top]
             edges += [left, low, low, right, right, top, top, left]
-    picture._tris(full, look.tone((0.91, 0.91, 0.91, 1), (0.16, 0.16, 0.16, 1)))
-    picture._segments(edges, look.tone((0.05, 0.05, 0.05, 1), WHITE), look.px(1.5))
+    paint.tris(full, look.tone((0.91, 0.91, 0.91, 1), (0.16, 0.16, 0.16, 1)))
+    paint.segments(edges, look.tone((0.05, 0.05, 0.05, 1), WHITE), look.px(1.5))
 
 
 def _draw_notes(at, high, m):
@@ -410,7 +411,7 @@ def _draw_notes(at, high, m):
         (0.87, m.local.get('protected', []), look.tone((0.29, 0.93, 0.76, 1), (0, 0.48, 0.36, 1))),
     ):
         h = row * high
-        picture._tris([p for f in set(frames) for p in picture._rect(at(f) - 3, h - half, at(f) + 3, h + half)], colour)
+        paint.tris([p for f in set(frames) for p in paint.rect(at(f) - 3, h - half, at(f) + 3, h + half)], colour)
 
 
 _signs = [None, None, ()]  # the cards, the zoom of the timeline and the signs worked out for them
@@ -438,7 +439,7 @@ def _problem_signs(cards, at, region):
         for kind, frames in kinds.items():
             shape, colour = picture.SIGNS[kind]
             colour = (*(c * zoom[-1] for c in colour[:3]), 1)  # darker on a light strip
-            made.append(([p for f in frames for p in picture._sign(shape, at(f), high * 0.13, r)], colour))
+            made.append(([p for f in frames for p in paint.sign(shape, at(f), high * 0.13, r)], colour))
         _signs[:] = [cards, zoom, made]
     return _signs[2]
 
@@ -449,20 +450,20 @@ def _draw_stretches(at, region, frames, card):
     shape, colour = picture.SIGNS[picture.kind_of(card) if card else 'other']
     red, high = (*look.BAD, 1), region.height
     # Keep the full label visible even for findings near the end of the timeline.
-    label_width = picture._width(title, 12) + look.px(30)
+    label_width = paint.width(title, 12) + look.px(30)
     ly, last, box = high * 0.52, 0, look.px(12) + look.px(8)
     for a, b in picture.runs_of(frames):
         x0, x1 = at(a - 0.5), at(b + 0.5)
-        picture._fill([(x0, 0), (x1, 0), (x1, high), (x0, high)], (0.9, 0.42, 0.36, 0.19))
+        paint.fill([(x0, 0), (x1, 0), (x1, high), (x0, high)], (0.9, 0.42, 0.36, 0.19))
         for x in (x0, x1):
-            picture._line([(x, 0), (x, high)], red, look.px(2))
-        picture._line([(x0, look.px(3)), (x1, look.px(3))], red, look.px(5))
+            paint.line([(x, 0), (x, high)], red, look.px(2))
+        paint.line([(x0, look.px(3)), (x1, look.px(3))], red, look.px(5))
         lx = max(look.px(4), min(x0 + look.px(5), region.width - label_width))
         if title and x1 > 0 and x0 < region.width and lx >= last:
             wide = look.px(18)
-            picture._fill(picture._corners(lx, ly, wide, box), (0.07, 0.075, 0.08, 0.82))
-            picture._tris(picture._sign(shape, lx + look.px(9), ly + box / 2, look.px(5)), colour)
-            last = lx + wide + picture._label(lx + wide, ly, title, 12, WHITE) + look.px(8)
+            paint.fill(paint.corners(lx, ly, wide, box), (0.07, 0.075, 0.08, 0.82))
+            paint.tris(paint.sign(shape, lx + look.px(9), ly + box / 2, look.px(5)), colour)
+            last = lx + wide + paint.label(lx + wide, ly, title, 12, WHITE) + look.px(8)
 
 
 def _draw_time():
@@ -483,7 +484,7 @@ def _draw_time():
     _draw_poses(at, region.height * 0.4, region.width, pose_frames(), _other_frames(picture.person()[1]))
     _draw_notes(at, region.height, m)
     for triangles, colour in _problem_signs(m.cards, at, region):
-        picture._tris(triangles, colour)
+        paint.tris(triangles, colour)
     if m.progress is not None:
         return
     card = m.in_hand if not m.preview else None

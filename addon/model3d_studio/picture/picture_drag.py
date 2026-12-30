@@ -15,6 +15,7 @@ from .. import flow, look, model
 from ..scene import fixes, geometry, people, pose_tools, scene_tools
 from ..texts import t
 from .. import picture
+from . import paint
 
 
 # elbow or knee -> the hand or foot it belongs to
@@ -53,9 +54,9 @@ class M3DS_GT_handle(bpy.types.Gizmo):
             way = (tip - start).normalized()
             side = Vector((-way.y, way.x)) * look.px(7 if hot else 6)
             back = tip - way * look.px(16 if hot else 14)
-            picture._line([start, back], (*colour, 1), look.px(4 if hot else 3))
-            picture._fill([tip, back + side, back - side], (*colour, 1))
-            picture._text(
+            paint.line([start, back], (*colour, 1), look.px(4 if hot else 3))
+            paint.fill([tip, back + side, back - side], (*colour, 1))
+            paint.text(
                 tip.x + way.x * look.px(8) - look.px(4),
                 tip.y + way.y * look.px(8) - look.px(6),
                 self.bone[-1].upper(),
@@ -72,19 +73,19 @@ class M3DS_GT_handle(bpy.types.Gizmo):
         (x, y), r = self._place()
         gpu.state.blend_set('ALPHA')
         if getattr(self, 'origin', None) is not None:  # its own spot is over there
-            picture._line([self.origin, (x, y)], (0.9, 0.95, 1, 0.85), look.px(2))
+            paint.line([self.origin, (x, y)], (0.9, 0.95, 1, 0.85), look.px(2))
         if self.bone in picture.HANDLES and (self.is_highlight or self.held):
             from ..work.editing import handle_name
 
             label = handle_name(self.bone) + ' · ' + t('reach_' + wm.m3ds_reach)
-            wide, at = picture._width(label, 14) + look.px(20), x + look.px(20)
+            wide, at = paint.width(label, 14) + look.px(20), x + look.px(20)
             if self.size < 1:
                 # beside a small person: over them it would hide what is moved
                 first, last = min(p.x for p in self.others), max(p.x for p in self.others)
                 at = last + look.px(20)
                 if at + wide > context.region.width and first > context.region.width - last:
                     at = first - look.px(20) - wide  # no room there, and more on the other side
-            picture._text(
+            paint.text(
                 max(4, min(context.region.width - wide, at)),
                 y + look.px(14),
                 label,
@@ -92,11 +93,11 @@ class M3DS_GT_handle(bpy.types.Gizmo):
                 (1, 1, 1, 1),
                 (0.03, 0.08, 0.16, 0.9),
             )
-        points = picture._corners(x - r, y - r, 2 * r, 2 * r) if self.square else picture._circle(x, y, r)
+        points = paint.corners(x - r, y - r, 2 * r, 2 * r) if self.square else paint.circle(x, y, r)
         thin = max(0.6, self.size)
-        picture._fill(points, (0.02, 0.025, 0.03, 0.55 * self.size))  # a small person is seen through it
+        paint.fill(points, (0.02, 0.025, 0.03, 0.55 * self.size))  # a small person is seen through it
         active = self.bone == wm.studio_handle
-        picture._line(
+        paint.line(
             points,
             (
                 *(look.BAD if self.problem else look.ACCENT if active else look.RING),
@@ -106,9 +107,9 @@ class M3DS_GT_handle(bpy.types.Gizmo):
             closed=True,
         )
         if self.problem:  # a cross in a red circle and a dot in a yellow one: the ring colour is never the only sign
-            picture._segments(picture._cross(x, y, r * 0.45), (*look.BAD, 1), look.px(3) * thin)
+            paint.segments(paint.cross(x, y, r * 0.45), (*look.BAD, 1), look.px(3) * thin)
         elif active:
-            picture._fill(picture._circle(x, y, r * 0.3, 16), (*look.ACCENT, 1))
+            paint.fill(paint.circle(x, y, r * 0.3, 16), (*look.ACCENT, 1))
         gpu.state.blend_set('NONE')
 
     def test_select(self, context, location):

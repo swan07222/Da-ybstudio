@@ -2,14 +2,10 @@
 
 from __future__ import annotations
 
-import math
-
-import blf
 import bpy
 import gpu
-from gpu_extras.batch import batch_for_shader
 
-from .. import look, model
+from .. import model
 from ..scene.people import rig_of  # one for all of Studio; also reached as picture.rig_of
 
 # the handles (hands, feet, elbows and knees in pairs): bone of the standard rig -> radius in px at 100%. An elbow or knee is where the
@@ -32,100 +28,6 @@ AT_HEAD = ('master', 'hand_ik.L', 'hand_ik.R', 'foot_ik.L', 'foot_ik.R', 'forear
 # a person this high on the screen (px at 100%) has circles of that size; those of a smaller one shrink along, down to this part of it
 TALL, LEAST = 330, 0.45
 _handlers = []
-
-
-WHITE = (1, 1, 1, 1)
-PLATE = (0.075, 0.075, 0.075, 0.9)  # behind the words over the picture
-
-
-def _flat(kind, points, colour):
-    shader = gpu.shader.from_builtin('UNIFORM_COLOR')
-    shader.uniform_float('color', colour)
-    batch_for_shader(shader, kind, {'pos': [(*p, 0) for p in points]}).draw(shader)
-
-
-def _lines(kind, points, colour, width):
-    shader = gpu.shader.from_builtin('POLYLINE_UNIFORM_COLOR')
-    shader.uniform_float('viewportSize', gpu.state.viewport_get()[2:])
-    shader.uniform_float('lineWidth', width)
-    shader.uniform_float('color', colour)
-    batch_for_shader(shader, kind, {'pos': [(*p, 0) for p in points]}).draw(shader)
-
-
-def _fill(points, colour):
-    _flat('TRI_FAN', points, colour)
-
-
-def _line(points, colour, width, closed=False):
-    points = list(points)
-    _lines('LINE_STRIP', points + points[:1] if closed else points, colour, width)
-
-
-def _tris(points, colour):
-    """Many small shapes in one go; points are triangles, three after three"""
-    if points:
-        _flat('TRIS', points, colour)
-
-
-def _segments(points, colour, width):
-    """Many lines in one go; points are the two ends of each line, one after the other"""
-    if points:
-        _lines('LINES', points, colour, width)
-
-
-def _corners(x, y, w, h):
-    """A rectangle from its lower left corner, for _fill and _line"""
-    return [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
-
-
-def _circle(x, y, r, n=40):
-    return [(x + r * math.cos(i * math.tau / n), y + r * math.sin(i * math.tau / n)) for i in range(n)]
-
-
-def _width(text, size):
-    blf.size(0, look.px(size))
-    return blf.dimensions(0, text)[0]
-
-
-def _text(x, y, text, size, colour, back):
-    """Text on a dark plate; x, y is the lower left corner of the plate"""
-    gpu.state.blend_set('ALPHA')
-    _label(x, y, text, size, colour, back, pad=10, room=1.6)
-
-
-def _label(x, y, text, size, colour, back=(0.07, 0.075, 0.08, 0.82), pad=4, room=2):
-    """Small text on a plate; x, y is the lower left corner; gives the width of the plate. room: how many pads the plate is higher
-    than the text"""
-    p = look.px(pad)
-    w = _width(text, size) + 2 * p
-    _fill(_corners(x, y, w, look.px(size) + p * room), back)
-    blf.position(0, x + p, y + p, 0)
-    blf.color(0, *colour)
-    blf.draw(0, text)
-    return w
-
-
-def _rect(x0, y0, x1, y1):
-    return [(x0, y0), (x1, y0), (x1, y1), (x0, y0), (x1, y1), (x0, y1)]
-
-
-def _cross(x, y, r):
-    """The two lines of an X, for _segments"""
-    return [(x - r, y - r), (x + r, y + r), (x - r, y + r), (x + r, y - r)]
-
-
-def _sign(shape, x, y, r):
-    """Triangles of a small sign. Each kind of problem has its own shape as well as its own colour, so colour is never the only difference"""
-    if shape == 'bar':
-        return _rect(x - r * 1.3, y - r * 0.45, x + r * 1.3, y + r * 0.45)
-    if shape == 'triangle':
-        return [(x - r, y - r * 0.8), (x + r, y - r * 0.8), (x, y + r)]
-    if shape == 'disc':
-        ring = _circle(x, y, r, 10)
-        return [q for i in range(10) for q in ((x, y), ring[i], ring[(i + 1) % 10])]
-    if shape == 'cross':
-        return _rect(x - r, y - r * 0.3, x + r, y + r * 0.3) + _rect(x - r * 0.3, y - r, x + r * 0.3, y + r)
-    return _rect(x - r * 0.8, y - r * 0.8, x + r * 0.8, y + r * 0.8)
 
 
 # what kind of problem a card is about: (shape, colour); the timeline draws them in the problem row and beside the title of the open one
@@ -214,16 +116,12 @@ HEAVY = 800_000  # faces from which a PC may draw slowly (a guess to be adjusted
 
 # Parts kept in modules of their own; their names are also reached here (other modules and the tests use them)
 from .picture_drag import (  # noqa: E402, F401
-    AXIS_COLOURS,
     AxisDrag,
-    LineDrag,
     M3DS_GT_handle,
-    PoseDrag,
     ThingDrag,
     middle_of,
 )
 from .picture_gizmos import (  # noqa: E402, F401
-    CAMERA_COLOUR,
     M3DS_GGT_arrows,
     M3DS_GGT_handles,
     M3DS_GGT_lines,
@@ -238,12 +136,7 @@ from .picture_gizmos import (  # noqa: E402, F401
     _draw_tools,
     _free_hands,
     _gap,
-    _gap_seen,
-    _ghost_sticks,
-    _ghosts,
-    _measure_gap,
     _on_frame,
-    _tag,
     camera_frame,
     camera_spots,
     sample_neighbors,
@@ -261,40 +154,23 @@ from .picture_view import (  # noqa: E402, F401
     M3DS_OT_range,
     M3DS_OT_ruler,
     _card_key,
-    _errors,
-    _frame_text,
     _loop_tick,
-    _make_marks,
     _once,
     _open_card,
     _range,
     _shown,
     _top_right,
     _watch,
-    _watch_once,
-    back_to_camera,
     legend_on,
-    listed,
     looping,
     stop_loop,
     stretch,
-    to_frame,
-    toggle_legend,
-    toggle_loop,
 )
 from .picture_draw import (  # noqa: E402, F401
-    _draw_corners,
-    _draw_legend,
-    _draw_marks,
     _draw_now,
-    _draw_safe,
     _draw_time,
     _draw_video_side,
     _draw_view,
-    _other_frames,
-    _person_box,
-    _quiet_corner,
-    _seconds,
 )
 
 

@@ -16,6 +16,7 @@ from ..scene import pose_tools, scene_tools
 from ..scene.people import HEAD, TORSO, curves
 from ..texts import t
 from .. import picture
+from . import paint
 
 
 def camera_frame(region, view):
@@ -329,7 +330,7 @@ def _draw_lines(region, view):
         return
     for i, (p, q) in enumerate(held['lines']):
         a, b = _on_frame(frame, p), _on_frame(frame, q)
-        picture._line(
+        paint.line(
             [a, b],
             (1, 0.15, 0.15, 1) if i == model.now.invalid_line else (0.95, 0.7, 0.25, 1) if i < 2 else (0.45, 0.8, 1, 1),
             look.px(3),
@@ -340,7 +341,7 @@ def _draw_lines(region, view):
 
 
 def _tag(at, text):
-    picture._text(at.x, at.y, text, 13, (1, 1, 1, 1), (0.1, 0.105, 0.11, 0.8))
+    paint.text(at.x, at.y, text, 13, (1, 1, 1, 1), (0.1, 0.105, 0.11, 0.8))
 
 
 def sample_neighbors():
@@ -395,8 +396,8 @@ def _draw_ghosts(region, view):
                     continue
                 hull = [projected[i] for i in convex_hull_2d(projected)]
                 if len(hull) >= 3:
-                    picture._fill(hull, (*color, 0.16))
-                    picture._line(hull, (*color, 0.85), look.px(1.5), closed=True)
+                    paint.fill(hull, (*color, 0.16))
+                    paint.line(hull, (*color, 0.85), look.px(1.5), closed=True)
         return
     for colour, dashed, sticks in _ghost_sticks(rig, key):
         handle = bpy.context.window_manager.studio_handle
@@ -408,9 +409,7 @@ def _draw_ghosts(region, view):
             if a and b:
                 n = max(1, round((a - b).length / look.px(12))) if dashed else 1
                 for k in range(n):
-                    picture._line(
-                        [a.lerp(b, k / n), a.lerp(b, (k + (0.55 if dashed else 1)) / n)], colour, look.px(2.5)
-                    )
+                    paint.line([a.lerp(b, k / n), a.lerp(b, (k + (0.55 if dashed else 1)) / n)], colour, look.px(2.5))
 
 
 _ghosts = [None, ()]
@@ -459,7 +458,7 @@ def _draw_camera(region, view):
     path = [location_3d_to_region_2d(region, view, p) for p in camera_path(camera, scene)]
     path = [p for p in path if p]
     for a, b in zip(path[::2], path[1::2]):  # dashed: where it goes during the shot
-        picture._line([a, b], (*CAMERA_COLOUR[:3], 0.6), look.px(2))
+        paint.line([a, b], (*CAMERA_COLOUR[:3], 0.6), look.px(2))
     m = camera.matrix_world.normalized()
     size = max(0.4, (m.translation - view.view_location).length * 0.08)
     corners = [m @ (c * size / max(0.001, abs(c.z))) for c in camera.data.view_frame(scene=scene)]
@@ -468,13 +467,13 @@ def _draw_camera(region, view):
     w, h = region.width, region.height
     if apex and all(ends) and 0 <= apex.x <= w and 0 <= apex.y <= h:
         for e in ends:
-            picture._line([apex, e], CAMERA_COLOUR, look.px(2.5))
-        picture._line(ends, CAMERA_COLOUR, look.px(2.5), closed=True)
+            paint.line([apex, e], CAMERA_COLOUR, look.px(2.5))
+        paint.line(ends, CAMERA_COLOUR, look.px(2.5), closed=True)
         top = location_3d_to_region_2d(
             region, view, (corners[0] + corners[3]) / 2 + m.to_3x3() @ Vector((0, size * 0.45, 0))
         )
         if top:  # the triangle marks the top of the picture
-            picture._fill([ends[0], ends[3], top], (*CAMERA_COLOUR[:3], 0.85))
+            paint.fill([ends[0], ends[3], top], (*CAMERA_COLOUR[:3], 0.85))
         _tag(apex + Vector((look.px(14), look.px(8))), t('camera_here'))
         return
     # out of sight: an arrow on the edge of the view, towards the camera
@@ -492,7 +491,7 @@ def _draw_camera(region, view):
     k = min((w / 2 - look.px(40)) / max(abs(d.x), 1e-6), (h / 2 - look.px(40)) / max(abs(d.y), 1e-6))
     tip = centre + d * k
     side = Vector((-d.y, d.x)) * look.px(12)
-    picture._fill([tip, tip - d * look.px(26) + side, tip - d * look.px(26) - side], CAMERA_COLOUR)
+    paint.fill([tip, tip - d * look.px(26) + side, tip - d * look.px(26) - side], CAMERA_COLOUR)
     label = tip - d * look.px(34)
     _tag(
         Vector(
@@ -530,10 +529,10 @@ def _draw_pins(region, view):
         if at is None:
             continue
         if now is not None and (now - at).length > 1:
-            picture._line([now, at], PINNED, look.px(2))
-        picture._tris(picture._sign('box', at.x, at.y, look.px(5)), PINNED)
+            paint.line([now, at], PINNED, look.px(2))
+        paint.tris(paint.sign('box', at.x, at.y, look.px(5)), PINNED)
         words = t('pinned_here', limb=handle_name(bone))
-        left = min(at.x + look.px(20), region.width - picture._width(words, 13) - look.px(24))
+        left = min(at.x + look.px(20), region.width - paint.width(words, 13) - look.px(24))
         _tag(Vector((left, at.y - look.px(8))), words)
 
 
@@ -553,7 +552,7 @@ def _draw_wipe(frame, m, ratio):
         'TRI_FAN',
         {'pos': [(x, y), (d, y), (d, v), (x, v)], 'texCoord': [(0, 0), (ratio, 0), (ratio, 1), (0, 1)]},
     ).draw(shader)
-    picture._line([(d, y), (d, v)], (0.95, 0.95, 1, 1), 2)
+    paint.line([(d, y), (d, v)], (0.95, 0.95, 1, 1), 2)
 
 
 def _draw_landmarks(region, view, frame, landmarks):
@@ -562,8 +561,8 @@ def _draw_landmarks(region, view, frame, landmarks):
         a = location_3d_to_region_2d(region, view, Vector(p))
         b = _on_frame(frame, Vector(q))
         if a is not None:
-            picture._line([a, b], (1, 0.65, 0.2, 1), 2)
-            picture._line(picture._circle(*b, 6), (0.2, 0.95, 1, 1), 2, True)
+            paint.line([a, b], (1, 0.65, 0.2, 1), 2)
+            paint.line(paint.circle(*b, 6), (0.2, 0.95, 1, 1), 2, True)
 
 
 def _draw_trail(region, view, trail):
@@ -571,7 +570,7 @@ def _draw_trail(region, view, trail):
     points = [location_3d_to_region_2d(region, view, p) for _, p, _ in trail]
     for p, q in zip(points, points[1:]):
         if p and q:
-            picture._line([p, q], (0.2, 0.91, 1, 0.9), look.px(2))
+            paint.line([p, q], (0.2, 0.91, 1, 0.9), look.px(2))
     ends = max(1, len(points) - 1)
     for p, row in zip(points[::ends], trail[::ends]):
         if p:
@@ -589,5 +588,5 @@ def _draw_footprint(region, view, m):
         for x, y in [(lo.x, lo.y), (hi.x, lo.y), (hi.x, hi.y), (lo.x, hi.y)]
     ]
     if all(pts):
-        picture._line(pts, (0.35, 1, 0.7, 1), 2, True)
+        paint.line(pts, (0.35, 1, 0.7, 1), 2, True)
         _tag(pts[0], m.placing_on)

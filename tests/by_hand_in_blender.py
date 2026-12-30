@@ -12,7 +12,7 @@ from mathutils import Matrix, Vector
 
 from job_side import View, card, click, desk, drag, fix_by_hand, play, press, redo, rig, said, turn, undo
 from model3d_studio import flow, look, model, picture, texts, work
-from model3d_studio.picture import picture_drag, picture_draw
+from model3d_studio.picture import paint, picture_drag, picture_draw
 from model3d_studio.scene import pose_tools as P, scene_tools as S
 from model3d_studio.ui import editing_ui, ui_parts
 
@@ -445,10 +445,10 @@ def pins(m):
     s.frame_set(20)
     wm.studio_handle = 'hand_ik.L'
     desk('pin')
-    picture._width = lambda text, size: 100
-    picture._text = lambda x, y, text, *more: signs.append(text)
-    picture._tris = lambda *shapes: None
-    picture._line = lambda points, *more: ways.append((points[1] - points[0]).length)
+    paint.width = lambda text, size: 100
+    paint.text = lambda x, y, text, *more: signs.append(text)
+    paint.tris = lambda *shapes: None
+    paint.line = lambda points, *more: ways.append((points[1] - points[0]).length)
     editing_ui.act = lambda layout, key, what, arg='', text='', **more: offered.append([what, arg, text])
 
     def hand():
@@ -705,9 +705,9 @@ def small(m):
 
     out, nothing = {}, lambda *a, **k: None
     with (
-        patch.multiple(picture, _circle=lambda *a: rings.append(a) or [], _fill=nothing, _line=nothing),
+        patch.multiple(paint, circle=lambda *a: rings.append(a) or [], fill=nothing, line=nothing),
         patch.multiple(
-            picture, _text=lambda x, y, text, *a: names.append((x, text)), _width=lambda text, size: 7 * len(text)
+            paint, text=lambda x, y, text, *a: names.append((x, text)), width=lambda text, size: 7 * len(text)
         ),
         patch.object(picture_drag, 'gpu'),
         patch.object(look, 'px', lambda n: n),  # Blender has no text size without a window
@@ -780,7 +780,7 @@ def keys_card(m):
     px, language, words, plate, out = look.px, texts.language, [], [], {}
     write = lambda x, y, text, size, colour: words.append((x, y, text, size))  # noqa: E731
     with (
-        patch.multiple(picture, _fill=lambda points, colour: plate.extend(points), _line=lambda *a, **k: None),
+        patch.multiple(paint, fill=lambda points, colour: plate.extend(points), line=lambda *a, **k: None),
         patch.multiple(picture_draw, _words=write, _ring=lambda *a: None),
     ):
         for name, (wide, high, scale, rings) in {
@@ -802,7 +802,7 @@ def keys_card(m):
                 out[f'{name}, {texts.language}'] = {
                     'in the picture': left >= 0 and right <= wide and low >= 0 and top < button,
                     'in the card': all(
-                        left < x and x + picture._width(text, size) < right and low < y < top - 14 * scale
+                        left < x and x + paint.width(text, size) < right and low < y < top - 14 * scale
                         for x, y, text, size in lines
                     ),
                     'rows': [
