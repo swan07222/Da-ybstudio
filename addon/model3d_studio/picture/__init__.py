@@ -35,7 +35,7 @@ _handlers = []
 
 
 WHITE = (1, 1, 1, 1)
-PLATE = (0.06, 0.075, 0.11, 0.9)  # behind the words over the picture
+PLATE = (0.075, 0.075, 0.075, 0.9)  # behind the words over the picture
 
 
 def _flat(kind, points, colour):

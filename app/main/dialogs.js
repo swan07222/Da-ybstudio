@@ -24,8 +24,11 @@ async function choose(options) {
     return r.canceled ? null : r.filePaths;
 }
 
+/** Windows' own message box, with the name of the program over it (else it is the name in package.json) */
+const say = (options) => dialog.showMessageBox(state.win, { title: 'Ybtianke Studio', noLink: true, ...options });
+
 async function sure(message, detail, yes) {
-    const r = await dialog.showMessageBox(state.win, { type: 'question', message, detail, buttons: [yes, pick('取消', 'Cancel')], defaultId: 1, cancelId: 1, noLink: true });
+    const r = await say({ type: 'question', message, detail, buttons: [yes, pick('取消', 'Cancel')], defaultId: 1, cancelId: 1 });
     return r.response === 0;
 }
 
@@ -39,8 +42,8 @@ async function pickVideo(from) {
 async function askVideo(file, { guess = '', bad = '' } = {}) {
     const buttons = [...(guess ? [['guess', pick(`用“${path.basename(guess)}”`, `Use “${path.basename(guess)}”`)]] : []),
         ['choose', guess ? pick('选择别的视频…', 'Choose another…') : pick('选择视频…', 'Choose video…')], ['without', pick('没有原片，继续', 'Continue without video')], ['', pick('取消', 'Cancel')]];
-    const r = await dialog.showMessageBox(state.win, {
-        type: 'question', noLink: true, defaultId: 0, cancelId: buttons.length - 1,
+    const r = await say({
+        type: 'question', defaultId: 0, cancelId: buttons.length - 1,
         message: guess ? pick(`“${path.basename(guess)}”是“${path.basename(file)}”的原片吗？`, `Is “${path.basename(guess)}” the original video of “${path.basename(file)}”?`) : pick(`“${path.basename(file)}”的原片视频在哪里？`, `Where is the original video of “${path.basename(file)}”?`),
         detail: (bad ? pick(`旁边的“${path.basename(bad)}”不能作为视频打开：文件是空的或已损坏。\n\n`, `“${path.basename(bad)}” beside it cannot be opened as a video: it is empty or damaged.\n\n`) : '') + pick('镜头会按原片的大小、速度和长度调整，最终检查也和它比较。没有原片也可以修改和导出，但会显示“未检查”。', 'Studio matches the shot to the video’s resolution, frame rate and duration for the final check. Without it you can still fix and export, but the work shows as “Not checked”.'),
         buttons: buttons.map(([, label]) => label)
@@ -57,8 +60,8 @@ async function askSame(file, { title = '', time = 0 } = {}) {
     const name = path.basename(file);
     const shot = title || name;
     const last = time ? at(time * 1000) : '';
-    const r = await dialog.showMessageBox(state.win, {
-        type: 'question', noLink: true, defaultId: 0, cancelId: 2,
+    const r = await say({
+        type: 'question', defaultId: 0, cancelId: 2,
         message: pick(`“${name}”和你打开过的镜头“${shot}”是同一个文件。`, `“${name}” is the same file as your shot “${shot}”.`),
         detail: pick(`${last ? `“${shot}”上次编辑：${last}。` : ''}可以接着做，也可以重新开始；以前的工作会保留。`, `${last ? `“${shot}” was last worked on ${last}. ` : ''}Resume that work or start a new copy. Your previous work stays on this PC.`),
         buttons: [pick('接着做', 'Resume work'), pick('重新开始', 'Start new copy'), pick('取消', 'Cancel')]
@@ -70,8 +73,8 @@ async function askSame(file, { title = '', time = 0 } = {}) {
 async function askDropped(files) {
     const [one] = files;
     const what = files.length === 1 ? pick(`“${path.basename(one)}”`, `“${path.basename(one)}”`) : pick(`这 ${files.length} 个文件`, `these ${files.length} files`);
-    const r = await dialog.showMessageBox(state.win, {
-        type: 'question', noLink: true, defaultId: 0, cancelId: 2, message: pick(`要怎样使用${what}？`, `What should happen with ${what}?`),
+    const r = await say({
+        type: 'question', defaultId: 0, cancelId: 2, message: pick(`要怎样使用${what}？`, `What should happen with ${what}?`),
         detail: pick('添加为任务：工作区的成员可以领取。自己打开：放进你的镜头列表。', 'Add as tasks: members of your workspace can claim them. Open here: they go into your own list of shots.'),
         buttons: [pick('添加为任务', 'Add as tasks'), pick('自己打开', 'Open here'), pick('取消', 'Cancel')]
     });

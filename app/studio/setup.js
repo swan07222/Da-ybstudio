@@ -127,6 +127,12 @@ async function setup(root, source, { check = undefined, run = execFile } = {}) {
     const have = whole ? null : readJson(path.join(app, 'version.json'));
     if (have && !newer(want, have)) {
         if (newer(have, want)) return false;
+        // another build under the same number (a test build): its files would not fit the list of the one that is there
+        if (JSON.stringify(have.sha256) !== JSON.stringify(want.sha256)) {
+            closed();
+            await exchange(app, source, false);
+            return true;
+        }
         const bad = broken(app, source, want);
         if (bad.length) closed();
         await repair(app, source, bad);

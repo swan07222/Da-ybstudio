@@ -25,7 +25,9 @@ function notice(kind, say, details = '', key = '') {
     const goes = (ms) => { clearTimeout(timer); timer = setTimeout(() => el.remove(), ms); };
     for (const over of ['mouseenter', 'focusin']) el.addEventListener(over, () => clearTimeout(timer));
     for (const off of ['mouseleave', 'focusout']) el.addEventListener(off, () => goes(3000));
-    goes(4000 + 70 * text.length);
+    // it is read by someone who looks: while another program is in front, it waits
+    const start = () => goes(6000 + 70 * text.length);
+    if (document.hasFocus()) start(); else addEventListener('focus', start, { once: true });
     $('toasts').append(el);
 }
 const unsay = (key) => { for (const el of notices()) if (el.dataset.key === key) el.remove(); };

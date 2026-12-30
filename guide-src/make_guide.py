@@ -42,8 +42,8 @@ SECTIONS = [
             ),
             (
                 None,
-                'Studio 窗口和 Blender 都有中文和英文：点上方的地球图标换语言。窗口的“设置”里可以调整文字大小，也可以按 Ctrl 加 + 或 − 放大、缩小，按 Ctrl 加 0 回到正常大小。',
-                'The Studio window and Blender both work in Chinese and English: click the globe at the top. “Settings” in the window has the text size; Ctrl with + or − also makes the words larger or smaller, and Ctrl with 0 brings back the normal size.',
+                'Studio 窗口和 Blender 都有中文和英文：点上方的地球图标换语言。窗口的“设置”里可以调整文字大小，也可以按 Ctrl 加 + 或 − 放大、缩小，按 Ctrl 加 0 回到正常大小。窗口上方的太阳或月亮图标可以换成浅色或深色，Blender 会一起变；“设置”里还可以选“跟随 Windows”。',
+                'The Studio window and Blender both work in Chinese and English: click the globe at the top. “Settings” in the window has the text size; Ctrl with + or − also makes the words larger or smaller, and Ctrl with 0 brings back the normal size. The sun or moon at the top of the window switches between light and dark, for Blender too; “Settings” also has “Same as Windows”.',
             ),
         ],
     ),
@@ -58,8 +58,8 @@ SECTIONS = [
             ),
             (
                 ('screens', '{L}-1-choose'),
-                '在 Blender 里也可以用“文件”菜单打开、导出和关闭文件，“最近的文件”列在右边。顶部蓝色栏会提示下一步操作，或显示当前工具名称。',
-                'In Blender, the “File” menu opens, exports and closes files too, and “Recent files” are on the right. The blue bar shows the next step or the name of the current tool.',
+                '在 Blender 里也可以用“文件”菜单打开、导出和关闭文件，“最近的文件”列在右边。右边顶部的提示栏会提示下一步操作，或显示当前工具名称。',
+                'In Blender, the “File” menu opens, exports and closes files too, and “Recent files” are on the right. The bar at the top of the side panel shows the next step or the name of the current tool.',
             ),
             (
                 None,
@@ -110,8 +110,8 @@ SECTIONS = [
         [
             (
                 ('ux', '3-found-first'),
-                '镜头大部分已经做好，所以工具先在几秒钟内找出还要改的地方。每个问题一张卡片：蓝色按钮是安全的修改，会先给你预览。“带我去看”跳到那一帧并靠近一些，整个人仍在画面里，问题的位置会闪黄色的圈；“看整个画面”可以缩回。卡片里还列出有问题的帧，点数字就跳过去。',
-                'Each problem has a card. Press the blue button to preview a fix. “Show me” goes to the frame and moves closer, with the whole person still in view; a yellow ring marks the place. “Whole picture” goes back. The card also lists the frames with the problem: click a number to go to that frame.',
+                '镜头大部分已经做好，所以工具先在几秒钟内找出还要改的地方。每个问题一张卡片：突出显示的按钮是安全的修改，会先给你预览。“带我去看”跳到那一帧并靠近一些，整个人仍在画面里，问题的位置会闪黄色的圈；“看整个画面”可以缩回。卡片里还列出有问题的帧，点数字就跳过去。',
+                'Each problem has a card. Press the highlighted button to preview a fix. “Show me” goes to the frame and moves closer, with the whole person still in view; a yellow ring marks the place. “Whole picture” goes back. The card also lists the frames with the problem: click a number to go to that frame.',
             ),
             (
                 None,
@@ -360,8 +360,8 @@ SECTIONS = [
         [
             (
                 ('screens', '{L}-6-help'),
-                '在“帮助”里可以打开使用指南、再做一次练习，或“生成求助文件”发给分发人员。文件含设置、镜头信息、人物名称、备注、检查结果和日志；原片与工程要另行勾选。发送前请检查内容。“设置”里可以调整文字大小。操作计时默认关闭，只在本机记录。',
-                'Open “Help” for this guide, the practice, or “Make help file” to send to your coordinator. That ZIP holds settings, shot details, names of people, notes, results and logs; the video and your work are optional. Look through it before you share it. “Settings” has the text size. Edit timing is off by default and stays on this PC.',
+                '在“帮助”里可以打开使用指南、再做一次练习，或“生成求助文件”发给分发人员。文件含设置、镜头信息、人物名称、备注、检查结果和日志；原片与工程要另行勾选。发送前请检查内容。“设置”里可以调整文字大小，也可以选深色或浅色。操作计时默认关闭，只在本机记录。',
+                'Open “Help” for this guide, the practice, or “Make help file” to send to your coordinator. That ZIP holds settings, shot details, names of people, notes, results and logs; the video and your work are optional. Look through it before you share it. “Settings” has the text size and the dark or light colours. Edit timing is off by default and stays on this PC.',
             ),
             (
                 ('screens', '{L}-6-update'),
@@ -423,28 +423,28 @@ PAGE = """<!DOCTYPE html>
 <title>{title}</title>
 <style>
 * {{ box-sizing: border-box; }}
-body {{ font: 16px/1.65 "Segoe UI", "Microsoft YaHei UI", sans-serif; margin: 0; background: #101319; color: #e5ebf6; }}
+body {{ font: 16px/1.65 "Segoe UI", "Microsoft YaHei UI", sans-serif; margin: 0; background: #121212; color: #e8e8e8; }}
 main {{ max-width: 1320px; margin: auto; padding: 32px 4vw 80px; display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 32px 4vw; }}
-header {{ grid-column: 1/-1; border-bottom: 1px solid #374150; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding-bottom: 18px; }}
+header {{ grid-column: 1/-1; border-bottom: 1px solid #3a3a3a; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding-bottom: 18px; }}
 h1, h2 {{ line-height: 1.3; color: #fff; }}
 h1 {{ font-size: 28px; margin: 0 auto 0 0; }}
-header span {{ font-size: 14px; color: #b6c0d2; }}
+header span {{ font-size: 14px; color: #b8b8b8; }}
 nav {{ position: sticky; top: 22px; align-self: start; max-height: calc(100vh - 44px); overflow: auto; padding: 4px; }}
-a {{ color: #a3c4ff; text-underline-offset: 4px; }}
+a {{ color: #d6d6d6; text-underline-offset: 4px; }}
 nav a {{ display: block; text-decoration: none; border-radius: 7px; padding: 7px 12px; font-size: 15px; }}
-nav a:hover, nav a:focus-visible {{ background: #273650; color: white; }}
-h2 {{ font-size: 23px; margin: 48px 0 16px; scroll-margin-top: 24px; padding-left: 12px; border-left: 3px solid #ffcf57; }}
+nav a:hover, nav a:focus-visible {{ background: #333; color: white; }}
+h2 {{ font-size: 23px; margin: 48px 0 16px; scroll-margin-top: 24px; padding-left: 12px; border-left: 3px solid #d6d6d6; }}
 article h2:first-child {{ margin-top: 5px; }}
-figure {{ margin: 22px 0 32px; border: 1px solid #354158; border-radius: 12px; overflow: hidden; background: #1a202b; }}
+figure {{ margin: 22px 0 32px; border: 1px solid #3a3a3a; border-radius: 12px; overflow: hidden; background: #1c1c1c; }}
 figure a {{ display: block; cursor: zoom-in; }}
-figure a:focus-visible {{ outline: 3px solid #a3c4ff; outline-offset: -3px; }}
+figure a:focus-visible {{ outline: 3px solid #d6d6d6; outline-offset: -3px; }}
 img {{ width: 100%; height: auto; display: block; }}
 figcaption {{ padding: 14px 20px; }}
 p {{ margin: 12px 0; max-width: 76ch; }}
 @media (max-width: 840px) {{
     main {{ display: block; padding-top: 22px; }}
     nav {{ position: static; max-height: none; display: flex; flex-wrap: wrap; gap: 4px; margin: 16px 0 28px; }}
-    nav a {{ padding: 5px 9px; background: #1e2838; }}
+    nav a {{ padding: 5px 9px; background: #262626; }}
 }}
 @media print {{
     body, figure {{ background: white; color: black; }}

@@ -115,6 +115,22 @@ async function run() {
     menuItem(2, 'Normal size').click();
     assert.deepEqual([settings().zoom, page0.getZoomFactor(), state.win.getMinimumSize()[0]], [1, 1, 900]);
     assert.deepEqual([(await act('setSetting', 'zoom', 7)).ok, (await act('setSetting', 'other', 1)).ok, settings().zoom], [false, false, 1]);
+    // dark or light: kept, and the page follows at once; what Blender kept counts from the next look at the shots
+    const { nativeTheme } = require('electron');
+    const isLight = () => page0.executeJavaScript("matchMedia('(prefers-color-scheme: light)').matches + ' ' + getComputedStyle(document.body).backgroundColor");
+    const shows = async (what) => { for (let i = 0; i < 40 && await isLight() !== what; i++) await new Promise((r) => { setTimeout(r, 50); }); assert.equal(await isLight(), what); };
+    assert.equal((await act('settings')).theme, 'dark');
+    await shows('false rgb(18, 18, 18)');
+    await act('setSetting', 'theme', 'light');
+    assert.equal(settings().theme, 'light');
+    await shows('true rgb(243, 243, 243)');
+    assert.equal((await act('setSetting', 'theme', 'pink')).ok, false);
+    await page0.executeJavaScript("document.getElementById('theme').click()");
+    await shows('false rgb(18, 18, 18)');
+    fs.writeFileSync(path.join(root, 'app', 'settings', 'window.json'), JSON.stringify({ ...settings(), theme: 'system' }));
+    await act('state');
+    assert.equal(nativeTheme.themeSource, 'system');
+    await act('setSetting', 'theme', 'dark');
     await act('setSetting', 'checkSent', false);
     assert.deepEqual([settings().checkSent, (await act('settings')).checkSent], [false, false]);
 
@@ -311,9 +327,14 @@ async function run() {
     assert.equal((await act('checkUpdate')).stage, 'none');
     assert.equal(updating.cleared, true, 'installers that did their work go, whatever Settings say');
     assert.equal(updating.options.have.bundleRevision, require('../package.json').bundleRevision);
+    const { due } = require('../app/main/update');
+    const hours = (n) => due(Date.now() + n * 3600e3);
+    assert.deepEqual([hours(0), hours(3.9), hours(4.01), hours(-1)], [false, false, true, true], 'the server is asked every four hours, and when the clock was put back');
+    assert.ok(Date.now() - (await act('state')).update.looked < 60e3);
     updating.fail = new Error('net::ERR_INTERNET_DISCONNECTED');
     const offline = await act('checkUpdate');
     assert.deepEqual([offline.ok, /could not be reached/.test(offline.en), Boolean(offline.zh)], [false, true, true]);
+    assert.deepEqual([hours(0.4), hours(0.51)], [false, true], 'not reached: again after half an hour');
     updating.fail = null;
     assert.equal((await act('settings')).autoUpdate, true, 'on until it is switched off');
     await act('setSetting', 'autoUpdate', false);

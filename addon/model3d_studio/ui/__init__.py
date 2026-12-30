@@ -101,7 +101,7 @@ def heading(layout, text, icon=0):
 
 
 def button(layout, key, action, *, main=False, text=None, icon='NONE', **props):
-    """A button of the tool. main: the one blue button, the next thing to do"""
+    """A button of the tool. main: the one highlighted button, the next thing to do"""
     row = layout.row(align=True)
     target = coach_target()
     if key and key == target:
@@ -299,6 +299,7 @@ from .ui_ops import (  # noqa: E402, F401
     M3DS_OT_shot,
     M3DS_OT_show,
     M3DS_OT_simple,
+    M3DS_OT_appearance,
     M3DS_OT_size,
     M3DS_OT_step,
     M3DS_OT_upload,
@@ -486,6 +487,7 @@ def named(self, context):
 classes = (
     M3DS_OT_step,
     M3DS_OT_language,
+    M3DS_OT_appearance,
     M3DS_OT_size,
     M3DS_OT_whole,
     M3DS_OT_upload,

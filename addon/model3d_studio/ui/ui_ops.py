@@ -37,11 +37,12 @@ def ask(operator, context, event, key, **values):
 class M3DS_OT_step(Told, bpy.types.Operator):
     bl_idname, bl_label, bl_options = 'm3ds.step', 'Step', {'INTERNAL'}
     n: IntProperty()
+    why: StringProperty()  # the text of the tip, for a button that is more than its step
 
     @classmethod
     def description(cls, context, properties):
         """What this step is for, or why it cannot be opened yet (a step ahead is grey; hovering says what comes first)"""
-        return step_tip(properties.n)
+        return t(properties.why) if properties.why else step_tip(properties.n)
 
     def execute(self, context):
         m = model.now
@@ -469,6 +470,18 @@ class M3DS_OT_size(Told, bpy.types.Operator):
     def execute(self, context):
         look.set_size(self.n)
         flow.keep(text_size=self.n)
+        redraw()
+        return {'FINISHED'}
+
+
+class M3DS_OT_appearance(Told, bpy.types.Operator):
+    bl_idname, bl_label, bl_options = 'm3ds.appearance', 'Appearance', {'INTERNAL'}
+    tip = 'appearance'
+    name: StringProperty()
+
+    def execute(self, context):
+        flow.keep_appearance(self.name)
+        look.set_colours(flow.is_dark())
         redraw()
         return {'FINISHED'}
 

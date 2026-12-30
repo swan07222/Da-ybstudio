@@ -81,15 +81,15 @@ class M3DS_GT_button(bpy.types.Gizmo):
         rect = picture._corners(x, y, w, h)
         picture._fill(
             rect,
-            ((0.2, 0.5, 0.83, 1) if hot else (0.157, 0.439, 0.745, 1))
+            ((1, 1, 1, 1) if hot else (0.9, 0.9, 0.9, 1))
             if self.main
-            else ((0.22, 0.24, 0.27, 0.97) if hot else (0.1, 0.105, 0.11, 0.9)),
+            else ((0.24, 0.24, 0.24, 0.97) if hot else (0.105, 0.105, 0.105, 0.9)),
         )
-        picture._line(rect, (0.55, 0.77, 1, 1) if self.main else (0.45, 0.48, 0.52, 1), look.px(1.5), closed=True)
+        picture._line(rect, (1, 1, 1, 1) if self.main else (0.48, 0.48, 0.48, 1), look.px(1.5), closed=True)
         blf.size(0, look.px(self.pt))
         tw, _ = blf.dimensions(0, self.words)
         blf.position(0, x + (w - tw) / 2, y + h / 2 - look.px(self.pt) * 0.35, 0)
-        blf.color(0, 1, 1, 1, 1)
+        blf.color(0, *((0.06, 0.06, 0.06) if self.main else (1, 1, 1)), 1)
         blf.draw(0, self.words)
         gpu.state.blend_set('NONE')
 
@@ -394,9 +394,9 @@ class M3DS_OT_loop_stop(Told, bpy.types.Operator):
 
 
 class M3DS_OT_light(Told, bpy.types.Operator):
-    """Light mode on or off (Shift+L)"""
+    """Fast view on or off (Shift+L)"""
 
-    bl_idname, bl_label, bl_options = 'm3ds.light', 'Light mode', {'INTERNAL'}
+    bl_idname, bl_label, bl_options = 'm3ds.light', 'Fast view', {'INTERNAL'}
     tip = 'tip_light'
 
     @classmethod

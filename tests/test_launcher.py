@@ -4,6 +4,7 @@ read, and taking a version over keeps the work"""
 import json
 import os
 from pathlib import Path
+import shutil
 import unittest
 from unittest import mock
 import zipfile
@@ -81,6 +82,24 @@ class Launcher(unittest.TestCase):
         state = launcher.state(self.bundle)
         self.assertEqual((state['versions'], state['shots'][0]['fix'], state['shots'][0]['status']), ([], True, 'new'))
         self.assertRaises(Stop, launcher.use_version, self.bundle, version['key'])
+
+    def test_a_version_of_a_shot_that_was_removed_is_added(self):
+        job = self.passed()
+        self.add(self.shot(notes='Hand clips'))
+        self.assertTrue(launcher.state(self.bundle)['versions'][0]['own'])
+        shutil.rmtree(job.folder)
+        (version,) = launcher.state(self.bundle)['versions']
+        self.assertFalse(version['own'], 'there is nothing of theirs to back up')
+        self.assertEqual(launcher.use_version(self.bundle, version['key']), {'package': P, 'backup': ''})
+        state = launcher.state(self.bundle)
+        self.assertEqual((state['versions'], [s['package'] for s in state['shots']]), ([], [P]))
+
+    def test_a_copy_for_a_reviewer_is_no_version(self):
+        self.add(self.shot())
+        key = 'review-0123456789ab/' + P
+        shutil.copytree(self.bundle.jobs / P, self.bundle.jobs / '.incoming' / key)
+        self.assertEqual(launcher.state(self.bundle)['versions'], [])
+        self.assertRaises(Stop, launcher.use_version, self.bundle, key)
 
     def test_every_return_under_the_same_zip_name_is_read(self):
         self.add(self.shot())

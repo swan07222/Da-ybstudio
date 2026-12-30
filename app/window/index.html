@@ -13,6 +13,7 @@
     <label id="room-part" hidden><span data-t="workspace"></span><input id="room" maxlength="60" autocomplete="off" spellcheck="false"></label>
     <span id="link" role="status"></span>
     <button id="language" data-icon="globe" type="button" class="quiet" data-t="otherLanguage"></button>
+    <button id="theme" type="button" class="quiet"></button>
     <button id="settings" data-icon="sliders" type="button" class="quiet" data-t="settings"></button>
 </header>
 <div id="busy" role="status" hidden><span class="spin"></span><span id="busy-text"></span><progress id="progress" max="100" hidden></progress><button id="stop" type="button" data-t="stop"></button></div>
@@ -166,7 +167,8 @@
         <label><span data-t="textSize"></span><select name="zoom"></select></label>
         <label><span data-t="language"></span><select name="lang"><option value="zh">中文</option><option value="en">English</option></select></label>
     </div>
-    <label class="pick"><input name="autoUpdate" type="checkbox"><span data-t="autoUpdate"></span></label>
+    <label><span data-t="theme"></span><select name="theme"><option value="dark" data-t="themeDark"></option><option value="light" data-t="themeLight"></option><option value="system" data-t="themeSystem"></option></select></label>
+    <label class="pick"><input name="autoUpdate" type="checkbox"><span><span data-t="autoUpdate"></span><small id="update-about"></small></span></label>
     <label class="pick"><input name="checkSent" type="checkbox"><span data-t="checkSent"></span></label>
     <div>
         <p><span data-t="studioFolder"></span> <span id="folder-path" class="dim"></span></p>

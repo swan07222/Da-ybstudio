@@ -24,7 +24,7 @@ TEXTS = {
     ),
     'key_space': ('空格：播放 / 停止', 'Space: play / stop'),
     'key_undo': ('Ctrl+Z：撤销', 'Ctrl+Z: undo'),
-    'key_light': ('Shift+L：轻量模式', 'Shift+L: Light mode'),
+    'key_light': ('Shift+L：轻量模式', 'Shift+L: Fast view'),
     'key_hide': ('H：收起这张卡片', 'H: hide shortcuts'),
     'ring_drag': ('蓝圈：拖动它来改动', 'Blue circle: drag to edit'),
     'ring_chosen': ('黄圈带点：正在改的部位', 'Yellow dot: selected part'),
@@ -41,17 +41,17 @@ TEXTS = {
     'tip_loop_stop': ('停止反复播放（Esc 键）', 'Stop looping (Esc)'),
     'tip_light': (
         '轻量模式：画面更流畅，细节更少（Shift+L 键）',
-        'Light mode: a smoother picture with less detail (Shift+L key)',
+        'Fast view: a smoother picture with less detail (Shift+L key)',
     ),
     'tip_keys': ('显示或收起快捷键卡片（H 键）', 'Show or hide shortcuts (H)'),
     # a slow PC
     'heavy_scene': (
         '场景很大（{n} 个面），画面可能会卡。按 Shift+L 打开轻量模式。',
-        'Big scene ({n} faces): the view may be slow. Shift+L turns on Light mode.',
+        'Big scene ({n} faces): the view may be slow. Shift+L turns on Fast view.',
     ),
     'light_on': (
         '轻量模式已打开：更流畅，细节更少（Shift+L 关闭）',
-        'Light mode is on: smoother, less detail (Shift+L turns it off)',
+        'Fast view is on: smoother, less detail (Shift+L turns it off)',
     ),
     # timeline
     'sec_label': ('{n} 秒', '{n} s'),

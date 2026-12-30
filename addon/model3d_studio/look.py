@@ -13,7 +13,11 @@ SIZES = (100, 125, 150)
 TEXT = 12
 BAR, SIDE, BOTTOM, BUTTONS = 58, 380, 92, 342  # px at 100%
 GOOD, WARN, BAD = (0.349, 0.702, 0.467), (0.878, 0.659, 0.239), (1, 0.58, 0.533)
-RING = (0.549, 0.769, 1)
+# the greys of the window, in the order set_look() names them: ground, panel, field, line, chosen in a list, words, box, chosen button and
+# its edge, the next thing to do and its words, between the strips, lines of the timeline
+DARK = 18, 26, 54, 86, 104, 255, 36, 80, 205, 230, 16, 10, 40
+LIGHT = 255, 243, 226, 168, 190, 20, 234, 198, 70, 34, 255, 200, 214
+RING = (0.549, 0.769, 1)  # the circles to drag: a colour, for the figures and the room are grey
 ACCENT = (0.949, 0.839, 0.294)  # the desktop app's one yellow: the part in use, the camera
 # The strips are Properties editors on their Tool page, the only page without Blender's own line at the top. That page shows the Tool panels
 # of the 3D view, so Blender's own ones are put away in the simple window; each of ours knows its strip by its place (role).
@@ -22,7 +26,8 @@ _put_away = []
 _size = None
 _watch = False
 _side = False  # the original video beside the camera view
-_light = False  # Light mode: a lighter picture for a slow PC
+_dark = True  # white on black, or dark on white: as chosen in Settings
+_light = False  # Fast view: a lighter picture for a slow PC
 _originals = {}  # (preferences struct, setting) -> (the struct, its value before Studio changed it); put back by restore_look()
 
 
@@ -70,15 +75,12 @@ def set_look():
     theme, style = prefs.themes[0], prefs.ui_styles[0]
     for s in (style.panel_title, style.widget):
         change(s, 'points', TEXT)
+        change(s, 'shadow_alpha', 0.5 if _dark else 0)  # a dark shadow makes dark words look smeared
     ui = theme.user_interface
-    dark, panel, field, line, blue, text = (
-        (16, 19, 25),
-        (23, 27, 35),
-        (48, 58, 76),
-        (71, 84, 106),
-        (41, 100, 194),
-        (255, 255, 255),
-    )  # white on dark: the dimmed words of a step not yet open stay readable
+    # black, white and greys, as the window of Studio: the dimmed words of a step not yet open stay readable
+    (dark, panel, field, line, on, text, box, chosen, chosen_line, main, main_text, border, grid) = (
+        (n, n, n) for n in (DARK if _dark else LIGHT)
+    )
     for name in (
         'wcol_regular',
         'wcol_tool',
@@ -101,13 +103,22 @@ def set_look():
         w = getattr(ui, name)
         change(w, 'roundness', 0.44)
         change(w, 'show_shaded', False)
-        _paint(w, text=text, text_sel=(255, 255, 255), outline=line, inner=field, inner_sel=blue)
+        _paint(w, text=text, text_sel=text, outline=line, inner=field, inner_sel=on)
     for w in (ui.wcol_radio, ui.wcol_toggle):  # chosen, but not the next thing to do
-        _paint(w, inner_sel=(42, 69, 111), outline_sel=(143, 184, 255))
-    _paint(ui.wcol_text, inner=dark, inner_sel=dark)
-    _paint(ui.wcol_numslider, item=blue)
-    _paint(ui.wcol_progress, item=blue)
-    _paint(ui.wcol_box, inner=(32, 38, 51))
+        _paint(w, inner_sel=chosen, outline_sel=chosen_line)
+    for w in (
+        ui.wcol_tool,
+        ui.wcol_regular,
+        ui.wcol_toolbar_item,
+    ):  # the next thing to do (depress): light on dark, or dark on light
+        _paint(w, inner_sel=main, text_sel=main_text, outline_sel=main)
+    _paint(ui.wcol_text, inner=dark, inner_sel=dark, item=on)
+    for w in (ui.wcol_num, ui.wcol_numslider):
+        _paint(w, item=on)
+    _paint(ui.wcol_progress, item=on)
+    for w in (ui.wcol_menu, ui.wcol_pulldown):  # their small arrow
+        _paint(w, item=text)
+    _paint(ui.wcol_box, inner=box)
     _paint(ui.wcol_tooltip, inner=dark)
     _paint(ui.wcol_menu_back, inner=dark)
     _paint(
@@ -118,11 +129,33 @@ def set_look():
         panel_outline=panel,
         panel_text=text,
         panel_title=text,
+        panel_active=on,
+        widget_text_cursor=text,
+        editor_border=border,
     )
     for space in (theme.properties.space, theme.topbar.space, theme.statusbar.space):
-        _paint(space, back=panel, header=dark, text=text, text_hi=(255, 255, 255))
+        _paint(space, back=panel, header=dark, text=text, text_hi=text)
     _paint(theme.dopesheet_editor.space, back=dark, header=panel, text=text)
-    _paint(theme.dopesheet_editor, time_scrub_background=panel, frame_current=(126, 175, 255))
+    _paint(theme.dopesheet_editor, grid=grid)
+    _paint(theme.regions.scrubbing, back=panel, text=text)
+    _paint(theme.common.anim, playhead=(134, 134, 134))
+
+
+def set_colours(dark):
+    """Dark or light, at once"""
+    global _dark
+    if _dark == bool(dark):
+        return
+    _dark = bool(dark)
+    set_look()
+    for window in bpy.context.window_manager.windows:
+        for area in window.screen.areas:
+            area.tag_redraw()
+
+
+def tone(dark, light):
+    """The colour for what is drawn by hand on a strip of the window (not on the picture, where words have a dark plate)"""
+    return dark if _dark else light
 
 
 def set_size(percent):
@@ -432,7 +465,7 @@ def show_frames(first, last):
 
 
 def set_light(on):
-    """Light mode: no cavity shading and no soft ghosts, for a PC that draws slowly. Only the way the picture is drawn changes, never the work"""
+    """Fast view: no cavity shading and no soft ghosts, for a PC that draws slowly. Only the way the picture is drawn changes, never the work"""
     global _light
     _light = bool(on)
     window = main_window()
@@ -474,6 +507,9 @@ def _tick_once():
     window = main_window()
     if window is None:
         return 0.5
+    from . import flow
+
+    set_colours(flow.is_dark())  # it may have been changed in the window of Studio, or in Windows
     if _job is None and _size != (window.width, window.height, px(100)):
         _size = (window.width, window.height, px(100))
         _job = _build()

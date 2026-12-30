@@ -54,7 +54,7 @@ TEXTS = {
         '“Find problems” does not draw the video, check the ZIP or rebuild the scene. The final check does.',
     ),
     'now_final': ('点“{b}”。', 'Press “{b}”.'),
-    'coach_check_work': ('问题没有了！点蓝色的“{b}”。', 'The problem is gone! Press the blue button “{b}”.'),
+    'coach_check_work': ('问题没有了！点突出显示的“{b}”。', 'The problem is gone! Press the highlighted button “{b}”.'),
     # ---- earlier saves (was: earlier versions) ----
     'earlier': ('回到更早的保存', 'Go back to an earlier save'),
     'earlier_short': ('更早的保存', 'Earlier saves'),

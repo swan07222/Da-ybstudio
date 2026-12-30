@@ -41,6 +41,7 @@ def _start():
         # windows Blender opens a little later; the first scene is loaded before that
         bpy.app.timers.register(taskbar.claim_windows_later, first_interval=2, persistent=True)
         look.SIZE = (flow.settings().get('text_size') if flow.settings().get('text_size') in look.SIZES else 100) / 100
+        look._dark = flow.is_dark()
         look.set_look()
         flow.bundle.temp.mkdir(parents=True, exist_ok=True)
         bpy.context.preferences.filepaths.temporary_directory = str(

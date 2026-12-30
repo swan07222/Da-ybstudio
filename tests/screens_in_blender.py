@@ -21,6 +21,8 @@ def shot(name):
 
 def screens():
     wm = bpy.context.window_manager
+    if os.environ['SCREENS_LIGHT']:
+        bpy.ops.m3ds.appearance(name='light')
     m = model.now
     for lang in ('en', 'zh'):
         if texts.language != lang:

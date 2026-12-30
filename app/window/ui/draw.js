@@ -72,6 +72,7 @@ function drawSide() {
         const { all } = toExport();
         $('export-all').dataset.off = all ? '' : '1';
         $('export-all').textContent = t.exportAll(all);
+        $('export-all').title = all ? '' : t.nothingFinished;
         $('code').textContent = room.code;
         $('address').textContent = (room.address || []).slice(0, 2).join('\n');
         $('invite-help').textContent = [t.inviteHelp, room.searchable ? '' : t.noSearch, room.members.length ? '' : t.firewall].filter(Boolean).join(' ');
@@ -118,7 +119,8 @@ function drawOpening() {
 
 /** A new version of Studio: on its way, or ready to be put in */
 function drawUpdate() {
-    const { stage, version, percent, auto } = files.update || {};
+    const { stage, version, percent, auto, looked } = files.update || {};
+    $('update-about').textContent = [t.updateEvery, looked ? t.updateLooked(when(looked)) : ''].filter(Boolean).join(' '); // in Settings
     $('update').hidden = !stage || stage === 'none';
     $('update-text').textContent = { downloading: t.updateComing(version, percent), ready: t.updateReady(version, auto !== false), stuck: t.updateStuck(version), blender: t.updateBlender(version) }[stage] || '';
     $('update-now').hidden = !['ready', 'stuck'].includes(stage);
@@ -165,6 +167,7 @@ function speak(code) {
         if (el.dataset.icon) el.prepend(icon(el.dataset.icon));
     }
     for (const id of ['progress', 'opening-bar']) $(id).setAttribute('aria-label', t.progress);
+    drawTheme();
     $('settings').title = `${t.settings} (Ctrl+,)`;
     $('found').setAttribute('aria-label', t.found);
     $('find').placeholder = t.find;

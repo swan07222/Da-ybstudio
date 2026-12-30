@@ -527,7 +527,32 @@ def safe_name(title):
 
 
 def export(bundle, job, target, cancelled=None):
-    """The saved work of a shot, as the kind of file target names"""
+    """The saved work of a shot, as the kind of file target names; .zip: its finished ZIP, as it is. The finished work counts as exported then"""
+    if Path(target).suffix.lower() != '.zip':
+        made = _export(bundle, job, target, cancelled)
+    else:
+        file, target = upload.finished_zip(bundle, job), Path(target)
+        if file is None:
+            raise Stop(
+                '最终检查还没有通过，所以还没有 ZIP。请先在 Blender 里做最终检查。',
+                'There is no ZIP yet: the final check has not passed. Run it in Blender first.',
+                job.package,
+            )
+        if target.resolve().is_relative_to(Path(bundle.root).resolve()):
+            raise Stop(
+                '请导出到 Studio 自己的文件夹以外。', "Export to a place outside Studio's own folder.", str(target)
+            )
+        try:
+            _copy_out(file, target, (job.state.get('last') or {}).get('zip_sha256') or '')
+        except OSError as exc:
+            raise _not_written(exc) from exc
+        made = target
+    if upload.finished_zip(bundle, job):
+        _remember_export(bundle, {'package': job.package, 'sha256': (job.state.get('last') or {}).get('zip_sha256')})
+    return made
+
+
+def _export(bundle, job, target, cancelled):
     if not job.blend.is_file():
         blend = job.start
     else:
@@ -623,7 +648,7 @@ def free_name(folder, stem, suffix, taken):
     return path
 
 
-EXPORTED = 'exported.json'  # in work/: {'sha256', 'at'} of the finished ZIP that "Export all finished" took out last
+EXPORTED = 'exported.json'  # in work/: {'sha256', 'at'} of the finished ZIP whose work was exported last, in any form
 
 
 def was_exported(job):

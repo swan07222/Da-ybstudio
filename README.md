@@ -77,7 +77,7 @@ which Studio starts with its own settings and never installs into your Blender. 
   File > Settings > Move the folder; not into OneDrive, which locks files while it syncs, and not when the desktop app is used too, which
   looks only in Documents. Big temporary files go to `%LOCALAPPDATA%\Ybtianke Studio\tmp`. A model removed from "My models" goes to
   `models/.trash`.
-- **Automatic updates** (`app/studio/release.js`, `app/main/update.js`). 15 seconds after the start and every 6 hours Studio reads the notice at
+- **Automatic updates** (`app/studio/release.js`, `app/main/update.js`). 15 seconds after the start and every 4 hours Studio reads the notice at
   `updates` in [package.json](package.json), fetches a newer installer in the background and runs it silently when the window is closed, or
   at once with **Restart and update**. While Blender is open the new tool files wait until it is closed. A notice can name the hours over which the version reaches the PCs, each at its own time
   (`turnOf`), so a mistake can be put right before everyone has it; **Help > Check for updates** does not wait. File > Settings switches
@@ -116,8 +116,8 @@ in this folder, builds the installer and the tool with a Blender of its own, and
 see that its window is not empty. Only when all of them pass it signs `studio-release.json` with the update key, pushes `main`, copies both
 to the server (with the key in `../website/scripts`) and publishes them with the site's `app-release.js`. The version gets a git tag once it
 is out. A run that failed can be repeated. The Studios with automatic updates take it one after another over a day (`-Hours 48` for longer,
-`-Hours 0` for all at their next look, which is within 6 hours); to stop a bad version, publish a newer one. Studios 0.8.6 and 0.8.7 do not
-know these hours yet: whatever they find next, all of them take within 6 hours. Studios older than 0.8.6 need the new installer by hand once,
+`-Hours 0` for all at their next look, which is within 4 hours); to stop a bad version, publish a newer one. Studios 0.8.6 and 0.8.7 do not
+know these hours yet: whatever they find next, all of them take within 6 hours (up to 0.8.9 they look that often). Studios older than 0.8.6 need the new installer by hand once,
 from the site's download page. Release with this command, not with `release-all.ps1 -Only studio` of the website: that one puts the installer
 on the download page without the signed notice, so installed Studios do not hear of it.
 

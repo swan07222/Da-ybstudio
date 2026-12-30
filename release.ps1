@@ -92,5 +92,5 @@ if ($LASTEXITCODE -ne 0) { Write-Warning "Studio $Version is published, but its 
 
 Step 'What installed Studios see'
 $live = & $ssh -i $key -o BatchMode=yes -o ConnectTimeout=60 $server "curl -fsS -m 30 $((Get-Content package.json -Raw -Encoding UTF8 | ConvertFrom-Json).updates)"
-if ("$live".Trim() -eq (Get-Content $notice -Raw).Trim()) { Write-Host "Studio $Version is out. Installed Studios fetch it within $($Hours + 6) hours." -ForegroundColor Green }
+if ("$live".Trim() -eq (Get-Content $notice -Raw).Trim()) { Write-Host "Studio $Version is out. Installed Studios fetch it within $($Hours + 6) hours (from 0.9.0 on: $($Hours + 4))." -ForegroundColor Green }
 else { Write-Warning "Studio $Version was published, but the site did not show it when asked from the server. Open the address of 'updates' in package.json in a browser." }

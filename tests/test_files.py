@@ -280,11 +280,17 @@ class Files(Folders):
             (names(new=True), rows()), (['b'], {'a': True, 'b': False}), 'the one that failed is still new'
         )
         self.assertEqual(names(), ['a', 'b'])
+        with mock.patch.object(files, 'from_blend', side_effect=lambda bundle, blend, target, cancelled: target):
+            files.export(self.bundle, shots[1], out / 'b.fbx')  # one shot alone, in any form
+        self.assertEqual(rows(), {'a': True, 'b': True})
+        alone = out / 'alone.zip'
+        self.assertEqual(files.export(self.bundle, shots[1], alone).read_bytes(), b'b')
+        self.assertRaises(Stop, files.export, self.bundle, shots[1], self.bundle.finished / 'x.zip')
         zipped = self.bundle.finished / f'{shots[0].package}.zip'  # fixed and checked again: new work
         zipped.write_bytes(b'better')
         last = {'outcome': 'passed', 'zip': zipped.name, 'zip_sha256': jobs.sha256(zipped), 'zip_bytes': 6}
         shots[0].save_state(last={**last, 'stamp': shots[0].stamp()})
-        self.assertEqual(names(new=True), ['a', 'b'])
+        self.assertEqual(names(new=True), ['a'])
         tasks = [{'title': 't', 'file': str(zipped), 'task': 't4'}, {'title': 'x', 'file': 'gone.zip', 'task': 't5'}]
         self.assertEqual(files.export_all(self.bundle, out, 'zip', tasks)['tasks'], ['t4'])
 

@@ -112,7 +112,7 @@ def after_check(m, n, asked, check):
 
 
 def coach_text(m):
-    """The guide of the first practice says exactly which button, the one in blue"""
+    """The guide of the first practice says exactly which button, the light one"""
     target = coach_target()
     if target.startswith('fix_'):
         text = t('coach_fix', b=t(target))
@@ -137,7 +137,7 @@ def room_for_now(layout, context):
         col.label(text='')
 
 
-# ---------- The guided first practice: the button to press next is blue, with an arrow ----------
+# ---------- The guided first practice: the button to press next is light, with an arrow ----------
 
 COACH_STEPS = 7
 

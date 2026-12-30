@@ -7,7 +7,7 @@ import time
 
 import bpy
 
-from .. import flow, look, model
+from .. import flow, jobs, look, model
 from ..scene import people
 from ..texts import TEXTS, pick, t
 from .record import when
@@ -62,7 +62,7 @@ def recover(layout, context, m):
         if not j.problem:
             key = j.folder.parent.name + '/' + j.package
             op(box, 'incoming', *pair('incoming_look'), key)
-            if not (flow.bundle.jobs / j.package / 'work' / 'site.json').exists():
+            if jobs.is_version(j.folder) and not (flow.bundle.jobs / j.package / 'work' / 'site.json').exists():
                 op(box, 'revision', *pair('use_revision'), key)
 
 

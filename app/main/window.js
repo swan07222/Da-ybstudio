@@ -6,6 +6,7 @@ const studio = require('../studio');
 const { sure } = require('./dialogs');
 const { retrySetUp } = require('./setup');
 const { state, pick, changed, choice, choose } = require('./state');
+const { ground } = require('./theme');
 
 const PAGE = path.join(__dirname, '..', 'window');
 const LEAST = [900, 560]; // the smallest window in which everything has its place, at the normal text size
@@ -65,7 +66,7 @@ function closing(e) {
 
 function openWindow() {
     const win = new BrowserWindow({
-        width: 1180, height: 740, minWidth: LEAST[0], minHeight: LEAST[1], title: 'Ybtianke Studio', backgroundColor: '#101319',
+        width: 1180, height: 740, minWidth: LEAST[0], minHeight: LEAST[1], title: 'Ybtianke Studio', backgroundColor: ground(),
         webPreferences: { preload: path.join(PAGE, 'preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false }
     });
     state.win = win;

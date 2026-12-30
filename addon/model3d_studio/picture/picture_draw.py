@@ -15,7 +15,8 @@ from ..texts import pick, t
 from .. import picture
 from ..picture import PLATE, WHITE
 
-HALF = (0.06, 0.075, 0.11, 0.85)  # as PLATE, a little lighter
+INK = (0.08, 0.08, 0.08, 1)  # words on a light strip
+HALF = (0.075, 0.075, 0.075, 0.85)  # as PLATE, a little lighter
 
 
 # ---------- Drawing ----------
@@ -102,8 +103,8 @@ def _draw_legend(region, side, rings, limit, avoid=None):
     while len(rows) > 3 and y + high() > limit:
         rows.pop()
     rect = picture._corners(x, y, wide, high())
-    picture._fill(rect, (0.06, 0.075, 0.11, 0.93))
-    picture._line(rect, (0.33, 0.36, 0.4, 1), look.px(1), closed=True)
+    picture._fill(rect, (0.075, 0.075, 0.075, 0.93))
+    picture._line(rect, (0.36, 0.36, 0.36, 1), look.px(1), closed=True)
     _words(x + pad, y + high() - pad - look.px(13), title, 13, WHITE)
     base = y + high() - pad - head + look.px(5)
     for key, texts in rows:
@@ -329,10 +330,15 @@ def _draw_now():
     height = len(lines) * size * 1.45 + look.px(14)
     left, right = look.px(10), region.width - look.px(10)
     gpu.state.blend_set('ALPHA')
-    picture._fill(picture._corners(left, top - height, right - left, height), (0.105, 0.19, 0.33, 1))
-    picture._fill(picture._corners(left, top - height, look.px(3), height), (0.48, 0.7, 1, 1))
+    picture._fill(
+        picture._corners(left, top - height, right - left, height),
+        look.tone((0.19, 0.19, 0.19, 1), (0.86, 0.86, 0.86, 1)),
+    )
+    picture._fill(
+        picture._corners(left, top - height, look.px(3), height), look.tone((0.86, 0.86, 0.86, 1), (0.2, 0.2, 0.2, 1))
+    )
     blf.size(0, size)
-    blf.color(0, 1, 1, 1, 1)
+    blf.color(0, *look.tone(WHITE, INK))
     for i, line in enumerate(lines):
         blf.position(0, left + look.px(12), top - look.px(9) - size * (1.45 * i + 1.05), 0)
         blf.draw(0, line)
@@ -367,9 +373,9 @@ def _seconds(scene, region, at):
         if -look.px(40) <= x <= region.width:
             ticks += [(x, 0), (x, look.px(8))]
             words.append((x, t('sec_label', n=s)))
-    picture._segments(ticks, (0.72, 0.77, 0.82, 0.8), look.px(1.5))
+    picture._segments(ticks, look.tone((0.77, 0.77, 0.77, 0.8), (0.35, 0.35, 0.35, 0.9)), look.px(1.5))
     blf.size(0, look.px(11))
-    blf.color(0, 0.78, 0.82, 0.86, 0.9)
+    blf.color(0, *look.tone((0.82, 0.82, 0.82, 0.9), INK))
     for x, text in words:
         blf.position(0, x + look.px(3), look.px(18), 0)
         blf.draw(0, text)
@@ -382,7 +388,7 @@ def _draw_poses(at, y, wide, mine, others):
         x = at(f)
         if -small <= x <= wide + small:
             dim += [(x - small, y), (x, y - small), (x + small, y), (x - small, y), (x + small, y), (x, y + small)]
-    picture._tris(dim, (0.62, 0.67, 0.72, 0.5))
+    picture._tris(dim, look.tone((0.67, 0.67, 0.67, 0.5), (0.4, 0.4, 0.4, 0.6)))
     r, full, edges = look.px(8), [], []
     for f in mine:
         x = at(f)
@@ -390,8 +396,8 @@ def _draw_poses(at, y, wide, mine, others):
             left, low, right, top = (x - r, y), (x, y - r), (x + r, y), (x, y + r)
             full += [left, low, right, left, right, top]
             edges += [left, low, low, right, right, top, top, left]
-    picture._tris(full, (0.9, 0.915, 0.925, 1))
-    picture._segments(edges, (0.05, 0.055, 0.06, 1), look.px(1.5))
+    picture._tris(full, look.tone((0.91, 0.91, 0.91, 1), (0.16, 0.16, 0.16, 1)))
+    picture._segments(edges, look.tone((0.05, 0.05, 0.05, 1), WHITE), look.px(1.5))
 
 
 def _draw_notes(at, high, m):
@@ -400,8 +406,8 @@ def _draw_notes(at, high, m):
     notes.extend(f for item in m.local.get('notes', {}).values() for f in item.get('range', []))
     half = look.px(2.5)
     for row, frames, colour in (
-        (0.69, notes, (1, 0.73, 0.28, 1)),
-        (0.87, m.local.get('protected', []), (0.29, 0.93, 0.76, 1)),
+        (0.69, notes, look.tone((1, 0.73, 0.28, 1), (0.7, 0.42, 0, 1))),
+        (0.87, m.local.get('protected', []), look.tone((0.29, 0.93, 0.76, 1), (0, 0.48, 0.36, 1))),
     ):
         h = row * high
         picture._tris([p for f in set(frames) for p in picture._rect(at(f) - 3, h - half, at(f) + 3, h + half)], colour)
@@ -416,7 +422,14 @@ def _problem_signs(cards, at, region):
     check makes a new list) or another zoom"""
     r, high, view = look.px(5), region.height, region.view2d
     # the frames at both edges, as numbers with decimals: view_to_region (at) gives whole pixels, too coarse to tell two zooms apart
-    zoom = view.region_to_view(0, 0)[0], view.region_to_view(region.width, 0)[0], region.width, high, r
+    zoom = (
+        view.region_to_view(0, 0)[0],
+        view.region_to_view(region.width, 0)[0],
+        region.width,
+        high,
+        r,
+        look.tone(1, 0.68),
+    )
     if _signs[0] is not cards or _signs[1] != zoom:
         kinds = {}
         for c in cards:
@@ -424,6 +437,7 @@ def _problem_signs(cards, at, region):
         made = []
         for kind, frames in kinds.items():
             shape, colour = picture.SIGNS[kind]
+            colour = (*(c * zoom[-1] for c in colour[:3]), 1)  # darker on a light strip
             made.append(([p for f in frames for p in picture._sign(shape, at(f), high * 0.13, r)], colour))
         _signs[:] = [cards, zoom, made]
     return _signs[2]

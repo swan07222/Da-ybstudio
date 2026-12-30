@@ -20,7 +20,7 @@ async function findRoot() {
     const chosen = (readJson(place()) || {}).root;
     while (chosen && !fs.existsSync(path.join(chosen, 'app'))) { // on a drive that is not there: a new empty folder would look like lost work
         const r = await dialog.showMessageBox(state.win, {
-            type: 'warning', noLink: true, defaultId: 0, cancelId: 2, message: pick('找不到 Studio 文件夹。', 'Studio couldn’t find its folder.'),
+            type: 'warning', title: NAME, noLink: true, defaultId: 0, cancelId: 2, message: pick('找不到 Studio 文件夹。', 'Studio couldn’t find its folder.'),
             detail: `${chosen}\n\n${pick('如果它在移动硬盘上，请接上后重试。', 'If it is on an external drive, connect it and try again.')}`,
             buttons: [pick('重试', 'Try again'), pick('改用“文档”里的', 'Use the one in Documents'), pick('退出', 'Exit')]
         });

@@ -552,6 +552,11 @@ TEXTS = {
     ),
     'tip_page_ready_part': ('只给选中的部位一个现成的姿势。', 'Gives only the chosen part a ready pose.'),
     'tip_compare_fix': ('这一处和原片不一样，去修改。', 'This place does not match the video. Go and change it.'),
+    'tip_chosen': ('现在用的就是这一种。', 'This is the one in use now.'),
+    'tip_manual_edit': (
+        '打开修改工具，自己动手改姿势、房间和相机。',
+        'Open the tools to change poses, the room and the camera yourself.',
+    ),
     'tip_looking': ('换一种把场景和原片放在一起看的方式。', 'Another way to look at the scene next to the video.'),
     'tip_nudge_person': (
         '把人物沿地面移动 10 厘米。Ctrl+Z 可以撤销。',

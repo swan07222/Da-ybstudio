@@ -10,7 +10,7 @@
 //   workspace/  the shared tasks over the local network. No Electron
 //   common/     small things all of them use
 
-const { app, dialog, ipcMain } = require('electron');
+const { app, dialog, ipcMain, nativeTheme } = require('electron');
 const { handle, isReady } = require('./actions');
 const { findRoot } = require('./folder');
 const { menu } = require('./menu');
@@ -18,11 +18,14 @@ const { wanted, fileIn } = require('./opening');
 const { newSession, openWorkspace } = require('./room');
 const { setUp } = require('./setup');
 const { state, send, changed, loadLanguage } = require('./state');
+const { applyTheme } = require('./theme');
 const { installOnClose, keepUpToDate } = require('./update');
 const { keepWatching } = require('./watch');
 const { applyZoom, openWindow, toFront } = require('./window');
 
 async function start() {
+    applyTheme();
+    nativeTheme.on('updated', applyTheme); // Windows went dark or light
     ipcMain.handle('do', handle);
     state.drawMenu = menu;
     menu();
@@ -30,6 +33,7 @@ async function start() {
     state.root = await findRoot();
     if (!state.root) { state.leaving = true; app.quit(); return; }
     loadLanguage();
+    applyTheme();
     applyZoom();
     menu();
     await setUp();

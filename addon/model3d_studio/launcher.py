@@ -40,7 +40,7 @@ def _incoming(bundle):
     return {
         f'{p.parent.name}/{p.name}': jobs.Job(p)
         for p in sorted(Path(bundle.jobs).glob('.incoming/*/*'))
-        if p.is_dir() and jobs.NAME_RE.fullmatch(p.name) and jobs.inside(bundle.jobs, p)
+        if jobs.is_version(p) and p.is_dir() and jobs.NAME_RE.fullmatch(p.name) and jobs.inside(bundle.jobs, p)
     }
 
 
@@ -102,6 +102,7 @@ def state(bundle):
             'package': job.package,
             'fix': job.fix,
             'notes': job.notes[:2000],
+            'own': (Path(bundle.jobs) / job.package).is_dir(),  # else it was removed since: there is nothing to back up
             # a shot the desktop app put here is updated there, or its link to the task would be lost
             'linked': (Path(bundle.jobs) / job.package / 'work/site.json').exists(),
             'zh': _said(job.problem, 'zh'),
@@ -248,7 +249,8 @@ def _open_elsewhere(job):
 
 
 def use_version(bundle, key):
-    """Take another version of a shot into use; the one here, with its work, is kept in jobs/.previous. → {'package', 'backup'}"""
+    """Take another version of a shot into use; the one here, with its work, is kept in jobs/.previous. → {'package', 'backup': '' when
+    there was none here}"""
     job = _incoming(bundle).get(key)
     if job is None:
         raise Stop('这个版本已经不在了。', 'That version is no longer there.', key)
@@ -259,8 +261,9 @@ def use_version(bundle, key):
             'This shot is open in Blender. Close it there first.',
             job.package,
         )
-    storage.recover_shot(bundle, here)  # a check cut off by a crash would count as still running
-    return {'package': job.package, 'backup': str(jobs.apply_revision(bundle.jobs, job.folder))}
+    if here.folder.is_dir():
+        storage.recover_shot(bundle, here)  # a check cut off by a crash would count as still running
+    return {'package': job.package, 'backup': str(jobs.apply_revision(bundle.jobs, job.folder) or '')}
 
 
 def unpack_tasks(folder, paths):

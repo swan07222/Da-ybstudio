@@ -63,6 +63,7 @@ for (const el of document.querySelectorAll('.learn button')) el.append(icon('arr
 for (const b of document.querySelectorAll('[data-action]')) b.addEventListener('click', MENU[b.dataset.action]);
 $('add').addEventListener('click', () => addTasks());
 $('settings').addEventListener('click', settings);
+$('theme').addEventListener('click', () => run('setSetting', 'theme', light.matches ? 'dark' : 'light'));
 $('copy-invite').addEventListener('click', async () => { if (await quick('copyInvitation')) notice('info', () => t.copied); });
 $('get-blender').addEventListener('click', async () => { if (await run('getBlender')) notice('news', () => t.gettingBlender, '', 'chosen'); });
 $('update-now').addEventListener('click', () => run('restartUpdate'));

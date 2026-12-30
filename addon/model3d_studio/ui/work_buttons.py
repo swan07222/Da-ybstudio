@@ -87,11 +87,12 @@ DECIDING = ('preview_swap', 'preview_keep', 'preview_drop', 'preview_wider', 'pr
 
 
 def tip(what, arg=''):
-    """What a press does, in one sentence in the language of the tool (text 'tip_<what>'; a page: 'tip_page_<name>', or Back when it is open). ' ' when there is none"""
+    """What a press does, in one sentence in the language of the tool (text 'tip_<what>'; a page: 'tip_page_<name>', or Back when it is open). No what: the choice of a radio()
+    that is on. ' ' when there is none"""
     if what == 'page':
         key = 'tip_back' if arg == model.now.page else 'tip_page_' + arg
     else:
-        key = 'tip_fix_compare' if (what, arg) == ('fix', 'compare') else 'tip_' + what
+        key = 'tip_fix_compare' if (what, arg) == ('fix', 'compare') else 'tip_' + (what or 'chosen')
     return t(key) if key in TEXTS else ' '
 
 

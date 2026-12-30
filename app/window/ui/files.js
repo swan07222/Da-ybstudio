@@ -69,8 +69,8 @@ const passed = (shot) => shot.status === 'ready' && Boolean(shot.video);
 const finished = (shot) => passed(shot) || (!shot.video && !['new', 'broken'].includes(shot.status));
 
 async function exportOne(shot) {
-    const how = await askKind(t.exportTitle(shot.title), false);
-    const r = how && await act(() => t.exporting, 'export', shot.package, shot.title, how.kind, passed(shot));
+    const how = await askKind(t.exportTitle(shot.title), Boolean(shot.zip));
+    const r = how && await act(() => t.exporting, 'export', shot.package, shot.title, ...(how.kind === 'zip' ? ['.zip', true, shot.zip] : [how.kind, passed(shot)]));
     if (r) notice('info', () => t.exported(r.file));
 }
 
@@ -91,7 +91,7 @@ async function exportAll() {
     if (r.failed.length) notice('error', () => r.failed.map((f) => t.exportFailed(f.title, f[lang])).join('\n'));
 }
 
-async function useVersion(v) { if (await act(() => t.changing, 'useVersion', v.key)) notice('info', () => t.changedTo(v.package)); }
+async function useVersion(v) { if (await act(() => t.changing, 'useVersion', v.key)) notice('info', () => (v.own === false ? t.versionAdded : t.changedTo)(v.package)); }
 async function replaceVideo(shot) {
     const r = await act(() => t.changingVideo, 'replaceVideo', shot.package);
     if (r) notice('info', () => [t.videoChanged, r.turned ? t.turned(1) : ''].filter(Boolean).join('\n'));
@@ -134,8 +134,8 @@ function filesPart() {
     return [group(room.role ? t.myFiles : t.shots, shown.map(shotRow), ...(room.role === 'owner' ? [] : [bulk]))];
 }
 
-/** Shots that need a decision, whatever else is shown */
+/** Shots that need a decision; while something is searched for, those that match */
 function decisions() {
-    return [...files.versions.map((v) => row(v.package, [[t.version, v.fix ? t.fromReview : ''].filter(Boolean).join(' · '), v.notes, v[lang], v.linked ? t.linked : ''], 'warn', v.linked || v[lang] ? [] : [button(t.useVersion, () => useVersion(v), 'main', { key: `${v.key}:use`, long: true })])),
-        ...files.errors.map((e) => row(e.zip, [e[lang]], 'bad', [button(t.remove, () => quick('removeZip', e.zip), '', { key: `${e.zip}:remove` })]))];
+    return [...files.versions.filter((v) => matches(v.package)).map((v) => row(v.package, [[v.own === false ? t.versionAlone : t.version, v.fix ? t.fromReview : ''].filter(Boolean).join(' · '), v.notes, v[lang], v.linked ? t.linked : ''], 'warn', v.linked || v[lang] ? [] : [button(v.own === false ? t.addVersion : t.useVersion, () => useVersion(v), 'main', { key: `${v.key}:use`, long: true })])),
+        ...files.errors.filter((e) => matches(e.zip)).map((e) => row(e.zip, [e[lang]], 'bad', [button(t.remove, () => quick('removeZip', e.zip), '', { key: `${e.zip}:remove` })]))];
 }

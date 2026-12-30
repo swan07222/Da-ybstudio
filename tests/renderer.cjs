@@ -4,7 +4,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, nativeTheme } = require('electron');
 
 const dir = path.join(__dirname, '..', 'app', 'window');
 const state = { lang: 'en', shots: [], blender: true, versions: [], errors: [], now: {} };
@@ -19,7 +19,7 @@ ipcMain.handle('do', (_, name, ...args) => {
     if (answers[name] && answers[name].length) return answers[name].shift();
     switch (name) {
         case 'filesWait': return { any: false, busy: false };
-        case 'settings': return { zoom: 1.25, zooms: [1, 1.1, 1.25, 1.5], autoUpdate: true, checkSent: false, root: 'C:\\Documents\\Ybtianke Studio' };
+        case 'settings': return { zoom: 1.25, zooms: [1, 1.1, 1.25, 1.5], theme: 'dark', autoUpdate: true, checkSent: false, root: 'C:\\Documents\\Ybtianke Studio' };
         case 'setSetting': case 'setLang': case 'setName': case 'getBlender': case 'copyInvitation': return {};
         case 'state': return state;
         case 'workspace': return workspace;
@@ -49,7 +49,7 @@ async function run() {
     const checkLayout = async () => {
         const issues = await js(`[...document.querySelectorAll('body,header,main,aside,nav,.row,button,dialog,h1,h2')]
             .filter(el => el.clientWidth && (el.scrollWidth > el.clientWidth + 1 ||
-                (el.matches('button,h1,h2') && !el.textContent.trim())))
+                (el.matches('button,h1,h2') && !el.textContent.trim() && !el.ariaLabel)))
             .map(el => el.outerHTML.slice(0, 130))`);
         assert.deepEqual(issues, []);
     };
@@ -76,7 +76,7 @@ async function run() {
         await new Promise((resolve) => setTimeout(resolve, 450));
         await checkLayout();
         const picture = await page.capturePage();
-        fs.writeFileSync(path.join(__dirname, '../guide/pics', state.lang + '-' + name + '.jpg'), picture.toJPEG(91));
+        fs.writeFileSync(path.join(process.env.PICTURES || path.join(__dirname, '../guide/pics'), state.lang + '-' + name + '.jpg'), picture.toJPEG(91));
     };
     // the workspace is often there before the shots are read: the fixed words of the page come all the same
     for (const lang of ['zh', 'en']) {
@@ -282,6 +282,13 @@ async function run() {
     await click('#kind-box .main');
     await answered('export');
     assert.deepEqual(last('export'), ['export', 'one', 'One', '.fbx', true], 'the check passed: the name may say that it is fixed');
+    // the checked ZIP is offered first once there is one, under its own name
+    answers.export = [{ ok: true, file: 'C:\\one.zip' }];
+    await js("void exportOne({ ...files.shots[0], status: 'ready', video: true, zip: 'one.zip' })");
+    await until("$('kind-box').open");
+    await click('#kind-box .main');
+    await answered('export');
+    assert.deepEqual(last('export'), ['export', 'one', 'One', '.zip', true, 'one.zip']);
     state.shots = [{ package: 'one', title: 'One', status: 'working', video: true }];
     await js('refresh()');
     await js('exportAll()');
@@ -365,7 +372,7 @@ async function run() {
     await until("$('settings-box').open");
     const form = (name) => `document.querySelector('#settings-box form').elements.${name}`;
     assert.deepEqual(await js(`[${form('zoom')}.value, ${form('autoUpdate')}.checked, ${form('checkSent')}.checked, $('folder-path').textContent]`), ['1.25', true, false, 'C:\\Documents\\Ybtianke Studio']);
-    for (const [name, change, call] of [['zoom', "value = '1.5'", ['setSetting', 'zoom', 1.5]], ['autoUpdate', 'checked = false', ['setSetting', 'autoUpdate', false]], ['checkSent', 'checked = true', ['setSetting', 'checkSent', true]], ['lang', "value = 'zh'", ['setLang', 'zh']], ['me', "value = 'Kim'", ['setName', 'Kim']]]) {
+    for (const [name, change, call] of [['zoom', "value = '1.5'", ['setSetting', 'zoom', 1.5]], ['theme', "value = 'light'", ['setSetting', 'theme', 'light']], ['autoUpdate', 'checked = false', ['setSetting', 'autoUpdate', false]], ['checkSent', 'checked = true', ['setSetting', 'checkSent', true]], ['lang', "value = 'zh'", ['setLang', 'zh']], ['me', "value = 'Kim'", ['setName', 'Kim']]]) {
         await js(`${form(name)}.${change}; ${form(name)}.dispatchEvent(new Event('change'))`);
         await until('true');
         assert.deepEqual(last(call[0]), call);
@@ -514,4 +521,4 @@ async function run() {
     console.log('Studio renderer checks passed in English and Chinese.');
 }
 
-app.whenReady().then(run).then(() => app.quit(), (error) => { console.error(error); app.exit(1); });
+app.whenReady().then(() => { nativeTheme.themeSource = process.argv.includes('--light') ? 'light' : 'dark'; }).then(run).then(() => app.quit(), (error) => { console.error(error); app.exit(1); });

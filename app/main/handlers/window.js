@@ -8,6 +8,7 @@ const studio = require('../../studio');
 const { choose } = require('../dialogs');
 const { menu } = require('../menu');
 const { setUp } = require('../setup');
+const { theme, setTheme, applyTheme } = require('../theme');
 const { isOn, setAutoUpdate, stopLooking, updateView } = require('../update');
 const { state, changed, zh, choice, choose: keep, chooseLanguage, ask } = require('../state');
 const { ZOOMS, zoom, setZoom } = require('../window');
@@ -15,6 +16,7 @@ const { ZOOMS, zoom, setZoom } = require('../window');
 /** What Settings change here; the name, the language and the folder have actions of their own */
 const SETTINGS = {
     zoom: (value) => setZoom(Number(value)),
+    theme: setTheme,
     autoUpdate: (value) => setAutoUpdate(Boolean(value)),
     async checkSent(value) {
         keep({ checkSent: Boolean(value) });
@@ -24,6 +26,7 @@ const SETTINGS = {
 
 module.exports = {
     async state() {
+        applyTheme(); // it may have been changed in Blender
         const out = { lang: zh() ? 'zh' : 'en', blender: '', shots: [], versions: [], errors: [], trouble: state.trouble || state.roomTrouble, setup: !state.session, root: state.root, now: {}, oneDrive: false, update: updateView() };
         if (!state.session) return out;
         const blender = studio.findBlender(state.root);
@@ -46,7 +49,7 @@ module.exports = {
         changed();
         return {};
     },
-    settings: () => ({ zoom: zoom(), zooms: ZOOMS, autoUpdate: isOn(), checkSent: choice('checkSent') !== false, root: state.root }),
+    settings: () => ({ zoom: zoom(), zooms: ZOOMS, theme: theme(), autoUpdate: isOn(), checkSent: choice('checkSent') !== false, root: state.root }),
     async setSetting(name, value) {
         if (!Object.hasOwn(SETTINGS, name)) throw new Error('no such setting');
         await SETTINGS[name](value);

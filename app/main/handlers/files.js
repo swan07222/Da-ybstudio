@@ -14,7 +14,7 @@ const { OPENS, wanted, fileIn, openBlender, openFile, openWanted } = require('..
 const { state, pick, ask } = require('../state');
 const { must, titleOf, needBlender } = require('./checked');
 
-const KINDS = { '.blend': 'Blender', '.fbx': 'FBX (Maya)', '.ma': 'Maya ASCII', '.mb': 'Maya' };
+const KINDS = { '.zip': 'ZIP', '.blend': 'Blender', '.fbx': 'FBX (Maya)', '.ma': 'Maya ASCII', '.mb': 'Maya' };
 
 module.exports = {
     async openFile() {
@@ -49,11 +49,12 @@ module.exports = {
     },
     open: (shot, look = false) => openBlender(shot === 'practice' ? shot : must(shot), Boolean(look)),
     /** passed: the final check did, so the name may say that the shot is fixed */
-    async export(shot, title, kind, passed = false) {
+    /** .zip: the finished ZIP, under its own name (zip), by which the website knows the shot */
+    async export(shot, title, kind, passed = false, zip = '') {
         const name = must(shot);
         if (!KINDS[kind]) throw new Error('no such kind');
         if (state.session.unsaved({ package: name })) throw problem('这个镜头在 Blender 里有没保存的修改。请先在 Blender 里保存（Ctrl+S），再导出。', 'This shot has changes in Blender that are not saved. Save it there first (Ctrl+S), then export.');
-        const r = await dialog.showSaveDialog(state.win, { defaultPath: path.join(app.getPath('documents'), `${fileName(title)}${passed ? '-fixed' : '-edited'}${kind}`), filters: [{ name: KINDS[kind], extensions: [kind.slice(1)] }] });
+        const r = await dialog.showSaveDialog(state.win, { defaultPath: path.join(app.getPath('documents'), kind === '.zip' ? fileName(path.basename(String(zip || `${name}.zip`), '.zip')) + kind : `${fileName(title)}${passed ? '-fixed' : '-edited'}${kind}`), filters: [{ name: KINDS[kind], extensions: [kind.slice(1)] }] });
         if (r.canceled) return { cancelled: true };
         const file = r.filePath.toLowerCase().endsWith(kind) ? r.filePath : r.filePath + kind;
         // Windows asked about the name as it was typed, not about this one
@@ -64,7 +65,7 @@ module.exports = {
     },
     /** onlyNew: what was not exported before, as it is now */
     async exportAll(kind, onlyNew = false) {
-        if (kind !== 'zip' && !KINDS[kind]) throw new Error('no such kind');
+        if (kind !== 'zip' && (kind === '.zip' || !KINDS[kind])) throw new Error('no such kind');
         const items = state.session.exportItems(Boolean(onlyNew)) || (onlyNew && studio.knows(state.root, '--only-new') ? '--only-new' : '');
         const folders = await choose({ properties: ['openDirectory', 'createDirectory'] });
         if (!folders) return { cancelled: true };
@@ -85,7 +86,8 @@ module.exports = {
         const name = /^[0-9a-f]{16}\/([a-z0-9_]+-\d+)$/.exec(String(key || ''));
         if (!name) throw new Error('no such version');
         const title = titleOf(name[1]);
-        const yes = await sure(pick(`换用“${title}”的另一个版本？`, `Use the other version of “${title}”?`), pick('你现在的工作会先备份，可以在 Blender 的“文件 > 最近的文件”里恢复。', 'Your work so far is backed up first. You can restore it in Blender under File > Recent files.'), pick('备份并换用', 'Back up and use it'));
+        // removed from this PC since: nothing of one's own is replaced
+        const yes = !fs.existsSync(path.join(state.root, 'jobs', name[1])) || await sure(pick(`换用“${title}”的另一个版本？`, `Use the other version of “${title}”?`), pick('你现在的工作会先备份，可以在 Blender 的“文件 > 最近的文件”里恢复。', 'Your work so far is backed up first. You can restore it in Blender under File > Recent files.'), pick('备份并换用', 'Back up and use it'));
         return yes ? ask(['use-version', name[0]]) : { cancelled: true };
     },
 

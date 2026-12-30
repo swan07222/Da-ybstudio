@@ -228,8 +228,19 @@ def recover_revision(root):
     journal.unlink()
 
 
+VERSION = re.compile(
+    '[0-9a-f]{16}'
+)  # a folder of .incoming that import_zip() made; any other (review-...) is only to look at
+
+
+def is_version(folder):
+    """A shot in .incoming that may be taken into use. The desktop app puts read-only copies for reviewers beside these"""
+    return VERSION.fullmatch(Path(folder).parent.name) is not None
+
+
 def apply_revision(root, incoming):
-    """Standalone imports only. Desktop-linked shots must retain the desktop task mapping."""
+    """Standalone imports only. Desktop-linked shots must retain the desktop task mapping. → where the shot it replaces is kept, or None
+    when there is none here any more (it was removed while this one waited)"""
     root = Path(root)
     with import_lock(root):
         recover_revision(root)
@@ -242,9 +253,9 @@ def apply_revision(root, incoming):
         ):
             raise OSError('Missing incoming shot')
         target = root / incoming.name
+        alone = not restoring and not target.exists() and not is_link(target) and is_version(incoming)
         if (
-            not inside(root, target)
-            or not target.is_dir()
+            not (alone or inside(root, target) and target.is_dir())
             or (not restoring and (incoming / 'work').exists())
             or is_link(incoming / 'work')
             or is_link(target / 'work')
@@ -255,6 +266,9 @@ def apply_revision(root, incoming):
             raise new.problem
         new._verify('start', new.start)
         new.verify_video()
+        if alone:
+            fsutil.replace(incoming, target)
+            return None
         if any((j.work_dir / 'site.json').exists() for j in (old, new)):
             raise Stop('请在桌面应用中更新任务。', 'Update this linked task in the desktop app.')
         if any(j.state.get('running') or (j.work_dir / 'publishing.json').exists() for j in (old, new)):

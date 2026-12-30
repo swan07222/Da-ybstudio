@@ -33,6 +33,21 @@ test('setting up: a newer tool goes in, settings and the version before are kept
     assert.equal(read(), '# 1.0.0.2');
 });
 
+test('another build under the same number takes the place of the whole tool, its list with it', async () => {
+    const root = tmp();
+    await lib.setup(root, source('1.0.0'));
+    const other = source('1.0.0');
+    const list = path.join(other, 'version.json');
+    const version = JSON.parse(fs.readFileSync(list, 'utf8'));
+    fs.writeFileSync(path.join(other, 'studio.py'), 'another build');
+    version.sha256 = { ...version.sha256, 'studio.py': require('node:crypto').createHash('sha256').update('another build').digest('hex') };
+    fs.writeFileSync(list, JSON.stringify(version));
+    assert.equal(await lib.setup(root, other), true);
+    assert.equal(fs.readFileSync(path.join(root, 'app', 'studio.py'), 'utf8'), 'another build');
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'app', 'version.json'), 'utf8')), version);
+    assert.equal(await lib.setup(root, other), false);
+});
+
 test('the same version again: a damaged or missing tool file is put right, and nothing else is touched', async () => {
     const root = tmp();
     const from = source('1.0.0');

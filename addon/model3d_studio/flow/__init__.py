@@ -355,25 +355,56 @@ def open_file(path):
 
 # ---------- What the tool remembers about itself ----------
 
-_settings = [None, {}]  # (size and time of studio.json, what it holds): the panels ask on every redraw
+_settings = {}  # file -> (its size and time, what it holds): the panels ask on every redraw
 
 
 def settings():
-    """Studio's own settings (studio.json); read again only when the file changed"""
-    path = bundle.settings / 'studio.json'
+    """Studio's own settings (studio.json)"""
+    return _read('studio.json')
+
+
+def _read(name):
+    """A file of settings; read again only when it changed"""
+    path = bundle.settings / name
     try:
         info = path.stat()
         seen = info.st_size, info.st_mtime_ns
     except OSError:
         seen = None
-    if seen is None or seen != _settings[0]:
-        _settings[:] = [seen, jobs.read_json(path, {})]
-    return dict(_settings[1])
+    if seen is None or seen != _settings.get(path, (None,))[0]:
+        _settings[path] = seen, jobs.read_json(path, {})
+    return dict(_settings[path][1])
 
 
 def keep(**changes):
     with contextlib.suppress(OSError):
         jobs.write_json(bundle.settings / 'studio.json', {**settings(), **changes})
+
+
+APPEARANCES = 'dark', 'light', 'system'
+
+
+def appearance():
+    """Dark, light or as Windows is: one choice for Blender and the Studio window, which keeps it in window.json"""
+    chosen = _read('window.json').get('theme')
+    return chosen if chosen in APPEARANCES else 'dark'
+
+
+def keep_appearance(name):
+    with contextlib.suppress(OSError):
+        jobs.write_json(bundle.settings / 'window.json', {**_read('window.json'), 'theme': name})
+
+
+def is_dark():
+    if appearance() != 'system':
+        return appearance() == 'dark'
+    with contextlib.suppress(OSError):
+        import winreg
+
+        key = r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as at:
+            return not winreg.QueryValueEx(at, 'AppsUseLightTheme')[0]
+    return False
 
 
 def use_language(language=None):

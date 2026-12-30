@@ -3,28 +3,28 @@
 <title>Ybtianke Studio guide</title>
 <style>
 * { box-sizing: border-box; }
-body { font: 16px/1.65 "Segoe UI", "Microsoft YaHei UI", sans-serif; margin: 0; background: #101319; color: #e5ebf6; }
+body { font: 16px/1.65 "Segoe UI", "Microsoft YaHei UI", sans-serif; margin: 0; background: #121212; color: #e8e8e8; }
 main { max-width: 1320px; margin: auto; padding: 32px 4vw 80px; display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 32px 4vw; }
-header { grid-column: 1/-1; border-bottom: 1px solid #374150; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding-bottom: 18px; }
+header { grid-column: 1/-1; border-bottom: 1px solid #3a3a3a; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding-bottom: 18px; }
 h1, h2 { line-height: 1.3; color: #fff; }
 h1 { font-size: 28px; margin: 0 auto 0 0; }
-header span { font-size: 14px; color: #b6c0d2; }
+header span { font-size: 14px; color: #b8b8b8; }
 nav { position: sticky; top: 22px; align-self: start; max-height: calc(100vh - 44px); overflow: auto; padding: 4px; }
-a { color: #a3c4ff; text-underline-offset: 4px; }
+a { color: #d6d6d6; text-underline-offset: 4px; }
 nav a { display: block; text-decoration: none; border-radius: 7px; padding: 7px 12px; font-size: 15px; }
-nav a:hover, nav a:focus-visible { background: #273650; color: white; }
-h2 { font-size: 23px; margin: 48px 0 16px; scroll-margin-top: 24px; padding-left: 12px; border-left: 3px solid #ffcf57; }
+nav a:hover, nav a:focus-visible { background: #333; color: white; }
+h2 { font-size: 23px; margin: 48px 0 16px; scroll-margin-top: 24px; padding-left: 12px; border-left: 3px solid #d6d6d6; }
 article h2:first-child { margin-top: 5px; }
-figure { margin: 22px 0 32px; border: 1px solid #354158; border-radius: 12px; overflow: hidden; background: #1a202b; }
+figure { margin: 22px 0 32px; border: 1px solid #3a3a3a; border-radius: 12px; overflow: hidden; background: #1c1c1c; }
 figure a { display: block; cursor: zoom-in; }
-figure a:focus-visible { outline: 3px solid #a3c4ff; outline-offset: -3px; }
+figure a:focus-visible { outline: 3px solid #d6d6d6; outline-offset: -3px; }
 img { width: 100%; height: auto; display: block; }
 figcaption { padding: 14px 20px; }
 p { margin: 12px 0; max-width: 76ch; }
 @media (max-width: 840px) {
     main { display: block; padding-top: 22px; }
     nav { position: static; max-height: none; display: flex; flex-wrap: wrap; gap: 4px; margin: 16px 0 28px; }
-    nav a { padding: 5px 9px; background: #1e2838; }
+    nav a { padding: 5px 9px; background: #262626; }
 }
 @media print {
     body, figure { background: white; color: black; }
@@ -34,17 +34,17 @@ p { margin: 12px 0; max-width: 76ch; }
     figure { break-inside: avoid; }
 }
 </style></head><body><main>
-<header><h1>Ybtianke Studio guide</h1><span>Tool version 0.8.9</span><a class="other" href="guide-zh.html">中文</a></header>
+<header><h1>Ybtianke Studio guide</h1><span>Tool version 0.9.0</span><a class="other" href="guide-zh.html">中文</a></header>
 <nav><a href="#s0">Before you start</a><a href="#s1">Open a file</a><a href="#s2">1 Identify</a><a href="#s3">What to fix</a><a href="#s4">2 Fix</a><a href="#s5">3 Finish</a><a href="#s6">Workspace</a><a href="#s7">Disk space</a><a href="#s8">Help</a><a href="#s9">When something goes wrong</a></nav>
 <article><h2 id="s0">Before you start</h2>
 <p>Install Ybtianke Studio. If Blender 5.3 is not on this PC yet, press “Get Blender 5.3”: your browser downloads its installer from blender.org (about 380 MB), and Studio finds it by itself once it is installed. If Blender is somewhere else, press “Choose blender.exe”. Fixing and checking work offline; only this download and automatic updates use the internet.</p>
 <figure><a href="pics/en-studio.jpg" title="View full-size screenshot"><img src="pics/en-studio.jpg" width="1180" height="680" alt="View full-size screenshot" loading="lazy"></a><figcaption>Open Ybtianke Studio from the Start menu. Manage files and tasks here. Studio opens Blender for editing. “Waiting for you” lists what to do next, such as work that was returned, is ready to submit, or is finished and not exported; click a line to go there. Setup may take a moment the first time.</figcaption></figure>
 <p>Your shots are kept in the Ybtianke Studio folder in Documents. Keep at least 5 GB free. That folder is better not in OneDrive, because syncing locks files. In “File &gt; Settings…”, “Move the folder…” puts it on another disk; the old folder is left for you to delete once all is well. If you also use the Ybtianke desktop app, do not move it.</p>
 <p>Try the “Five-minute practice” to correct a floating pose and check the sample shot. Your own shots stay untouched.</p>
-<p>The Studio window and Blender both work in Chinese and English: click the globe at the top. “Settings” in the window has the text size; Ctrl with + or − also makes the words larger or smaller, and Ctrl with 0 brings back the normal size.</p>
+<p>The Studio window and Blender both work in Chinese and English: click the globe at the top. “Settings” in the window has the text size; Ctrl with + or − also makes the words larger or smaller, and Ctrl with 0 brings back the normal size. The sun or moon at the top of the window switches between light and dark, for Blender too; “Settings” also has “Same as Windows”.</p>
 <h2 id="s1">Open a file</h2>
 <p>Press “Open file” in the Studio window and choose a Blender (.blend), FBX or Maya (.ma, .mb) file or a shot ZIP. You can also right-click the file in Windows and choose “Open with Ybtianke Studio” (on Windows 11 under “Show more options”). Studio creates a working copy and keeps your original intact.</p>
-<figure><a href="pics/en-1-choose.jpg" title="View full-size screenshot"><img src="pics/en-1-choose.jpg" width="1366" height="768" alt="View full-size screenshot" loading="lazy"></a><figcaption>In Blender, the “File” menu opens, exports and closes files too, and “Recent files” are on the right. The blue bar shows the next step or the name of the current tool.</figcaption></figure>
+<figure><a href="pics/en-1-choose.jpg" title="View full-size screenshot"><img src="pics/en-1-choose.jpg" width="1366" height="768" alt="View full-size screenshot" loading="lazy"></a><figcaption>In Blender, the “File” menu opens, exports and closes files too, and “Recent files” are on the right. The bar at the top of the side panel shows the next step or the name of the current tool.</figcaption></figure>
 <p>Studio looks for the original video beside the file (.mp4, .mov, .mkv, .avi, .m4v). If its name is different, Studio only asks whether it is the right one and never decides by itself. Without a video you can still fix and export, but there is no final check and the work shows as “Not checked”. Add it later with “Add the original video…”. Phones often store an upright video sideways; Studio then uses an upright copy, and your file is not changed.</p>
 <figure><a href="pics/en-library.jpg" title="View full-size screenshot"><img src="pics/en-library.jpg" width="1180" height="680" alt="View full-size screenshot" loading="lazy"></a><figcaption>Press Ctrl+F to find files or tasks by name. Use “Sort” to change their order. Double-click a line to open it. Open “More” to replace an existing video or remove a shot. A shot that did not pass says what to fix first, and one that is being checked in Blender shows how far it is.</figcaption></figure>
 <p>If Studio recognizes a file, choose whether to resume your edits or start a new copy. Studio keeps your earlier work.</p>
@@ -54,7 +54,7 @@ p { margin: 12px 0; max-width: 76ch; }
 <figure><a href="pics/en-2-question.jpg" title="View full-size screenshot"><img src="pics/en-2-question.jpg" width="1366" height="768" alt="View full-size screenshot" loading="lazy"></a><figcaption>Studio checks the resolution, frame rate, video, camera, floor and people automatically. Who is the outlined person? Describe them as seen in the video, for example: man in the red coat.</figcaption></figure>
 <figure><a href="pics/en-2-answered.jpg" title="View full-size screenshot"><img src="pics/en-2-answered.jpg" width="1366" height="768" alt="View full-size screenshot" loading="lazy"></a><figcaption>When everyone has a name, press “Save and find problems”.</figcaption></figure>
 <h2 id="s3">What to fix</h2>
-<figure><a href="pics/en-3-found-first.jpg" title="View full-size screenshot"><img src="pics/en-3-found-first.jpg" width="1366" height="768" alt="View full-size screenshot" loading="lazy"></a><figcaption>Each problem has a card. Press the blue button to preview a fix. “Show me” goes to the frame and moves closer, with the whole person still in view; a yellow ring marks the place. “Whole picture” goes back. The card also lists the frames with the problem: click a number to go to that frame.</figcaption></figure>
+<figure><a href="pics/en-3-found-first.jpg" title="View full-size screenshot"><img src="pics/en-3-found-first.jpg" width="1366" height="768" alt="View full-size screenshot" loading="lazy"></a><figcaption>Each problem has a card. Press the highlighted button to preview a fix. “Show me” goes to the frame and moves closer, with the whole person still in view; a yellow ring marks the place. “Whole picture” goes back. The card also lists the frames with the problem: click a number to go to that frame.</figcaption></figure>
 <p>After each change, press “Find problems” to scan the shot again. You still need to run the final check before submitting.</p>
 <figure><a href="pics/en-7-asked-problem.jpg" title="View full-size screenshot"><img src="pics/en-7-asked-problem.jpg" width="1366" height="768" alt="View full-size screenshot" loading="lazy"></a><figcaption>If a reviewer sent the shot back, “What the reviewer asked for” has a row for each request. When it names frames, one click goes there; when it does not, you can link the frames yourself. Tick a request when it is done. Requests without a tick count as work left, and Studio asks about them before the final check and before you submit.</figcaption></figure>
 <p>For a task of a workspace, “To do” at the top of the right side shows what the owner wrote, the due date and whether it is urgent.</p>
@@ -103,7 +103,7 @@ p { margin: 12px 0; max-width: 76ch; }
 <p>“Help &gt; Disk space…” in the window shows how big each shot is and which earlier copies are kept. You can restore a copy, delete it for good (it asks first), or clear what a cut-off import left behind.</p>
 <p>A shot you remove from the list goes to jobs/.previous and can be restored. Only deleting the copy under Disk space really removes it.</p>
 <h2 id="s8">Help</h2>
-<figure><a href="pics/en-6-help.jpg" title="View full-size screenshot"><img src="pics/en-6-help.jpg" width="1366" height="768" alt="View full-size screenshot" loading="lazy"></a><figcaption>Open “Help” for this guide, the practice, or “Make help file” to send to your coordinator. That ZIP holds settings, shot details, names of people, notes, results and logs; the video and your work are optional. Look through it before you share it. “Settings” has the text size. Edit timing is off by default and stays on this PC.</figcaption></figure>
+<figure><a href="pics/en-6-help.jpg" title="View full-size screenshot"><img src="pics/en-6-help.jpg" width="1366" height="768" alt="View full-size screenshot" loading="lazy"></a><figcaption>Open “Help” for this guide, the practice, or “Make help file” to send to your coordinator. That ZIP holds settings, shot details, names of people, notes, results and logs; the video and your work are optional. Look through it before you share it. “Settings” has the text size and the dark or light colours. Edit timing is off by default and stays on this PC.</figcaption></figure>
 <figure><a href="pics/en-6-update.jpg" title="View full-size screenshot"><img src="pics/en-6-update.jpg" width="1366" height="768" alt="View full-size screenshot" loading="lazy"></a><figcaption>With an internet connection Studio updates itself: a new version is downloaded in the background and installed when you close Studio, or at once with “Restart and update”. Blender stays open with your work in it; the update is finished after you save and close Blender. Shots and settings are kept. A new version reaches the PCs one after another over about a day; “Check for updates” in the “Help” menu of the Studio window fetches it at once. “Update Studio automatically” in “Settings” can be switched off. Updating also works without internet. If your coordinator gives you a new installer, close Blender and run it; shots and settings are kept. If it is a ZIP that starts with studio-update, put it into the Ybtianke Studio folder and press “Install the update”. An update without a good signature is refused.</figcaption></figure>
 <p>If a new version does not suit you, the “Help” menu of the Studio window goes back to the version before, also when Blender does not open. Studio does not put the new one back by itself; the same place changes to it again. After an update or going back, Blender closes: open the shot again from the Studio window.</p>
 <h2 id="s9">When something goes wrong</h2>

@@ -168,5 +168,6 @@ if __name__ == '__main__':
         ['--enable-event-simulate'] if ns.tools else [],
     )
     said = '\n'.join(x for x in said.splitlines() if not x.startswith(('Info: Saved', 'Read blend')))
+    sys.stdout.reconfigure(errors='replace')  # sent to a file, it is written in Windows' own letters, which lack some
     print(said)
     sys.exit(0 if ' done' in said and 'Traceback' not in said and 'FAIL' not in said else 1)

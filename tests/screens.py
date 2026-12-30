@@ -21,7 +21,7 @@ def label(size, scale):
     return size if scale == 1 else f'{size}-x{scale:g}'
 
 
-def render(out, size, scale, only='', built=False):
+def render(out, size, scale, only='', built=False, light=False):
     """One Blender run: the pictures of every screen (or those whose name has `only` in it) into out. -> (ok, what Blender said)"""
     out.mkdir(parents=True, exist_ok=True)
     said = run(
@@ -33,6 +33,7 @@ def render(out, size, scale, only='', built=False):
             'SCREENS_OUT': str(out),
             'SCREENS_SCALE': str(scale),
             'SCREENS_ONLY': only,
+            'SCREENS_LIGHT': '1' if light else '',
         },
         timeout=300,
     ).strip()
@@ -45,6 +46,7 @@ if __name__ == '__main__':
     ap.add_argument('--size', default='1366x768')
     ap.add_argument('--scale', type=float, default=1, help="stands in for Windows' own scale")
     ap.add_argument('--only', default='')
+    ap.add_argument('--light', action='store_true', help='in the light colours')
     ap.add_argument(
         '--all',
         action='store_true',
@@ -62,7 +64,7 @@ if __name__ == '__main__':
         folder = out / label(size, scale) if ns.all else out
         if ns.all:
             print(f'== {label(size, scale)} ==')
-        done, said = render(folder, size, scale, ns.only, ns.built)
+        done, said = render(folder, size, scale, ns.only, ns.built, ns.light)
         print(said)
         print(f'{len(list(folder.glob("*.png")))} pictures in {folder}')
         ok = ok and done

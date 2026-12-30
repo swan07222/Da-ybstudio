@@ -170,7 +170,7 @@ def step(layout, context, m):
     editing_ui.tools(layout, context, m)
     {'people': tab_people, 'room': tab_room, 'camera': tab_camera}[wm.m3ds_tab](layout, context, m, wm)
     layout.separator()
-    # one blue button: on Camera without a camera it is the one that gives the shot one
+    # one highlighted button: on Camera without a camera it is the one that gives the shot one
     check_button(layout, context, m, main=wm.m3ds_tab != 'camera' or context.scene.camera is not None)
     advanced(layout, context, m, wm)
 
@@ -435,7 +435,7 @@ def quick(layout, context, m):
             desk.op(row, 'undo_fix', *desk.pair('undo_fix'), icon='LOOP_BACK', emboss=False)
     said(layout, context)
     card_list(layout, context, m, t('quick_notes' if m.cards else 'quick_0'))
-    button(layout, 'manual_edit', 'm3ds.step', n=3)
+    button(layout, 'manual_edit', 'm3ds.step', n=3, why='tip_manual_edit')
     paragraph(layout, context, t('quick_about'))
     if q.get('saved'):
         paragraph(layout, context, t('quick_as_of', time=q['saved']))

@@ -211,7 +211,7 @@ def check(layout, context, m):
     unchecked = m.step == 4 and flow.job and flow.job.video is None
     if (
         unchecked or not m.to_fix
-    ):  # else they stand after the problems (card_list): the blue button of the first one stays on screen
+    ):  # else they stand after the problems (card_list): the highlighted button of the first one stays on screen
         ui.notes_box(layout, context, m)
     if m.quick and m.step != 4:
         ui_work.quick(layout, context, m)
@@ -514,7 +514,7 @@ def fix_button(box, context, m, card, must):
     """The one button that mends the problem, when there is one"""
     from ..scene import review_tools
 
-    # floating, clipping and a person out of place have a fix of one click: it is the blue button even on a warning
+    # floating, clipping and a person out of place have a fix of one click: it is the highlighted button even on a warning
     first = (
         (must or card.fix in ('feet_on_floor', 'object_down', 'clip', 'place'))
         and not flow.changed()
@@ -615,6 +615,11 @@ def settings_box(layout, wm):
     row = box.row(align=True)
     for n in look.SIZES:
         row.operator('m3ds.size', text=f'{n}%', depress=round(look.SIZE * 100) == n, translate=False).n = n
+    box.label(text=t('appearance'), icon='LIGHT_SUN', translate=False)
+    row = box.row(align=True)
+    for name in flow.APPEARANCES:
+        shown = flow.appearance() == name
+        row.operator('m3ds.appearance', text=t('appearance_' + name), depress=shown, translate=False).name = name
     box.label(text=t('language'), icon='WORLD', translate=False)
     row = box.row(align=True)
     for code, name in texts.LANGUAGES.items():
