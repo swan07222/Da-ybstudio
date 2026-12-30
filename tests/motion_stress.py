@@ -11,8 +11,7 @@ import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'addon'))
 from model3d_studio import flow, model, work
-from model3d_studio.work import editing
-from model3d_studio.scene import review_tools
+from model3d_studio.work import editing, review
 
 studio = Path(__file__).resolve().parents[1]
 bpy.ops.wm.open_mainfile(filepath=str(studio / 'tests/sample/start.blend'), use_scripts=False)
@@ -63,7 +62,7 @@ with (
     patch.object(flow, 'job', object()),
     patch.object(flow, 'begin', run),
 ):
-    review_tools.inspect_motion()
+    review.inspect_motion()
 report = model.now.motion_review
 assert scene.frame_current == 13 and scene.frame_subframe == 0.25
 assert any(kind == 'body' and start == 1 for _, start, _, kind, _ in report['ranges']), report

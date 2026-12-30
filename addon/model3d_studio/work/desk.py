@@ -11,9 +11,9 @@ from bpy.props import FloatVectorProperty, BoolProperty, FloatProperty, IntPrope
 
 from .. import flow, model, storage, work
 from ..packcheck import Stop
-from ..scene import models, people, review_tools, scene_tools
+from ..scene import models, people, scene_tools
 from ..texts import TEXTS, pick
-from . import copies, framing, limbs, props, record, stills, timeline
+from . import copies, framing, limbs, props, record, review, stills, timeline
 
 # also reached here: the panels and the other modules know them as the desk's
 from .copies import peek as peek
@@ -206,8 +206,8 @@ ACTIONS = {
     'expert': lambda context, arg: flow.keep(expert=arg == 'on'),
     'revisit': _revisit,
     'issue': _issue,
-    'issue_frame': lambda context, arg: review_tools.jump_issue(context, frame=int(arg)),
-    'scan_motion': lambda context, arg: review_tools.inspect_motion(),
+    'issue_frame': lambda context, arg: review.jump_issue(context, frame=int(arg)),
+    'scan_motion': lambda context, arg: review.inspect_motion(),
     'batch_feet': lambda context, arg: work.batch_feet(),
     'shortcuts': _shortcuts,
 }

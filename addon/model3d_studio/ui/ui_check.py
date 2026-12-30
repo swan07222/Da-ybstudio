@@ -465,7 +465,7 @@ LABEL = {'you': 'improve', 'tool': 'by_tool', 'eyes': 'by_eye', 'video': 'from_v
 
 def draw_card(layout, context, m, i, also):
     """The open card. also: the notes shown inside it"""
-    from ..scene import review_tools
+    from ..work import review
 
     card = m.cards[i]
     box = layout.box()
@@ -489,7 +489,7 @@ def draw_card(layout, context, m, i, also):
     ui.button(row, 'how_to', 'm3ds.card', n=i, open='how', icon='HELP')
     if m.open == 'how':
         how_to(box, context, m, card)
-    review_tools.draw_frames(box, context, card)
+    review.draw_frames(box, context, card)
     ui.details(box, context, m, i, '\n'.join(f'{c.id}: {c.message}' for c in (card, *also)))
     if m.open == 'details':
         copied = m.copied_card == card.id
@@ -512,7 +512,7 @@ def cost(m, card):
 
 def fix_button(box, context, m, card, must):
     """The one button that mends the problem, when there is one"""
-    from ..scene import review_tools
+    from ..work import review
 
     # floating, clipping and a person out of place have a fix of one click: it is the highlighted button even on a warning
     first = (
@@ -531,7 +531,7 @@ def fix_button(box, context, m, card, must):
         ui.button(box, 'fix_' + card.fix, 'm3ds.work', main=first, what='fix', arg=card.fix)
         if card.fix == 'feet_on_floor':  # the button above: only the stretch of this problem
             ui.button(box, 'fix_feet_everywhere', 'm3ds.work', what='fix', arg='feet_everywhere')
-            review_tools.batch_button(box, m)
+            review.batch_button(box, m)
 
 
 def how_to(box, context, m, card):

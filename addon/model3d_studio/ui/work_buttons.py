@@ -544,7 +544,7 @@ class M3DS_OT_issue_key(bpy.types.Operator):
     step: IntProperty(default=1)
 
     def execute(self, context):
-        from ..scene.review_tools import jump_issue
+        from ..work.review import jump_issue
 
         return {'FINISHED'} if jump_issue(context, step=self.step) else {'PASS_THROUGH'}
 

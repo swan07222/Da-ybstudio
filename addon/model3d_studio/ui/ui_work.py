@@ -244,9 +244,9 @@ def advanced(layout, context, m, wm):
         return paragraph(box, context, t('expert_where', a=t('help'), b=t('settings')), inset=20)
     editing_ui.advanced(box, context, m)
     if wm.m3ds_tab == 'people':
-        from ..scene import review_tools
+        from ..work import review
 
-        review_tools.draw_motion(box, context, m)
+        review.draw_motion(box, context, m)
 
 
 def tab_people(layout, context, m, wm):
