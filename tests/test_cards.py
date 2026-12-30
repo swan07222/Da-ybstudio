@@ -99,6 +99,19 @@ class Cards(unittest.TestCase):
         self.assertEqual((made.fix, made.frame), ('camera_shift', None))
         self.assertIn('shift', made.why[1])
 
+    def test_a_failure_is_never_called_a_warning(self):
+        for name in cards.DATA['cards']:
+            made = cards.card({'id': name, 'level': 'fail', 'msg': 'x'}, {})
+            said = ' '.join(pair[1] for pair in (made.text, made.why, *made.do))
+            self.assertNotIn('does not stop the shot', said, name)
+        warned = cards.card({'id': 'penetration', 'level': 'warn', 'msg': 'x'}, {})
+        self.assertIn('does not stop the shot', warned.why[1])
+
+    def test_the_words_for_a_failure_are_complete_in_both_languages(self):
+        for entry in cards.DATA['shared'].values():
+            for pair in [entry['why_fail'], *entry['do_fail']] if 'why_fail' in entry else []:
+                self.assertTrue(re.search(r'[一-鿿]', pair[0]) and not re.search(r'[一-鿿]', pair[1]), pair)
+
     @unittest.skipUnless(QC.is_dir(), "needs the built tool: the client's checker is not in this repository")
     def test_every_finding_of_the_checker_has_a_card(self):
         ids = ids_in_checker()

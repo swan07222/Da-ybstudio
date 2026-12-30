@@ -19,7 +19,9 @@ def submit_now():
     """What to do with a task of a workspace; None for a shot that is none"""
     sending = flow.submit_state()
     if sending:
-        return {'sent': 'now_submitted', 'failed': 'now_submit_failed'}.get(sending['state'], 'now_submitting')
+        changed = 'now_submit_changed' if flow.is_task(flow.job) else 'now_submit_changed_ask'
+        said = {'sent': 'now_submitted', 'changed': changed, 'failed': 'now_submit_failed'}
+        return said.get(sending['state'], 'now_submitting')
     if flow.is_task(flow.job):
         return 'now_submit' if flow.job.video is not None else 'now_submit_unchecked'
     return None

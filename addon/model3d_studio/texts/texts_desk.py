@@ -64,6 +64,8 @@ TEXTS = {
         '工具需要先重启，所以没有打开这个文件。请重启后再打开。',
         'This file was not opened: the tool has to start again first. Restart it, then open the file again.',
     ),
+    'recovered_title': ('打开的是更早的保存', 'An earlier save was opened'),
+    'video_note': ('原片要注意', 'About the video'),
     'work_recovered': (
         '工作文件不见了，已经用更早的保存代替。请检查最近的改动还在不在。',
         'The work file was gone, so an earlier save took its place. Check whether your latest changes are there.',

@@ -260,6 +260,8 @@ class M3DS_PT_side(Strip, bpy.types.Panel):
             row.operator('m3ds.do', text=t('skip_practice'), emboss=False, translate=False).what = 'end_practice'
         if m.trouble:
             trouble_box(self.layout, context, m)
+        if m.recovered and flow.job and not (m.help or m.peek):
+            recovered_box(self.layout, context, m)
         if m.restart:  # an update is in place: nothing else until Studio starts again
             return restart_box(self.layout, context, m)
         if m.help:
@@ -281,6 +283,8 @@ class M3DS_PT_side(Strip, bpy.types.Panel):
             return ui_work.comparing(self.layout, context, m)
         task_box(self.layout, context, m)
         exported_line(self.layout, context, m)
+        if m.step >= 3 and not m.page:  # not over a tool's own page, which has little room
+            video_warnings(self.layout, context, m)
         if m.step == 3 and m.issues:
             return check(self.layout, context, m)
         (start, prepare, ui_work.step, check)[m.step - 1](self.layout, context, m)
@@ -364,9 +368,11 @@ from .ui_check import (  # noqa: E402, F401
     listing,
     passed_block,
     prepare,
+    recovered_box,
     related,
     restart_box,
     trouble_box,
+    video_warnings,
 )
 
 

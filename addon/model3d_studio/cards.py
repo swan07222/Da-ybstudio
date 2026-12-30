@@ -169,6 +169,8 @@ def card(finding, raw, names=None, called=None):
     """The Card of one finding. names: {character: what the tasker calls it}. called(object): [zh, en], what the screen calls a thing"""
     entry = DATA['cards'].get(finding['id']) or DATA['fallback']
     words = {**DATA['shared'].get(entry.get('same'), {}), **entry}
+    if finding['level'] == 'fail':  # words that call it a warning would be untrue: a failure stops the ZIP
+        words.update({k: words[k + '_fail'] for k in ('why', 'do') if k + '_fail' in words})
     layers = raw.get('layers') or {}
     geometry, manifest = layers.get('geometry') or {}, layers.get('manifest') or {}
     people, message = geometry.get('characters') or {}, str(finding.get('msg', ''))

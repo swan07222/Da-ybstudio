@@ -31,6 +31,7 @@ class ShotState:
     """What belongs to the open shot. Every field here goes back to its default when another shot is opened (Model.reset_shot)"""
 
     local: dict = field(default_factory=dict)
+    recovered: str = ''  # the earlier save that took the place of a work file that was gone; said until it is closed
     inventory: list = field(default_factory=list)
     asks_video: str = ''  # the file being opened, which has no original video beside it
     compare_left: dict | None = (

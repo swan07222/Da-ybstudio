@@ -310,5 +310,39 @@ class Left(Panels):
         self.assertIn('2 reviewer requests: 2. At 0:01.5 the feet slide.', side)
 
 
+class Messages(Panels):
+    """What the person must not miss"""
+
+    def said(self, case):
+        return ' '.join(words(self.case[case]['side']))
+
+    def test_the_video_warnings_reach_fix_but_not_the_page_of_a_tool(self):
+        for text in ('About the video', 'stored sideways', 'The starter has 40 frames, the video 48.'):
+            self.assertIn(text, self.said('warn_fix'))
+        self.assertNotIn('About the video', self.said('warn_page'))
+
+    def test_an_earlier_save_is_said_until_it_is_closed(self):
+        self.assertIn('so an earlier save took its place', self.said('recovered'))
+        self.assertEqual(
+            button(self.case['recovered']['side'], 'Close this message'), ('m3ds.do', {'what': 'close_recovered'})
+        )
+        self.assertNotIn('An earlier save was opened', self.said('recovered_closed'))
+        self.assertEqual(self.case['recovered_closed']['kept'], '')
+
+    def test_identify_says_why_the_tasker_is_back(self):
+        self.assertIn('Studio filled in some names itself.', self.said('said_identify'))
+
+    def test_work_changed_since_it_was_sent_can_be_sent_again(self):
+        self.assertIn('Changed since you submitted', self.said('changed'))
+        again = next(i for i in self.case['changed']['side'] if i.get('text') == 'Submit again')
+        self.assertTrue(again['main'])
+        self.assertEqual(self.case['changed']['now'], 'Changed since you submitted: press “Submit again”.')
+
+    def test_changed_work_that_is_no_task_any_more_names_no_button_that_is_not_there(self):
+        self.assertIn('ask the owner to return the task', self.said('changed_ask'))
+        self.assertNotIn('Submit again', [i.get('text') for i in self.case['changed_ask']['side']])
+        self.assertNotIn('Submit again', self.case['changed_ask']['now'])
+
+
 if __name__ == '__main__':
     unittest.main()

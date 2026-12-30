@@ -209,6 +209,9 @@ def _people_of(j, scene, task):
 def _prepare(result):
     """Generator, run by _tick: the work file opened, fitted to the video, its people made easy to pose, saved"""
     j, video = result
+    # written down at once: opening moves on to Fix, and Studio may be closed before the warning is read
+    if getattr(j, 'recovered', ''):
+        j.save_state(recovered=j.recovered)
     task = flow._task
     task.tell('people')
     yield
@@ -239,8 +242,6 @@ def _prepare(result):
     if not m.practice:
         m.resume = j.package
         flow.keep(last_shot=j.package)
-    if getattr(j, 'recovered', ''):
-        flow.say(Stop(*texts.TEXTS['work_recovered'], j.recovered))
 
 
 def _default_names(m, scene):
@@ -280,6 +281,7 @@ def _opened(known, fresh=False):
     m, scene = model.now, bpy.context.scene
     m.reset_shot()
     links = flow.job.state.get('links') or {}
+    m.recovered = str(flow.job.state.get('recovered') or '')
     m.people = [model.Person(p['object'], str(links.get(p['object'], '')), p['kind']) for p in known]
     m.known = {p.object: p for p in m.people}
     m.guessed = {p.object for p in m.people if p.name and p.object in (flow.job.state.get('guessed') or ())}

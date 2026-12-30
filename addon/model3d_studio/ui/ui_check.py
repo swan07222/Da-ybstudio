@@ -15,7 +15,10 @@ def prepare(layout, context, m):
     wm = context.window_manager
     unnamed = [i for i, p in enumerate(m.people) if not p.name]
     ui.heading(layout, t('prepare'))
+    from . import ui_work
     from ..work import desk
+
+    ui_work.said(layout, context)  # the final check sends the tasker here, and says why
 
     box = layout.box()
     for key, state in m.ready.items():  # what is wrong; all of them in Advanced tools
@@ -31,7 +34,7 @@ def prepare(layout, context, m):
             'good' if good else 'warn',
         )
     for key in m.lacks:
-        ui.paragraph(layout, context, t(key, **({'a': m.length[0], 'b': m.length[1]} if key == 'other_length' else {})))
+        ui.paragraph(layout, context, lack(m, key))
     unknown = m.unknown_people
     for found in unknown:  # what a person needs and what was found, not only that the tool cannot read it
         ui.paragraph(
@@ -108,6 +111,33 @@ def _history_line(m):
         return ''
     line = ' → '.join(f'{s:g}' for s in scores)
     return t('history', list=line + (f'  ({scores[-1] - scores[-2]:+g})' if scores[-1] != scores[-2] else ''))
+
+
+# of m.lacks: what still matters after Identify, which may be skipped
+VIDEO_WARNINGS = ('video_sideways', 'other_length')
+
+
+def lack(m, key):
+    return t(key, **({'a': m.length[0], 'b': m.length[1]} if key == 'other_length' else {}))
+
+
+def video_warnings(layout, context, m):
+    """On Fix and Finish: what is wrong with the video"""
+    found = [key for key in VIDEO_WARNINGS if key in m.lacks]
+    if not found:
+        return
+    box = layout.box()
+    ui.heading(box, t('video_note'), sign('warn'))
+    for key in found:
+        ui.paragraph(box, context, lack(m, key), inset=20)
+
+
+def recovered_box(layout, context, m):
+    """The work file was gone and an earlier save took its place: stays until it is closed"""
+    box = layout.box()
+    ui.heading(box, t('recovered_title'), sign('warn'))
+    ui.paragraph(box, context, t('work_recovered'), inset=20)
+    ui.do(box, 'close_trouble', 'close_recovered')
 
 
 def helped(layout, context, m, inset=0):
@@ -198,10 +228,14 @@ def submit_part(layout, context, m, about):
         ui.do(layout, 'submit', 'submit', main=True, icon='EXPORT')
         return True
     state = sending['state']
-    ui.heading(layout, t('submit_' + state), sign({'sent': 'good', 'failed': 'bad'}.get(state, 'none')))
-    ui.paragraph(layout, context, pick([sending['zh'], sending['en']]) or t(f'submit_{state}_about'))
-    if task and state in ('sent', 'failed'):
-        ui.do(layout, 'submit_again', 'submit', main=state == 'failed', icon='EXPORT')
+    ui.heading(
+        layout, t('submit_' + state), sign({'sent': 'good', 'changed': 'warn', 'failed': 'bad'}.get(state, 'none'))
+    )
+    # what was sent can be sent again only while the shot is this person's task
+    words = 'submit_changed_ask' if state == 'changed' and not task else f'submit_{state}_about'
+    ui.paragraph(layout, context, pick([sending['zh'], sending['en']]) or t(words))
+    if task and state in ('sent', 'changed', 'failed'):
+        ui.do(layout, 'submit_again', 'submit', main=state != 'sent', icon='EXPORT')
     return True
 
 

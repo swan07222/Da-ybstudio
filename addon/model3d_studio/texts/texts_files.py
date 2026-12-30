@@ -92,6 +92,15 @@ TEXTS = {
         '负责人已经可以看到。可以打开下一个文件。',
         'The owner can see it now. You can open the next file.',
     ),
+    'submit_changed': ('提交之后又改过了', 'Changed since you submitted'),
+    'submit_changed_about': (
+        '负责人拿到的是之前的版本。请再提交一次，把现在的发过去。',
+        'The owner has the earlier version. Submit again to send this one.',
+    ),
+    'submit_changed_ask': (
+        '负责人拿到的是之前的版本。要换成现在的，请让负责人先退回这个任务，再提交一次。',
+        'The owner has the earlier version. To send this one, ask the owner to return the task, then submit again.',
+    ),
     'submit_failed': ('没有提交成功', 'Submission failed'),
     'submit_failed_about': (
         '你的工作和 ZIP 都在。请再提交一次；还是不行就告诉负责人。',
@@ -110,6 +119,14 @@ TEXTS = {
     ),
     'now_submitting': ('正在提交。请让 Studio 窗口开着。', 'Being submitted. Keep the Studio window open.'),
     'now_submit_failed': ('没有提交成功：点“再提交一次”。', 'Submission failed: press “Submit again”.'),
+    'now_submit_changed': (
+        '提交之后又改过了：点“再提交一次”。',
+        'Changed since you submitted: press “Submit again”.',
+    ),
+    'now_submit_changed_ask': (
+        '提交之后又改过了，负责人拿到的是之前的版本。请让负责人先退回这个任务。',
+        'Changed since you submitted. The owner has the earlier version: ask them to return the task.',
+    ),
     'now_video': ('选择原片视频，或者不用原片继续。', 'Select the original video or continue without one.'),
     'now_no_video': (
         '没有原片：改好后从“文件”菜单导出。',

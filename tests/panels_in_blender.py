@@ -57,7 +57,7 @@ class Drawn:
 class Job:
     """An open shot, as far as the strip and the desk ask"""
 
-    problem, title, video, facts, marks = None, 'Shot 1', 'original.mp4', {}, []
+    problem, title, video, facts, marks, status = None, 'Shot 1', 'original.mp4', {}, [], 'working'
 
     def __init__(self, notes='', fix=True, state=None):
         self.package = 'pcase_t001-1'
@@ -370,6 +370,31 @@ def recent():
     tell('recent', side=draw())
 
 
+def messages():
+    """What must not be missed: a video warning, an earlier save, why Identify is back, work changed since it was sent"""
+    m, job = opened()
+    m.lacks, m.length = ['video_sideways', 'other_length'], [40, 48]
+    tell('warn_fix', side=draw())
+    m.page, m.issues = 'walk', False
+    tell('warn_page', side=draw())
+    m.page, m.lacks = '', []
+    job.state, m.recovered = {'recovered': 'save.blend'}, 'save.blend'
+    m.step = 4
+    bpy.ops.m3ds.step(n=3)  # moving on does not take it away
+    tell('recovered', side=draw())
+    bpy.ops.m3ds.do(what='close_recovered')
+    tell('recovered_closed', side=draw(), kept=job.state.get('recovered'))
+    m.step = 2
+    work.tell('names_guessed', b=texts.t('start_work'))
+    tell('said_identify', side=draw())
+    m, job = opened(step=4, quick=False, outcome='passed')
+    flow.is_task, flow.submit_state = lambda j: True, lambda: {'state': 'changed', 'zh': '', 'en': ''}
+    tell('changed', side=draw(), now=ui.now_text())
+    flow.is_task = lambda j: False
+    tell('changed_ask', side=draw(), now=ui.now_text())
+    flow.is_task, flow.submit_state = lambda j: False, lambda: None
+
+
 def main():
     model3d_studio.register()
     flow.changed, flow.is_task, flow.submit_state = lambda: False, lambda j: False, lambda: None
@@ -392,6 +417,7 @@ def main():
         lines,
         question,
         recent,
+        messages,
     ):
         story()
     flow.job = None

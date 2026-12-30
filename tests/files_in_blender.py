@@ -6,7 +6,7 @@ import shutil
 import bpy
 
 from blender_side import expect, picture, play, settled
-from model3d_studio import checks, flow, model, texts, ui
+from model3d_studio import checks, flow, jobs, model, texts, ui, versions
 
 
 def story():
@@ -89,6 +89,20 @@ def story():
     expect('sent, as the window said', ui.now_text() == texts.t('now_submitted'), ui.now_text())
     yield 0.4
     picture('files-6c-submitted')
+    task.write_text('{"task": "t1"}', encoding='utf-8')
+    jobs.write_json(flow.job.work_dir / jobs.TAKEN, {'work': jobs.work_mark(flow.job)})  # as launcher.submission does
+    next(o for o in bpy.context.scene.objects if o.type == 'MESH').location.x += 0.1
+    bpy.ops.ed.undo_push(message='moved')
+    flow.save()
+    yield 1.2
+    expect('changed since it was sent', ui.now_text() == texts.t('now_submit_changed'), ui.now_text())
+    yield 0.4
+    picture('files-6d-changed')
+    task.unlink()  # the Studio window takes it away once the work arrived
+    yield 1.2
+    expect('and stays so once it is no task', ui.now_text() == texts.t('now_submit_changed_ask'), ui.now_text())
+    yield 0.4
+    picture('files-6e-changed-ask')
     expect('the file itself was not touched', file.read_bytes() == before)
     bpy.ops.m3ds.original(filepath=str(flow.bundle.app / 'sample/original.mp4'))
     yield 0.4
@@ -104,6 +118,25 @@ def story():
     yield 0.6
     expect('listed by its own name', any(s.title == 'Walk scene' for s in m.shots))
     picture('files-8-recent')
+    job = flow.job
+    bpy.ops.m3ds.do(what='close_file')
+    yield 1
+    versions.keep(job, always=True)
+    job.blend.unlink()  # as a virus scanner does
+    flow.want(job.package)  # opens it and moves on to Fix by itself
+    yield 1
+    yield from settled()
+    yield 3
+    yield from settled()
+    expect('an earlier save took its place, said on Fix too', m.step >= 3 and bool(m.recovered), m.step, m.recovered)
+    picture('files-9-recovered')
+    bpy.ops.m3ds.do(what='close_recovered')
+    expect('closed for good', not m.recovered and not flow.job.state.get('recovered'))
+    m.guessed = {m.people[0].object}
+    bpy.ops.m3ds.do(what='check')
+    yield 0.6
+    expect('sent to Identify and told why', m.step == 2 and bool(m.said) and m.said[0] == 'names_guessed', m.said)
+    picture('files-10-guessed')
 
 
 play(story())

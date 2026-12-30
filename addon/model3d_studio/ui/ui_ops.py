@@ -362,6 +362,7 @@ DO = {
     'close_file': flow.close_file,
     'retry_save': flow.retry_save,
     'close_trouble': flow.dismiss_trouble,
+    'close_recovered': flow.dismiss_recovered,
     'exported_folder': lambda: ui.show_exported(),
     'submit': flow.submit,
 }

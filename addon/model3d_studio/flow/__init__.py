@@ -235,6 +235,8 @@ def _idle():
         redraw()
     if job and _new_notes():
         redraw()
+    if job and submit_moved():
+        redraw()
     if job and unsaved() and time.monotonic() - _saved_at > AUTOSAVE and not _busy():
         save()
     if job and _owns(job) and _take_mark_request(job):  # asked by the desktop app while the shot is open here
@@ -335,6 +337,12 @@ def say(stop, retry=''):
 
 def dismiss_trouble():
     model.now.trouble = None
+
+
+def dismiss_recovered():
+    model.now.recovered = ''
+    if job:
+        job.save_state(recovered='')
 
 
 def unsaved():
@@ -517,6 +525,7 @@ from .flow_files import (  # noqa: E402, F401
     open_path,
     open_same,
     submit,
+    submit_moved,
     submit_state,
     task_words,
 )

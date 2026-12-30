@@ -321,6 +321,47 @@ class Submitted(Fresh):
                 (work / 'submit-result.json').write_text('{"state": "?"}', 'utf-8')
                 self.assertEqual(said()['state'], 'asked')
 
+    def test_work_saved_since_it_was_taken_to_be_sent_has_changed(self):
+        from model3d_studio import jobs
+        from model3d_studio.flow import flow_files
+
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder) / 'work'
+            work.mkdir()
+            blend = work / 'work.blend'
+            blend.write_bytes(b'sent')
+            job = SimpleNamespace(folder=Path(folder), work_dir=work, blend=blend)
+
+            def said():
+                flow_files._said[0] = None
+                return flow.submit_state()['state']
+
+            with (
+                mock.patch.object(flow, 'job', job),
+                mock.patch.object(flow_files.bpy.data, 'is_dirty', False),
+                mock.patch.object(model.now, 'unsaved', False),
+            ):
+                (work / 'submit-result.json').write_text('{"state": "sent"}', 'utf-8')
+                (work / 'workspace.json').write_text('{}', 'utf-8')
+                self.assertEqual(said(), 'sent', 'sent before this was kept: nothing to go by')
+                self.assertTrue(flow.submit_moved(), 'the panel is drawn again for it')
+                self.assertFalse(flow.submit_moved(), 'and only once')
+                jobs.write_json(work / jobs.TAKEN, {'work': jobs.work_mark(job)})
+                self.assertEqual(said(), 'sent')
+                with mock.patch.object(model.now, 'unsaved', True):
+                    self.assertEqual(said(), 'changed')
+                blend.write_bytes(b'changed after')
+                self.assertEqual(said(), 'changed')
+                (
+                    work / 'workspace.json'
+                ).unlink()  # as the Studio window does once the work arrived: still not what the owner has
+                self.assertEqual(said(), 'changed')
+                self.assertTrue(flow.submit_moved())
+                (work / 'accepted.json').write_text(
+                    '{}', 'utf-8'
+                )  # the owner took what was sent: nothing is to be done
+                self.assertEqual(said(), 'sent')
+
 
 class Names(Fresh):
     def test_a_failing_disk_does_not_stop_the_timer(self):

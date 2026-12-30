@@ -340,6 +340,7 @@ def submission(bundle, package, folder):
     its saved work, which nobody can check. → {'file', 'checked', 'score', 'sha256', 'size', 'saved': when the work was, in ms}"""
     job = find(bundle, package)
     saved = int(job.blend.stat().st_mtime * 1000) if job.blend.is_file() else 0
+    mark = jobs.work_mark(job)
     if job.video is not None:
         file = upload.finished_zip(bundle, job, verify=True)
         if file is None:
@@ -349,6 +350,7 @@ def submission(bundle, package, folder):
                 package,
             )
         last = job.state.get('last') or {}
+        _keep_taken(job, mark)
         return {
             'file': str(file),
             'checked': True,
@@ -358,6 +360,7 @@ def submission(bundle, package, folder):
             'saved': saved,
         }
     file = exporting.snapshot(bundle, job, Path(folder) / f'{package}.blend')
+    _keep_taken(job, mark)
     return {
         'file': str(file),
         'checked': False,
@@ -366,6 +369,14 @@ def submission(bundle, package, folder):
         'size': file.stat().st_size,
         'saved': saved,
     }
+
+
+def _keep_taken(job, mark):
+    """Which work was taken to be sent, so that Blender can say when it has changed since"""
+    record = job.work_dir / jobs.TAKEN
+    with contextlib.suppress(OSError):  # without it Blender only says less: the work is sent all the same
+        record.unlink(missing_ok=True)
+        jobs.write_json(record, {'work': mark})
 
 
 def check_pc(bundle):

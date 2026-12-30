@@ -226,7 +226,10 @@ def open_shots():
     yield 'a task without a video', Job(video=None, task=True), finish, False
 
 
-SENDING = [None, *({'state': s, 'zh': '', 'en': ''} for s in ('asked', 'sending', 'waiting', 'sent', 'failed'))]
+SENDING = [
+    None,
+    *({'state': s, 'zh': '', 'en': ''} for s in ('asked', 'sending', 'waiting', 'sent', 'changed', 'failed')),
+]
 
 
 def named(text):

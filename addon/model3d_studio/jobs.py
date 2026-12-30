@@ -36,6 +36,17 @@ from .shot import (
 
 # ---------- Shot folders ----------
 
+TAKEN = 'submitted-work.json'  # in work/: {'work'}, the work file as it was when it was last taken to be submitted
+
+
+def work_mark(job):
+    """[size, time written] of the work file, another once it is saved again; None without one"""
+    try:
+        return fsutil.stamp(job.blend)
+    except OSError:
+        return None
+
+
 LOCK = '.import.lock'  # in jobs/: one program at a time unpacks or exchanges shots there
 WAIT = 60  # seconds to wait for it
 

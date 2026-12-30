@@ -202,6 +202,7 @@ class Launcher(unittest.TestCase):
         sent = launcher.submission(self.bundle, P, self.dir / 'submit')
         when = int(job.blend.stat().st_mtime * 1000)
         self.assertEqual((sent['checked'], sent['saved'], Path(sent['file']).name), (True, when, f'{P}.zip'))
+        self.assertEqual(jobs.read_json(job.work_dir / jobs.TAKEN), {'work': jobs.work_mark(job)})
 
     def test_the_shots_in_zips_and_folders_become_tasks(self):
         batch = self.zip('batch.zip', self.shot(notes='The foot slides'), self.shot(Q))

@@ -7,6 +7,8 @@ from datetime import date
 from pathlib import Path
 import time
 
+import bpy
+
 from .. import checks, exporting, files, jobs, model
 from ..packcheck import Stop
 from .. import flow
@@ -14,6 +16,7 @@ from .. import flow
 SUBMIT = 'submit-request.json'  # in work/: "Finish and submit" was pressed here; the Studio window sends it and takes it away
 SUBMITTED = 'submit-result.json'  # in work/: how far the Studio window is with it: {'state', 'zh', 'en', 'at'}
 TASK = 'workspace.json'  # in work/: this shot is a task of a workspace (written by the Studio window)
+ACCEPTED = 'accepted.json'  # in work/: the owner accepted the shot (written by the Studio window)
 
 
 def open_path(path, video=None, without=False, choice=''):
@@ -129,7 +132,8 @@ _told = [None, None]  # the same for the task's own words
 
 def submit_state():
     """How far the submitting is, as the Studio window wrote it: {'state': 'sending', 'waiting', 'sent' or 'failed', 'zh', 'en'};
-    'asked' while it has not answered yet; None when nothing was submitted from here"""
+    'asked' while it has not answered yet; 'changed' when it was sent but the work is another now, and the owner has not accepted what
+    was sent; None when nothing was submitted from here"""
     j = flow.job
     if j is None:
         return None
@@ -142,8 +146,30 @@ def submit_state():
             answer = {'state': 'asked', 'zh': '', 'en': ''}
         else:
             answer = None
+        # (the Studio window takes work/workspace.json away as soon as the work arrived, so a sent shot is mostly no task any more)
+        if answer and answer['state'] == 'sent' and not (j.work_dir / ACCEPTED).is_file() and _changed_since_taken(j):
+            answer = {'state': 'changed', 'zh': '', 'en': ''}
         _said[:] = key, answer
     return _said[1]
+
+
+_shown = [None]
+
+
+def submit_moved():
+    """What the panel says of submitting is another than when this was asked last: the Studio window writes it, and nothing in Blender
+    redraws for that"""
+    j = flow.job
+    now = (str(j.folder), (submit_state() or {}).get('state'), is_task(j)) if j else None
+    before, _shown[0] = _shown[0], now
+    return now != before
+
+
+def _changed_since_taken(j):
+    """The work is not what was taken to be sent: saved since, or changed and not saved yet. A shot sent before this was kept says no"""
+    record = jobs.read_json(j.work_dir / jobs.TAKEN, None)
+    taken = record.get('work') if isinstance(record, dict) else None
+    return bool(taken) and (bpy.data.is_dirty or model.now.unsaved or jobs.work_mark(j) != taken)
 
 
 def task_words():
