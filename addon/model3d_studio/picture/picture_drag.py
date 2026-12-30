@@ -278,6 +278,7 @@ class ThingDrag:
             deg = math.degrees((xy.x - self.xy.x) * 0.01)
             deg = deg if fine else round(deg / 5) * 5
             o.matrix_world = self.before
+            bpy.context.view_layer.update()  # its parts go back too: they tell where its middle is
             scene_tools.turn_upright(o, math.radians(deg))
         elif self.what == 'scale':
             # bigger to the right, smaller to the left; it keeps standing where it stood

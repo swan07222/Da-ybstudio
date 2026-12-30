@@ -23,6 +23,11 @@ class Room(unittest.TestCase):
             self.assertLess(max(c['moved'], c['dragged']), 0.002, (mode, c))
             self.assertAlmostEqual(c['turned'], 45, 3)  # once around with the button, and 80 pixels with the circle
             self.assertAlmostEqual(c['foot'], 0, 4)
+        parts = self.case('turning')['parts']
+        self.assertLess(
+            parts['moved'], 0.002, 'a thing of parts turns where it stands, however many steps the mouse makes'
+        )
+        self.assertAlmostEqual(parts['turned'], 130, 3)
 
     def test_a_button_works_on_the_thing_that_was_chosen(self):
         c = self.case('whose_thing')

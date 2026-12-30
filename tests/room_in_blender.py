@@ -67,6 +67,27 @@ def turning(m):
             'foot': S.bottom(bench),
             'said': said(),
         }
+    # a corner sofa: its parts are not even about its middle. The mouse comes in many small steps, there and a little back
+    sofa = bpy.data.objects.new('sofa', None)
+    bpy.context.scene.collection.objects.link(sofa)
+    sofa.location = 5, 5, 0
+    cube('sofa_seat', (0, 0, 0.4), (2, 0.8, 0.8), sofa)
+    cube('sofa_side', (-0.6, 1.1, 0.4), (0.8, 1.5, 0.8), sofa)
+    work.choose_thing(sofa)
+
+    def pivot():
+        bpy.context.view_layer.update()
+        lo, hi = S.box_of(sofa)
+        return sofa.matrix_world @ ((lo + hi) / 2)
+
+    was, view, far = pivot(), View(), []
+    at = view.region.width / 2, view.region.height / 2
+    drag = picture.ThingDrag('turn', view.region, view.region_data, at)
+    for x in (*range(0, 241, 3), *range(240, 230, -1)):
+        drag.move((at[0] + x, at[1]))
+        far.append(off(pivot(), was))
+    drag.done()
+    out['parts'] = {'moved': max(far), 'turned': math.degrees(sofa.matrix_world.to_euler().z)}
     return out
 
 
