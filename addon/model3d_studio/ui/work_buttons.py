@@ -11,7 +11,8 @@ from mathutils import Vector
 from mathutils.geometry import intersect_line_plane
 
 from .. import flow, look, model, work
-from ..scene import camera_numbers, scene_tools
+from ..scene import scene_tools
+from ..work import camera_numbers
 from ..flow import redraw
 from ..packcheck import Stop
 from ..texts import TEXTS, Told, pick, t

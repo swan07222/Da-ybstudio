@@ -6,7 +6,7 @@ import time
 
 from .. import cards, flow, versions, work
 from ..scene import models, pose_tools, scene_tools
-from ..scene.camera_numbers import CAMERA
+from ..work.camera_numbers import CAMERA
 from ..texts import pick, t
 from ..ui import ACTION, BIG, _cached, button, paragraph
 from ..work import desk

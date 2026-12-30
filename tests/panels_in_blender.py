@@ -13,7 +13,7 @@ from mathutils import Vector
 from blender_side import load, tell
 import model3d_studio
 from model3d_studio import cards, flow, icons, look, model, notes, texts, ui, work
-from model3d_studio.scene import camera_numbers
+from model3d_studio.work import camera_numbers
 from model3d_studio.ui import ui_ops
 
 tool = Path(sys.argv[sys.argv.index('--') + 1])

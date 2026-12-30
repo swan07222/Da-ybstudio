@@ -268,7 +268,7 @@ def camera_group():
     )
 
     # the camera numbers: each one set is read back as set, and the others stay
-    from model3d_studio.scene import camera_numbers as N
+    from model3d_studio.work import camera_numbers as N
 
     bpy.types.WindowManager.studio_lock = bpy.props.BoolProperty()
     bpy.types.WindowManager.m3ds_span = bpy.props.StringProperty(default='here')
