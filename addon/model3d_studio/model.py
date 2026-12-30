@@ -1,8 +1,8 @@
-"""What the screens show. ui.py draws this and knows no rules; flow.py fills it, or sample.py with sample data."""
+"""What the screens show. The panels (ui/) draw this and know no rules; flow/ fills it, or sample.py with sample data."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 
 
 @dataclass
@@ -27,23 +27,11 @@ class Person:
 
 
 @dataclass
-class Model:
+class ShotState:
+    """What belongs to the open shot. Every field here goes back to its default when another shot is opened (Model.reset_shot)"""
+
     local: dict = field(default_factory=dict)
     inventory: list = field(default_factory=list)
-    peek: str = ''  # the shot whose saved work is open read only (copies.peek): no shot is open then
-    resume: str = ''
-    step: int = 1
-    reached: int = 1  # steps that can be opened
-    shots: list = field(default_factory=list)
-    shot: int = 0
-    saved: str = ''
-    unsaved: bool = False  # the last try to save failed
-    first: bool = False  # the practice shot is offered
-    practice: bool = False  # it is open
-    unfit: list = field(default_factory=list)  # start-up tests that failed
-    zips: list = field(default_factory=list)  # ZIPs that could not be unpacked
-    cut: list = field(default_factory=list)  # shots whose check was cut off
-    backups: list = field(default_factory=list)  # (time, folder) of shots another version replaced, the newest first
     asks_video: str = ''  # the file being opened, which has no original video beside it
     compare_left: dict | None = (
         None  # {'at', 'of', 'check', 'every'}: a comparison left to change a pose; it can go on from there
@@ -57,7 +45,6 @@ class Model:
     zoomed: bool = False  # the camera view is zoomed in on a problem
     flash: tuple | None = None  # (point in the world, time) of the part Show me points at
     no_auto_side: bool = False  # the tasker closed Side by side on a problem: it does not open by itself again
-    trouble: dict | None = None  # {'text', 'details'}: why the last thing did not work
     ready: dict = field(default_factory=dict)  # the rows of Prepare: key -> good, warn, bad
     lacks: list = field(default_factory=list)  # what the starter file does not have: keys of texts
     length: list | None = None  # [frames of the starter, of the video] when they differ
@@ -83,8 +70,6 @@ class Model:
     copied: tuple | None = None  # (pose, frame)
     preview: object = None  # fixes.Preview: a change not decided on yet
     compare: dict | None = None  # {'frames', 'signs', 'i', 'check'}: looking at the poses one by one
-    looking: str = 'over'  # over, lines; beside is the window's m3ds_side (work.looking_now)
-    over_strength: float = 0  # of the video over the camera view, before Side by side
     lines: dict | None = None  # {'lines', 'dots'} in the picture, to match the camera
     clip: dict | None = None  # contact_fixes.describe: the body inside a thing the clipping page shows
     placing: str = ''  # thing, person, walk: the next click on the floor puts it there
@@ -93,27 +78,9 @@ class Model:
     quick: dict | None = None  # the cards are from a quick check; after a fix {'card', 'left', 'before', 'after'}
     quick_stamp: dict | None = None
     full: dict | None = None  # the last full report while a quick one is shown
-    progress: dict | None = None  # {'kind', 'stage', 'n', 'of', 'done', 'total', 'seconds'}
-    help: bool = False  # the Help page is open
-    helped: str = ''  # the help file just made (its name)
-    help_path: str = ''  # and where it is
     compare_video: str = ''  # the comparison video just made (its path)
-    updates: list = field(
-        default_factory=list
-    )  # update files found: {'name', 'version', 'text' (why not usable) or None, 'new'}
-    previous: str = ''  # the version "Go back" returns to
-    restart: str = ''  # an update or a going back was done: the version to start again in
-    # the list and the session (kept from shot to shot)
-    help_contents: list = field(default_factory=list)  # what the help file would hold, shown on Help
-    incoming: list = field(default_factory=list)  # jobs.Job of read-only copies the app put in jobs/.incoming
-    favorites: list = field(default_factory=list)
-    recent: list = field(default_factory=list)
-    record_effort: bool = False  # the tasker agreed to time their edits (desk)
-    effort: dict = field(default_factory=dict)
     copied_card: str | None = None  # the card whose details were just copied
     show_others: bool = False  # the "other notes" of the problem list are open
-    staged: tuple | None = None  # (models import, facts): a model waiting to be accepted
-    # the open shot (reset_shot puts them back for each shot)
     motion_review: dict | None = None
     resume_at: object = None
     inspecting: bool = False  # an earlier version or the original is open to look at, not to change
@@ -144,84 +111,47 @@ class Model:
     footprint: str = ''
     linking: str = ''  # the reviewer's request (notes.note_key) that is given its frames now
 
-    SHOT = (
-        'motion_review',
-        'resume_at',
-        'inspecting',
-        'edit_clock',
-        'actors',
-        'drawer',
-        'restore_fix',
-        'last_offset',
-        'anchor',
-        'invalid_line',
-        'wipe',
-        'wipe_frame',
-        'wipe_image',
-        'old_opacity',
-        'reference',
-        'trail',
-        'pins',
-        'landmarks',
-        'measure',
-        'last_view',
-        'play_range',
-        'neighbors',
-        'unknown_people',
-        'unsupported',
-        'video_identity',
-        'placing_on',
-        'footprint',
-        'linking',
-        'inventory',
-        'copied_card',
-        'show_others',
-        'page',
-        'thing',
-        'said',
-        'preview',
-        'compare',
-        'compare_video',
-        'lines',
-        'clip',
-        'copied',
-        'placing',
-        'holding',
-        'card',
-        'cards',
-        'by_hand',
-        'open',
-        'quick',
-        'quick_stamp',
-        'full',
-        'report',
-        'result',
-        'checked_stamp',
-        'stale',
-        'issues',
-        'cancelled',
-        'people',
-        'known',
-        'asked',
-        'ready',
-        'lacks',
-        'length',
-        'shown',
-        'zoomed',
-        'flash',
-        'no_auto_side',
-        'exported',
-        'compare_left',
-        'asks_video',
-        'video_guess',
-        'video_bad',
-        'asks_same',
-        'same_file',
-        'failed',
-        'looked_from',
-        'guessed',
-        'local',
-    )
+
+@dataclass
+class Model(ShotState):
+    """All the screens show. The fields here stay from shot to shot"""
+
+    peek: str = ''  # the shot whose saved work is open read only (copies.peek): no shot is open then
+    resume: str = ''
+    step: int = 1
+    reached: int = 1  # steps that can be opened
+    shots: list = field(default_factory=list)
+    shot: int = 0
+    saved: str = ''
+    unsaved: bool = False  # the last try to save failed
+    first: bool = False  # the practice shot is offered
+    practice: bool = False  # it is open
+    unfit: list = field(default_factory=list)  # start-up tests that failed
+    zips: list = field(default_factory=list)  # ZIPs that could not be unpacked
+    cut: list = field(default_factory=list)  # shots whose check was cut off
+    backups: list = field(default_factory=list)  # (time, folder) of shots another version replaced, the newest first
+    trouble: dict | None = None  # {'text', 'details'}: why the last thing did not work
+    looking: str = 'over'  # over, lines; beside is the window's m3ds_side (work.looking_now)
+    over_strength: float = 0  # of the video over the camera view, before Side by side
+    progress: dict | None = None  # {'kind', 'stage', 'n', 'of', 'done', 'total', 'seconds'}
+    help: bool = False  # the Help page is open
+    helped: str = ''  # the help file just made (its name)
+    help_path: str = ''  # and where it is
+    updates: list = field(
+        default_factory=list
+    )  # update files found: {'name', 'version', 'text' (why not usable) or None, 'new'}
+    previous: str = ''  # the version "Go back" returns to
+    restart: str = ''  # an update or a going back was done: the version to start again in
+    # the list and the session
+    help_contents: list = field(default_factory=list)  # what the help file would hold, shown on Help
+    incoming: list = field(default_factory=list)  # jobs.Job of read-only copies the app put in jobs/.incoming
+    favorites: list = field(default_factory=list)
+    recent: list = field(default_factory=list)
+    record_effort: bool = False  # the tasker agreed to time their edits (desk)
+    effort: dict = field(default_factory=dict)
+    staged: tuple | None = None  # (models import, facts): a model waiting to be accepted
+
+    SHOT = tuple(f.name for f in fields(ShotState))
 
     def reset_shot(self):
         """Everything about one shot back to how a new Model has it, so that nothing of the last shot shows on the next"""

@@ -1,6 +1,7 @@
 """flow.py's task machinery, model.reset_shot and a few helpers, outside Blender: bpy and its friends are stand-ins here (see _stand_ins).
 Whatever this test puts into sys.modules is taken out again afterwards, so the other tests see the add-on as they always do."""
 
+import dataclasses
 import io
 import json
 import os
@@ -468,6 +469,14 @@ class Shot(unittest.TestCase):
         fresh = model.Model()
         for name in model.Model.SHOT:
             self.assertTrue(hasattr(fresh, name), name)
+
+    def test_what_stays_from_shot_to_shot(self):
+        """Everything else belongs to one shot. A field that has to outlive the shot is added here on purpose"""
+        stays = """peek resume step reached shots shot saved unsaved first practice unfit zips cut backups trouble looking over_strength
+            progress help helped help_path updates previous restart help_contents incoming favorites recent record_effort effort
+            staged""".split()
+        every = {f.name for f in dataclasses.fields(model.Model)}
+        self.assertEqual(every - set(model.Model.SHOT), set(stays))
 
     def test_reset_shot_clears_the_shot_and_keeps_the_session(self):
         m = model.Model()
