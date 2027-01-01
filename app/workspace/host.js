@@ -80,7 +80,7 @@ class Host extends Tasks {
         return m ? Buffer.from(m, 'hex') : null;
     }
 
-    /** Five wrong codes from one PC, or fifty from all, and it waits a minute */
+    /** Five wrong codes from one PC, or fifty from all, and it waits a minute from the last of them. What it tries meanwhile makes the wait no longer */
     blocked(address) {
         return [[address, 5], ['all', 50]].some(([key, most]) => { const w = this.wrong.get(key); return w && w.until > this.now() && w.n >= most; });
     }
@@ -95,11 +95,12 @@ class Host extends Tasks {
         if (this.server) return;
         const pskCallback = (socket, who) => {
             const address = socket.remoteAddress || '';
-            this.callers.set(socket, { who: String(who), address });
-            return this.keyOf(String(who), address);
+            const key = this.keyOf(String(who), address);
+            this.callers.set(socket, { who: String(who), address, waits: String(who) === JOIN && !key });
+            return key;
         };
         const server = https.createServer({ ...TLS, handshakeTimeout: 20e3, pskCallback }, (req, res) => { this.answer(req, res); });
-        server.on('tlsClientError', (e, socket) => { const c = this.callers.get(socket); if (c && c.who === JOIN) this.wrongCode(c.address); socket.destroy(); });
+        server.on('tlsClientError', (e, socket) => { const c = this.callers.get(socket); if (c && c.who === JOIN && !c.waits) this.wrongCode(c.address); socket.destroy(); }); // one refused while it waits is not counted: the minute ends when it was to end
         server.requestTimeout = 0; // a video over a slow network takes as long as it takes; a silent connection ends (below)
         server.headersTimeout = 20e3;
         server.timeout = 60e3;

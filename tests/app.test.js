@@ -9,6 +9,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const lib = { ...require('../app/studio'), ...require('../app/common/errors') };
+const files = require('../app/common/files');
 const { version } = require('../package.json');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ybs '));
@@ -409,4 +410,32 @@ test('a shot opened only to be looked at says so to Blender', async () => {
     put(path.join(root, 'tmp', 'studio-status.json'), JSON.stringify({ pid: 77 }));
     const wish = (more) => { lib.openBlender(root, 'a-1', { check: (pid) => pid === 77, ...more }); return JSON.parse(fs.readFileSync(path.join(root, 'app', 'settings', 'open.json'), 'utf8')); };
     assert.deepEqual([wish({ look: true }), wish({})], [{ package: 'a-1', look: true }, { package: 'a-1' }]);
+    const settings = path.join(root, 'app', 'settings');
+    assert.equal(fs.readFileSync(path.join(settings, 'open.json'), 'utf8'), '{"package":"a-1"}', 'as Blender reads it: the same name and text as ever');
+    assert.deepEqual(fs.readdirSync(settings).filter((n) => n.endsWith('.tmp')), []);
+});
+
+test('a small file is written whole or not at all: a crash half way leaves the one before', (t) => {
+    const file = path.join(tmp(), 'settings', 'stay.json');
+    const text = (value) => JSON.stringify(value);
+    const there = () => fs.readdirSync(path.dirname(file)).sort();
+    files.writeText(file, text({ not: { tool: '1.0.1', bundleRevision: 2 } }));
+    files.writeText(file, text({ language: '中文' }));
+    assert.deepEqual([fs.readFileSync(file), there()], [Buffer.from('{"language":"中文"}', 'utf8'), ['stay.json']], 'UTF-8 without a mark, and nothing beside it');
+    // the PC went off while the next one was written: half of it lies beside the file
+    put(`${file}.tmp`, '{"language":"en');
+    assert.deepEqual(files.readJson(file), { language: '中文' });
+    files.writeText(file, text({ language: 'en' }));
+    assert.deepEqual([files.readJson(file), there()], [{ language: 'en' }, ['stay.json']]);
+    // the disk is full, or the new file cannot take the place of the old one: the old one stays as it was
+    const fails = (code) => t.mock.method(fs, 'renameSync', () => { throw Object.assign(new Error(code), { code }); });
+    fails('ENOSPC');
+    assert.throws(() => files.writeText(file, text({ language: 'zh' })), /ENOSPC/);
+    assert.deepEqual([files.readJson(file), there()], [{ language: 'en' }, ['stay.json']]);
+    // held by a program that reads it for longer than the tries last: written into it, as before
+    t.mock.restoreAll();
+    fails('EBUSY');
+    files.writeText(file, text({ language: 'zh' }));
+    assert.deepEqual([files.readJson(file), there()], [{ language: 'zh' }, ['stay.json']]);
+    t.mock.restoreAll();
 });

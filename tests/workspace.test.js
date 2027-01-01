@@ -164,6 +164,25 @@ test('wrong codes: refused, then made to wait; a removed member is out', async (
     assert.equal(text.includes(anna.pc) || text.includes(anna.state.token.split('.')[1]), false, 'neither the PC\'s number nor its key is kept');
 });
 
+test('a PC that goes on trying while it waits keeps nobody out for longer', async (t) => {
+    let now = 1e12;
+    const host = await room(t, { now: () => now });
+    for (let i = 0; i < 5; i++) await assert.rejects(member(host, 'X', 'AAAAAAAA'), refused('code'));
+    const ends = () => [...host.wrong].map(([key, w]) => [key, w.n, w.until]);
+    const set = ends();
+    assert.deepEqual(set.map(([, n, until]) => [n, until]), [[5, now + 60e3], [5, now + 60e3]], 'this PC, and all of them');
+    for (const code of ['AAAAAAAA', host.state.code, 'BBBBBBBB']) {
+        now += 15e3;
+        await assert.rejects(member(host, 'X', code), refused('code'));
+        assert.deepEqual(ends(), set, 'the wait ends when it was to end');
+    }
+    now += 16e3; // 61 seconds after the fifth wrong code, 16 after the last try
+    const anna = await member(host, 'Anna');
+    assert.equal(anna.last.tasks.length, 0);
+    await assert.rejects(member(host, 'X', 'AAAAAAAA'), refused('code'));
+    assert.deepEqual(ends().map(([, n]) => n), [1, 1], 'counted from one again');
+});
+
 test('the same PC joins again and still has its tasks', async (t) => {
     const host = await room(t);
     const id = await addTask(host);

@@ -2,13 +2,15 @@
 #   npm.cmd run release                       the next version (0.8.6, 0.8.7, ...)
 #   npm.cmd run release -- -Version 0.9.0     a version of your choice
 #   npm.cmd run release -- -Try               only build and test this folder as it is: nothing is committed, pushed or published
-# It raises the version, commits everything in this folder, builds the installer, and the tool with a Blender of its own, and runs every
+#   npm.cmd run release -- -IncludeNew        also commit the new files in this folder that git does not know yet
+# It raises the version, commits everything in this folder (new files only with -IncludeNew: without it, it names them and stops before
+# anything is changed), builds the installer, and the tool with a Blender of its own, and runs every
 # test on them (half an hour). Only then it signs the notice (release.py), pushes main, copies both files to the server and publishes them
 # with the site's app-release.js. It stops at the first failure and can be run again: until a version is published (then it has a git tag)
 # the same number is used. Installed Studios take the version one after another over -Hours hours (0: all at their next look), so a
 # mistake can be put right, with a newer version, before everyone has it.
 param([ValidatePattern('^(\d{1,4}\.\d{1,4}\.\d{1,4})?$')][string]$Version = '', [string]$NotesEn = 'Fixes and improvements', [string]$NotesZh = '',
-    [ValidateRange(0, 336)][int]$Hours = 24, [switch]$Try)
+    [ValidateRange(0, 336)][int]$Hours = 24, [switch]$Try, [switch]$IncludeNew)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
@@ -42,6 +44,16 @@ if ($Try) {
     Test-All
     Write-Host "`nEverything passed. Nothing was committed, pushed or published." -ForegroundColor Green
     return
+}
+
+# 'git add -A' below takes every file of this folder to GitHub, and the commit stays when a test fails later (the build names the commit it
+# was made from, so it comes first). Changed files are meant to go; a new one may be here by accident, so it is named before anything is written
+$new = @(git ls-files --others --exclude-standard); Check 'git ls-files'
+if ($new.Count -and -not $IncludeNew) {
+    Write-Host "`nNew files in this folder that git does not know yet ($($new.Count)):" -ForegroundColor Yellow
+    $new | Select-Object -First 40 | ForEach-Object { Write-Host "  $_" }
+    if ($new.Count -gt 40) { Write-Host "  ... and $($new.Count - 40) more: git ls-files --others --exclude-standard" }
+    throw "A release commits everything in this folder and pushes it to GitHub. Nothing was changed. Remove these files or name them in .gitignore, or release with -IncludeNew to commit them too."
 }
 
 Step 'Server reachable'

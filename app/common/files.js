@@ -20,12 +20,6 @@ function readJson(file) {
     try { return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); } catch (_) { return null; }
 }
 
-/** A text file, with the folder it is in */
-function writeText(file, text) {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, text, 'utf8');
-}
-
 const HELD = ['EPERM', 'EBUSY', 'EACCES', 'ENOTEMPTY']; // antivirus and sync programs hold a new file for a moment
 
 /** A rename, tried again while the file is held */
@@ -50,4 +44,23 @@ function renameNow(from, to) {
     return undefined;
 }
 
-module.exports = { stat, isFile, sizeOf, within, freeSpace, readJson, writeText, rename, renameNow };
+/** The text on the disk in a file beside the one it is for (<name>.tmp): to be renamed over that one. A .tmp left by a crash is written over */
+function writeBeside(file, text, end = '.tmp') {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const part = `${file}${end}`;
+    const fd = fs.openSync(part, 'w');
+    try { fs.writeFileSync(fd, text, 'utf8'); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    return part;
+}
+
+/** A text file, with the folder it is in: whole or not at all, so a crash leaves the one before and never an empty or half one */
+function writeText(file, text) {
+    const part = writeBeside(file, text);
+    try { renameNow(part, file); } catch (e) {
+        try { fs.rmSync(part, { force: true }); } catch (_) { /* written over next time */ }
+        if (!HELD.includes(e.code)) throw e;
+        fs.writeFileSync(file, text, 'utf8'); // its reader holds it for longer than that: written into it, as before
+    }
+}
+
+module.exports = { stat, isFile, sizeOf, within, freeSpace, readJson, writeBeside, writeText, rename, renameNow };

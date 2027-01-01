@@ -63,7 +63,9 @@ which Studio starts with its own settings and never installs into your Blender. 
   - **Workspace > Back up workspace** copies `workspace/` to a folder of choice (`app/workspace/backup.js`), and **Open a workspace from a
     backup** goes on with it on this PC; the one that was there is kept as `workspace-before…`. A backup holds the join code and keys.
   - The traffic is encrypted (TLS with a key made from the join code, then with each member's own key). A PC that only pretends to be the
-    owner's learns no code and no key. Whoever has the join code can join, so give it only to the people you work with.
+    owner's is not told the code or any key; from what a joining PC sends it could only try to guess the code, which would take years of
+    computing. Whoever has the join code can join, so give it only to the people you work with; when it may have become known, remove a
+    member, which makes a new one.
   - A download that broke goes on where it stopped with **Download again**. The owner's PC is kept awake while the workspace is open.
   - In Blender a task shows what to do, its due date and the urgent mark at the top (`work/workspace.json`). Submitted work opens read only
     (`look` in `open.json` and `studio-status.json`). The taskbar button blinks when a shot the window asked for is open and Blender is behind.
@@ -90,10 +92,13 @@ which Studio starts with its own settings and never installs into your Blender. 
   the shot is opened again from the window.
 - **Check this PC** and **Make help file** work without opening Blender. When it starts, Studio puts back tool files that are
   missing or have another size or time than the installer's; a file damaged without a change of either is found only by **Check this PC**.
-- **Two programs change the tool's folder.** `app/studio/setup.js` puts in the version the installer brought, or repairs the same one;
-  `addon/model3d_studio/update.py` (with `recovery.py`) installs a signed update from Blender. They share the layout: the version before is
+- **Three programs change the tool's folder.** `app/studio/setup.js` puts in the version the installer brought, or repairs the same one;
+  `addon/model3d_studio/update.py` (with `recovery.py`) installs a signed update from Blender; and the desktop app, where it is used, puts in
+  the version its own installer brought (`backend/studio/install.js` in Da-desktop-app). They share the layout: the version before is
   in `app/previous`, and `app/settings` and `app/previous` are never replaced. `.update-journal` belongs to `update.py`, and `setup.js` lets
-  its `recover.py` finish first; `.update-old-previous` belongs to `setup.js`. Change the names in both, and run `test_update.py` and `app.test.js`.
+  its `recover.py` finish first; `.update-old-previous` belongs to `setup.js`. The desktop app has the swap done by `update.py` itself and
+  keeps a copy of it, with the same journal, only for a Studio that cannot; it also writes `settings/bundled.json` and reads `stay.json`.
+  Change the names in all three, and run `test_update.py`, `app.test.js` and the desktop app's tests.
 - Studio has no USB hand-in any more. `upload.py` keeps those functions only for the desktop app, which still uses them.
 
 ```powershell
@@ -113,7 +118,9 @@ npm.cmd run release -- -Version 0.9.0 -NotesEn "New tools" -NotesZh "新工具" 
 
 [release.ps1](release.ps1) publishes Studio on ybtianke.com, as the desktop and mobile apps are: it raises the version, commits **everything**
 in this folder, builds the installer and the tool with a Blender of its own, and runs every test on them, also opening the built Studio to
-see that its window is not empty. Only when all of them pass it signs `studio-release.json` with the update key, pushes `main`, copies both
+see that its window is not empty. New files that git does not know yet are not taken silently: it names them and stops before anything is
+changed, until they are removed, ignored or allowed with `-IncludeNew`. The commit is made before the tests, because the build records the
+commit it was made from, so a run that fails leaves a "Release" commit here, not on GitHub. Only when all of them pass it signs `studio-release.json` with the update key, pushes `main`, copies both
 to the server (with the key in `../website/scripts`) and publishes them with the site's `app-release.js`. The version gets a git tag once it
 is out. A run that failed can be repeated. The Studios with automatic updates take it one after another over a day (`-Hours 48` for longer,
 `-Hours 0` for all at their next look, which is within 4 hours); to stop a bad version, publish a newer one. Studios 0.8.6 and 0.8.7 do not
