@@ -8,7 +8,7 @@ const { state, choice, choose } = require('./state');
 const THEMES = ['dark', 'light', 'system'];
 const theme = () => (THEMES.includes(choice('theme')) ? choice('theme') : 'dark');
 /** What the page has behind it (--bg in style.css): seen while the window opens or grows */
-const ground = () => (nativeTheme.shouldUseDarkColors ? '#121212' : '#f3f3f3');
+const ground = () => (nativeTheme.shouldUseDarkColors ? '#121314' : '#f5f7fa');
 
 /** The page, the title bar, the menu and Windows' own boxes. The page follows by itself (prefers-color-scheme) */
 function applyTheme() {

@@ -120,13 +120,13 @@ async function run() {
     const isLight = () => page0.executeJavaScript("matchMedia('(prefers-color-scheme: light)').matches + ' ' + getComputedStyle(document.body).backgroundColor");
     const shows = async (what) => { for (let i = 0; i < 40 && await isLight() !== what; i++) await new Promise((r) => { setTimeout(r, 50); }); assert.equal(await isLight(), what); };
     assert.equal((await act('settings')).theme, 'dark');
-    await shows('false rgb(18, 18, 18)');
+    await shows('false rgb(18, 19, 20)');
     await act('setSetting', 'theme', 'light');
     assert.equal(settings().theme, 'light');
-    await shows('true rgb(243, 243, 243)');
+    await shows('true rgb(245, 247, 250)');
     assert.equal((await act('setSetting', 'theme', 'pink')).ok, false);
     await page0.executeJavaScript("document.getElementById('theme').click()");
-    await shows('false rgb(18, 18, 18)');
+    await shows('false rgb(18, 19, 20)');
     fs.writeFileSync(path.join(root, 'app', 'settings', 'window.json'), JSON.stringify({ ...settings(), theme: 'system' }));
     await act('state');
     assert.equal(nativeTheme.themeSource, 'system');
